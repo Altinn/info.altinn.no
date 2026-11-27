@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { extractAssetPaths, extractScriptAssetPaths } from '../src/assets';
-import { CURRENT_POINTER_KEY, createSnapshotId, storagePath, notFoundKey, objectKey, unlistedKey, type SnapshotManifest } from '../src/keys';
+import { CURRENT_POINTER_KEY, createSnapshotId, storagePath, notFoundKey, objectKey, promotedKey, unlistedKey, type SnapshotManifest } from '../src/keys';
 import { extractPageLinks } from '../src/links';
 import { parseSitemapPaths } from '../src/sitemap';
 import {
@@ -13,6 +13,7 @@ import {
 	MAX_FILE_BYTES,
 	findUnlistedLinks,
 	parseTestSelection,
+	promoteSnapshot,
 	readSitemapPaths,
 	summarizeUnlisted,
 	toRedirectTarget,
@@ -504,9 +505,13 @@ describe('parseTestSelection', () => {
 describe('cleanupSnapshots', () => {
 	beforeEach(clearBucket);
 
-	it('keeps the newest snapshots and never deletes the current one', async () => {
-		const ids = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
-		for (const id of ids) await env.SNAPSHOTS.put(`snapshots/${id}/p/index.html`, id);
+	async function snapshot(id: string, { promoted }: { promoted: boolean }) {
+		await env.SNAPSHOTS.put(`snapshots/${id}/p/index.html`, id);
+		if (promoted) await env.SNAPSHOTS.put(promotedKey(id), '');
+	}
+
+	it('keeps the newest promoted snapshots and never deletes the current one', async () => {
+		for (const id of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05']) await snapshot(id, { promoted: true });
 		await env.FALLBACK_KV.put(CURRENT_POINTER_KEY, JSON.stringify({ id: '2026-11-01', createdAt: '' }));
 
 		await env.SNAPSHOTS.put('snapshots/test-2026-11-06/p/index.html', 'test run');
@@ -514,12 +519,29 @@ describe('cleanupSnapshots', () => {
 		const deleted = await cleanupSnapshots(deps(fakeOrigin({})), 2);
 
 		expect(deleted.sort()).toEqual(['2026-11-02', '2026-11-03']);
-		const remaining = (await env.SNAPSHOTS.list()).objects.map((o) => o.key).sort();
-		expect(remaining).toEqual([
-			'snapshots/2026-11-01/p/index.html',
-			'snapshots/2026-11-04/p/index.html',
-			'snapshots/2026-11-05/p/index.html',
-			'snapshots/test-2026-11-06/p/index.html',
-		]);
+		const remaining = (await env.SNAPSHOTS.list({ prefix: 'snapshots/', delimiter: '/' })).delimitedPrefixes.sort();
+		expect(remaining).toEqual(['snapshots/2026-11-01/', 'snapshots/2026-11-04/', 'snapshots/2026-11-05/', 'snapshots/test-2026-11-06/']);
+	});
+
+	it('does not count snapshots that were never promoted, and deletes them once they are older than the current one', async () => {
+		await snapshot('2026-11-01', { promoted: true });
+		for (const id of ['2026-11-02', '2026-11-03', '2026-11-04']) await snapshot(id, { promoted: false });
+		await snapshot('2026-11-05', { promoted: true });
+		// A run that is still going.
+		await snapshot('2026-11-06', { promoted: false });
+		await env.FALLBACK_KV.put(CURRENT_POINTER_KEY, JSON.stringify({ id: '2026-11-05', createdAt: '' }));
+
+		const deleted = await cleanupSnapshots(deps(fakeOrigin({})), 3);
+
+		expect(deleted.sort()).toEqual(['2026-11-02', '2026-11-03', '2026-11-04']);
+		const remaining = (await env.SNAPSHOTS.list({ prefix: 'snapshots/', delimiter: '/' })).delimitedPrefixes.sort();
+		expect(remaining).toEqual(['snapshots/2026-11-01/', 'snapshots/2026-11-05/', 'snapshots/2026-11-06/']);
+	});
+
+	it('marks a snapshot as promoted', async () => {
+		await promoteSnapshot(deps(fakeOrigin({})), { id: '2026-11-07', createdAt: '' });
+
+		expect(await env.SNAPSHOTS.head(promotedKey('2026-11-07'))).not.toBeNull();
+		expect(await env.FALLBACK_KV.get(CURRENT_POINTER_KEY, 'json')).toEqual({ id: '2026-11-07', createdAt: '' });
 	});
 });

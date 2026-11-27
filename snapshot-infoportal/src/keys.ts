@@ -13,6 +13,7 @@
  *                                     Same-site targets are paths (with query string); other sites keep the full URL.
  *   snapshots/{id}/404/{locale}.html  the site's 404 page per language (nb, nn, en). Serve with status 404.
  *   snapshots/{id}/unlisted.json      [{ path, linkedFrom }] every internal link that is still missing (see manifest.unlisted)
+ *   snapshots/{id}/promoted           empty; the snapshot passed validation and was promoted (see cleanupSnapshots)
  *
  * KV (namespace infoportal-fallback-{env}):
  *   snapshot:current                  JSON SnapshotPointer. Written only after a snapshot passes validation.
@@ -146,6 +147,10 @@ export function notFoundKey(id: string, locale: string): string {
 
 export function unlistedKey(id: string): string {
 	return `${snapshotRoot(id)}unlisted.json`;
+}
+
+export function promotedKey(id: string): string {
+	return `${snapshotRoot(id)}promoted`;
 }
 
 export function redirectsKey(id: string): string {

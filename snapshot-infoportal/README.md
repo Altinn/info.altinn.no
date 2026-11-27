@@ -24,7 +24,8 @@ SnapshotWorkflow (Cloudflare Workflows, one step per batch, retried on failure)
   4. write manifest.json + redirects.json
   5. validate (≥ MIN_SUCCESS_RATIO of sitemap URLs stored), otherwise stop
   6. KV snapshot:current = {id}      ← only now does cache-infoportal see the new snapshot
-  7. delete old snapshots (keeps KEEP_SNAPSHOTS, never the current one)
+  7. delete old snapshots (keeps KEEP_SNAPSHOTS promoted ones, never the current one;
+     snapshots that failed are deleted once a newer one is current)
 ```
 
 If Umbraco is down while the job runs, validation fails and the previous snapshot stays current.
@@ -130,5 +131,5 @@ pnpm wrangler kv key get snapshot:current --namespace-id <id> --remote
 | `SITE_ORIGIN` | Public origin of the site in this environment. Used for request URLs, so the HTML gets the right absolute links. |
 | `BATCH_SIZE` | URLs per workflow step. |
 | `CONCURRENCY` | Parallel requests to Astro within a step. |
-| `KEEP_SNAPSHOTS` | Number of snapshots kept in R2. |
+| `KEEP_SNAPSHOTS` | Number of promoted snapshots kept in R2. |
 | `MIN_SUCCESS_RATIO` | Share of sitemap URLs that must be stored before the snapshot is promoted. |

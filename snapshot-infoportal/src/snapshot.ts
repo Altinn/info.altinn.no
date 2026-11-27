@@ -5,6 +5,7 @@ import {
 	manifestKey,
 	notFoundKey,
 	objectKey,
+	promotedKey,
 	redirectsKey,
 	SNAPSHOT_PREFIX,
 	snapshotRoot,
@@ -256,6 +257,7 @@ export function validateManifest(manifest: SnapshotManifest, minSuccessRatio: nu
 }
 
 export async function promoteSnapshot(deps: SnapshotDeps, pointer: SnapshotPointer): Promise<void> {
+	await deps.bucket.put(promotedKey(pointer.id), '');
 	await deps.kv.put(CURRENT_POINTER_KEY, JSON.stringify(pointer));
 }
 
@@ -264,17 +266,25 @@ export async function readCurrentPointer(kv: KVNamespace): Promise<SnapshotPoint
 }
 
 /**
- * Deletes old snapshots, keeping the newest `keep` snapshots and always the one `snapshot:current` points to.
- * Returns the ids that were deleted.
+ * Deletes old snapshots, keeping the newest `keep` promoted snapshots and always the one `snapshot:current` points to.
+ * Snapshots that were never promoted (failed validation, or the run failed) are deleted once they are older than the
+ * current one. Newer ones may belong to a run that is still going. Returns the ids that were deleted.
  */
 export async function cleanupSnapshots(deps: SnapshotDeps, keep: number): Promise<string[]> {
 	const current = await readCurrentPointer(deps.kv);
 	// Test runs are left alone: they must not push real snapshots out of the "keep" window.
 	const ids = (await listSnapshotIds(deps.bucket)).filter((id) => !id.startsWith(TEST_SNAPSHOT_ID_PREFIX));
+	const promoted = new Set<string>();
+	for (const id of ids) {
+		if (await deps.bucket.head(promotedKey(id))) promoted.add(id);
+	}
 
 	// Ids are ISO timestamps, so lexical order is chronological.
 	const newestFirst = ids.sort().reverse();
-	const toDelete = newestFirst.slice(keep).filter((id) => id !== current?.id);
+	const kept = new Set(newestFirst.filter((id) => promoted.has(id)).slice(0, keep));
+	const toDelete = newestFirst.filter(
+		(id) => id !== current?.id && !kept.has(id) && (promoted.has(id) || (current !== null && id < current.id)),
+	);
 
 	for (const id of toDelete) {
 		await deletePrefix(deps.bucket, snapshotRoot(id));
