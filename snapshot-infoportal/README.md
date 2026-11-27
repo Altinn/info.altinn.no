@@ -22,7 +22,7 @@ SnapshotWorkflow (Cloudflare Workflows, one step per batch, retried on failure)
   2. fetch every page   → R2 snapshots/{id}/p/{path}
   3. fetch CSS/JS/images referenced by the pages → same prefix
   4. write manifest.json + redirects.json
-  5. validate (≥ MIN_SUCCESS_RATIO of sitemap URLs stored), otherwise stop
+  5. validate (≥ MIN_SUCCESS_RATIO of sitemap URLs stored, and all of Astro's CSS/JS), otherwise stop
   6. KV snapshot:current = {id}      ← only now does cache-infoportal see the new snapshot
   7. delete old snapshots (keeps KEEP_SNAPSHOTS promoted ones, never the current one;
      snapshots that failed are deleted once a newer one is current)

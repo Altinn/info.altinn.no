@@ -253,8 +253,18 @@ export function validateManifest(manifest: SnapshotManifest, minSuccessRatio: nu
 	if (pageRatio < minSuccessRatio) {
 		return `only ${manifest.pages} of ${expected} listed pages were stored (${(pageRatio * 100).toFixed(1)}%)`;
 	}
+
+	// Astro's CSS and JavaScript. Without them every page is broken, so no share of them may be missing. A deploy
+	// during the run is enough: pages captured before it refer to files the new deploy no longer has.
+	const missingBuildFiles = manifest.failed.filter((failure) => failure.path.startsWith(ASTRO_BUILD_PREFIX));
+	if (missingBuildFiles.length > 0) {
+		const sample = missingBuildFiles.slice(0, 3).map((failure) => `${failure.path} (${failure.status})`);
+		return `${missingBuildFiles.length} of Astro's CSS and JavaScript files are missing: ${sample.join(', ')}`;
+	}
 	return null;
 }
+
+const ASTRO_BUILD_PREFIX = '/_astro/';
 
 export async function promoteSnapshot(deps: SnapshotDeps, pointer: SnapshotPointer): Promise<void> {
 	await deps.bucket.put(promotedKey(pointer.id), '');

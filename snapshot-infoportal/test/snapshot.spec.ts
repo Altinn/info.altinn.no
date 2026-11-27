@@ -455,7 +455,7 @@ describe('writeManifest', () => {
 });
 
 describe('validateManifest', () => {
-	const manifest = (pages: number, sitemapUrls: number) => ({ pages, sitemapUrls }) as SnapshotManifest;
+	const manifest = (pages: number, sitemapUrls: number) => ({ pages, sitemapUrls, failed: [] }) as unknown as SnapshotManifest;
 
 	it('accepts a snapshot above the threshold', () => {
 		expect(validateManifest(manifest(99, 100), 0.98)).toBeNull();
@@ -466,13 +466,24 @@ describe('validateManifest', () => {
 	});
 
 	it('counts extra paths as expected pages, except those unavailable in the environment', () => {
-		expect(validateManifest({ pages: 100, sitemapUrls: 100, extraPaths: 10 } as SnapshotManifest, 0.98)).toContain('only 100 of 110');
-		expect(validateManifest({ pages: 3, sitemapUrls: 2, extraPaths: 2, unavailable: ['/llms.txt'] } as SnapshotManifest, 1)).toBeNull();
+		expect(validateManifest({ ...manifest(100, 100), extraPaths: 10 }, 0.98)).toContain('only 100 of 110');
+		expect(validateManifest({ ...manifest(3, 2), extraPaths: 2, unavailable: ['/llms.txt'] }, 1)).toBeNull();
 	});
 
 	it('does not count linked pages, so following links cannot hide missing listed pages', () => {
-		const manifest = { pages: 50, sitemapUrls: 100, linked: { stored: 900 } } as SnapshotManifest;
-		expect(validateManifest(manifest, 0.98)).toContain('only 50 of 100');
+		const withLinked = { ...manifest(50, 100), linked: { stored: 900 } } as SnapshotManifest;
+		expect(validateManifest(withLinked, 0.98)).toContain('only 50 of 100');
+	});
+
+	it("rejects a snapshot that misses any of Astro's CSS or JavaScript, but not other files", () => {
+		const failed = [
+			{ path: '/media/a/slettet.pdf', status: 404 },
+			{ path: '/_astro/app.123.css', status: 404 },
+		];
+		expect(validateManifest({ ...manifest(100, 100), failed }, 0.98)).toContain(
+			"1 of Astro's CSS and JavaScript files are missing: /_astro/app.123.css (404)",
+		);
+		expect(validateManifest({ ...manifest(100, 100), failed: failed.slice(0, 1) }, 0.98)).toBeNull();
 	});
 });
 
