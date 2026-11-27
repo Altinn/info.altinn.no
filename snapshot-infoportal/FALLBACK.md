@@ -48,7 +48,7 @@ What does not work in fallback mode:
   does, except the static data above). If Umbraco is down, the form shows its usual error message. Other posts outside `/api/` get 503.
 - Search results and other dynamic data (`/sok/?q=...`, `/inforportalapi/...`). The empty search page is shown.
 - Media (`/media/...`) that no captured page, CSS or JavaScript links to. Images and documents that pages link to are
-  in the snapshot, in original size (the `?width=...` resizing is ignored). Files over 50 MB are skipped.
+  in the snapshot, each image in the sizes pages ask for (`?width=...`). Files over 50 MB are skipped.
 - Old URLs that only exist in Umbraco's redirect tables and were not seen by the snapshot job.
 
 ## Turn on / off
