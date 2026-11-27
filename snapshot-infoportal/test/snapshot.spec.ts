@@ -9,6 +9,7 @@ import {
 	capturePaths,
 	cleanupSnapshots,
 	contentTypeFor,
+	MAX_BUFFERED_BYTES,
 	MAX_FILE_BYTES,
 	findUnlistedLinks,
 	parseTestSelection,
@@ -338,6 +339,46 @@ describe('capturePaths', () => {
 		expect(result.stored).toBe(0);
 		expect(result.failed).toEqual([{ path: '/media/a/film.mp4', status: `too large (${MAX_FILE_BYTES + 1} bytes)` }]);
 		expect(await env.SNAPSHOTS.head(objectKey('snap1', '/media/a/film.mp4'))).toBeNull();
+	});
+
+	it('stores a file larger than MAX_BUFFERED_BYTES when the origin gives its length', async () => {
+		const size = MAX_BUFFERED_BYTES + 1;
+		const origin = fakeOrigin({
+			'/media/a/stor.pdf': () => new Response(new Uint8Array(size).fill(7), { headers: { 'content-length': String(size) } }),
+		});
+
+		const result = await capturePaths(deps(origin), 'snap1', ['/media/a/stor.pdf'], 1);
+
+		expect(result).toMatchObject({ stored: 1, failed: [] });
+		const stored = await env.SNAPSHOTS.get(objectKey('snap1', '/media/a/stor.pdf'));
+		expect(stored?.size).toBe(size);
+		expect(stored?.httpMetadata?.contentType).toBe('application/pdf');
+	});
+
+	it('reads files without a length, and HTML, CSS and JavaScript, only up to MAX_BUFFERED_BYTES', async () => {
+		const unsized = () =>
+			new Response(
+				new ReadableStream({
+					pull(controller) {
+						controller.enqueue(new Uint8Array(1024 * 1024));
+					},
+				}),
+			);
+		const origin = fakeOrigin({
+			'/media/a/uten-lengde.pdf': unsized,
+			'/stor/': () =>
+				new Response(new Uint8Array(MAX_BUFFERED_BYTES + 1), {
+					headers: { 'content-type': 'text/html', 'content-length': String(MAX_BUFFERED_BYTES + 1) },
+				}),
+		});
+
+		const result = await capturePaths(deps(origin), 'snap1', ['/media/a/uten-lengde.pdf', '/stor/'], 2);
+
+		expect(result.stored).toBe(0);
+		expect(result.failed.sort((a, b) => a.path.localeCompare(b.path))).toEqual([
+			{ path: '/media/a/uten-lengde.pdf', status: `too large (over ${MAX_BUFFERED_BYTES} bytes)` },
+			{ path: '/stor/', status: `too large (over ${MAX_BUFFERED_BYTES} bytes)` },
+		]);
 	});
 
 	it('reports a 404 for an optional path as unavailable, not as a failure', async () => {

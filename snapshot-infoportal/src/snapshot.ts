@@ -144,17 +144,30 @@ export async function capturePaths(
 			}
 
 			const contentType = contentTypeFor(path, response.headers.get('content-type'));
-			const body = await response.arrayBuffer();
+			const options = { httpMetadata: { contentType }, customMetadata: { capturedAt: new Date().toISOString() } };
+
+			const length = streamableLength(response);
+			if (!isScanned(contentType) && length !== null && response.body) {
+				// Streamed, so a batch of large media files does not have to fit in the Worker's memory.
+				// R2 needs the length up front, which FixedLengthStream gives it.
+				const { readable, writable } = new FixedLengthStream(length);
+				const [, stored] = await Promise.all([
+					response.body.pipeTo(writable),
+					deps.bucket.put(objectKey(snapshotId, path), readable, options),
+				]);
+				if (!stored) throw new Error('R2 did not store the file');
+				result.stored++;
+				return;
+			}
+
+			const body = await readBody(response, MAX_BUFFERED_BYTES);
 			const found = scanBody(deps, path, contentType, body);
 			found.assetPaths.forEach((assetPath) => assetPaths.add(assetPath));
 			for (const link of found.pageLinks) {
 				if (!knownPaths.has(link) && !(link in result.unknownLinks)) result.unknownLinks[link] = path;
 			}
 
-			await deps.bucket.put(objectKey(snapshotId, path), body, {
-				httpMetadata: { contentType },
-				customMetadata: { capturedAt: new Date().toISOString() },
-			});
+			await deps.bucket.put(objectKey(snapshotId, path), body, options);
 			result.stored++;
 		} catch (error) {
 			result.failed.push({ path, status: errorMessage(error) });
@@ -183,7 +196,7 @@ export async function captureNotFoundPages(deps: SnapshotDeps, snapshotId: strin
 				continue;
 			}
 
-			const body = await response.arrayBuffer();
+			const body = await readBody(response, MAX_BUFFERED_BYTES);
 			scanBody(deps, probe.path, contentType, body).assetPaths.forEach((assetPath) => assetPaths.add(assetPath));
 			await deps.bucket.put(notFoundKey(snapshotId, probe.locale), body, {
 				httpMetadata: { contentType },
@@ -310,11 +323,54 @@ export function toRedirectTarget(location: string, fromPath: string, siteOrigin:
 	return url.origin === new URL(siteOrigin).origin ? `${url.pathname}${url.search}${url.hash}` : url.toString();
 }
 
-/**
- * Files larger than this are not stored (the whole file is read into memory). Umbraco media is mostly
- * screenshots and PDFs well below this; a large video would only be reported in `failed`.
- */
+/** Files larger than this are not stored. A large video would only be reported in `failed`. */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Files that are read into memory (HTML, CSS and JavaScript, which are searched for links, and files without a usable
+ * content-length) must be smaller than this. CONCURRENCY of them at once must fit in the Worker's 128 MB.
+ */
+export const MAX_BUFFERED_BYTES = 10 * 1024 * 1024;
+
+function isScanned(contentType: string): boolean {
+	return contentType.includes('text/html') || contentType.includes('javascript') || contentType.includes('text/css');
+}
+
+/**
+ * The length of the body, or null when it is unknown. With a content-encoding, content-length is the length of the
+ * encoded body, not of what the stream gives.
+ */
+function streamableLength(response: Response): number | null {
+	const encoding = response.headers.get('content-encoding');
+	if (encoding && encoding !== 'identity') return null;
+	const header = response.headers.get('content-length');
+	const length = header === null ? NaN : Number(header);
+	return Number.isSafeInteger(length) && length > 0 ? length : null;
+}
+
+async function readBody(response: Response, limit: number): Promise<ArrayBuffer> {
+	if (!response.body) return new ArrayBuffer(0);
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > limit) {
+			await reader.cancel();
+			throw new Error(`too large (over ${limit} bytes)`);
+		}
+		chunks.push(value);
+	}
+	const body = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		body.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return body.buffer;
+}
 
 const CONTENT_TYPES: Record<string, string> = {
 	png: 'image/png',
@@ -351,9 +407,9 @@ export function contentTypeFor(path: string, header: string | null): string {
 
 /** Finds asset references (HTML, CSS and JavaScript) and page links (HTML only) in a captured response. */
 function scanBody(deps: SnapshotDeps, path: string, contentType: string, body: ArrayBuffer): { assetPaths: string[]; pageLinks: string[] } {
+	if (!isScanned(contentType)) return { assetPaths: [], pageLinks: [] };
 	const isHtml = contentType.includes('text/html');
 	const isScript = contentType.includes('javascript');
-	if (!isHtml && !isScript && !contentType.includes('text/css')) return { assetPaths: [], pageLinks: [] };
 
 	const text = new TextDecoder().decode(body);
 	const pageUrl = new URL(path, deps.siteOrigin).toString();
