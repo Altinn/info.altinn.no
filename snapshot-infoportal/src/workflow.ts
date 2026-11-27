@@ -227,10 +227,10 @@ export class SnapshotWorkflow extends WorkflowEntrypoint<Env, SnapshotParams> {
 			return { id, test: true, pages, assets, failed: failed.length, linked: linked.stored, unlisted: unlisted.length, promoted: false };
 		}
 
-		await step.do('promote', () => promoteSnapshot(deps, { id, createdAt }));
+		const promoted = await step.do('promote', () => promoteSnapshot(deps, { id, createdAt }));
 
 		const deleted = await step.do('cleanup old snapshots', () => cleanupSnapshots(deps, Number(this.env.KEEP_SNAPSHOTS)));
 
-		return { id, test: false, pages, assets, failed: failed.length, linked: linked.stored, unlisted: unlisted.length, promoted: true, deleted };
+		return { id, test: false, pages, assets, failed: failed.length, linked: linked.stored, unlisted: unlisted.length, promoted, deleted };
 	}
 }

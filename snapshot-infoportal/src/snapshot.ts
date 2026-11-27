@@ -266,9 +266,16 @@ export function validateManifest(manifest: SnapshotManifest, minSuccessRatio: nu
 
 const ASTRO_BUILD_PREFIX = '/_astro/';
 
-export async function promoteSnapshot(deps: SnapshotDeps, pointer: SnapshotPointer): Promise<void> {
+/**
+ * Makes the snapshot current, unless a newer one already is (two runs overlapped and this one finished last).
+ * Returns whether snapshot:current was moved.
+ */
+export async function promoteSnapshot(deps: SnapshotDeps, pointer: SnapshotPointer): Promise<boolean> {
 	await deps.bucket.put(promotedKey(pointer.id), '');
+	const current = await readCurrentPointer(deps.kv);
+	if (current && current.id > pointer.id) return false;
 	await deps.kv.put(CURRENT_POINTER_KEY, JSON.stringify(pointer));
+	return true;
 }
 
 export async function readCurrentPointer(kv: KVNamespace): Promise<SnapshotPointer | null> {

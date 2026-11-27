@@ -549,10 +549,13 @@ describe('cleanupSnapshots', () => {
 		expect(remaining).toEqual(['snapshots/2026-11-01/', 'snapshots/2026-11-05/', 'snapshots/2026-11-06/']);
 	});
 
-	it('marks a snapshot as promoted', async () => {
-		await promoteSnapshot(deps(fakeOrigin({})), { id: '2026-11-07', createdAt: '' });
+	it('marks a snapshot as promoted, and does not replace a newer current snapshot', async () => {
+		await env.FALLBACK_KV.delete(CURRENT_POINTER_KEY);
 
-		expect(await env.SNAPSHOTS.head(promotedKey('2026-11-07'))).not.toBeNull();
+		expect(await promoteSnapshot(deps(fakeOrigin({})), { id: '2026-11-07', createdAt: '' })).toBe(true);
+		expect(await promoteSnapshot(deps(fakeOrigin({})), { id: '2026-11-06', createdAt: '' })).toBe(false);
+
+		expect(await env.SNAPSHOTS.head(promotedKey('2026-11-06'))).not.toBeNull();
 		expect(await env.FALLBACK_KV.get(CURRENT_POINTER_KEY, 'json')).toEqual({ id: '2026-11-07', createdAt: '' });
 	});
 });
