@@ -168,6 +168,7 @@ describe('fallback helpers', () => {
 		expect(redirectLocation('/ny', url)).toBe('/ny/?q=1');
 		expect(redirectLocation('/fil.pdf', url)).toBe('/fil.pdf?q=1');
 		expect(redirectLocation(`${SITE}/ny/`, url)).toBe('/ny/?q=1');
+		expect(redirectLocation('/sok/?q=x', new URL(`${SITE}/gammel/`))).toBe('/sok/?q=x');
 	});
 
 	it('finds the locale from the path', () => {

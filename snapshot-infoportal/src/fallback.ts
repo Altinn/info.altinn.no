@@ -67,15 +67,15 @@ export function findRedirect(redirects: Record<string, string>, pathname: string
 }
 
 /**
- * Builds the Location for a redirect. Like Astro, the query string of the incoming request is kept,
- * and same-site targets get a trailing slash (redirects from the old CMS point to '/hjelp', which
- * Astro would redirect once more to '/hjelp/').
+ * Builds the Location for a redirect. Like Astro, the query string of the incoming request is kept (the
+ * target's own query only when the request has none), and same-site targets get a trailing slash (redirects
+ * from the old CMS point to '/hjelp', which Astro would redirect once more to '/hjelp/').
  */
 export function redirectLocation(target: string, requestUrl: URL): string {
 	const location = new URL(target, requestUrl);
 	if (location.origin !== requestUrl.origin) return location.toString();
 	if (!location.pathname.endsWith('/') && !hasFileExtension(location.pathname)) location.pathname += '/';
-	location.search = requestUrl.search;
+	if (requestUrl.search) location.search = requestUrl.search;
 	return `${location.pathname}${location.search}${location.hash}`;
 }
 
