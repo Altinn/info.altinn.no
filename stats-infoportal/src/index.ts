@@ -1,5 +1,5 @@
 import { addDays, fetchDay } from './analytics';
-import { backupDay, collectedDays, daysWithoutBackup, saveDay } from './store';
+import { collectedDays, saveDay } from './store';
 
 // How long Cloudflare keeps httpRequestsAdaptiveGroups for the zone (its notOlderThan setting).
 const RETENTION_MS = 2_764_800_000;
@@ -34,17 +34,9 @@ export async function run(env: Env, now: Date): Promise<void> {
 		}
 	}
 
-	for (const date of await daysWithoutBackup(env.DB)) {
-		try {
-			await backupDay(env.DB, env.BACKUPS, date, now);
-		} catch (error) {
-			errors.push(new Error(`Could not back up ${date}`, { cause: error }));
-		}
-	}
-
 	if (errors.length > 0) {
 		for (const error of errors) console.error(error);
-		throw new AggregateError(errors, `${errors.length} step(s) failed`);
+		throw new AggregateError(errors, `${errors.length} day(s) failed`);
 	}
 }
 

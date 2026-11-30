@@ -26,8 +26,7 @@ CREATE TABLE referrer_views (
 CREATE TABLE collected_days (
 	date TEXT PRIMARY KEY,
 	collected_at TEXT NOT NULL,
-	sample_interval REAL NOT NULL,
-	backed_up_at TEXT
+	sample_interval REAL NOT NULL
 );
 
 CREATE VIEW daily_totals AS

@@ -1,8 +1,7 @@
 # stats-infoportal
 
 A Cloudflare Worker that keeps daily web statistics for info.altinn.no. Cloudflare only keeps per-page traffic data for
-32 days, so every hour this Worker copies each finished day into a D1 database, where it stays, and backs each day up to
-R2.
+32 days, so every hour this Worker copies each finished day into a D1 database, where it stays.
 
 It has no web address. It only runs on its schedule.
 
@@ -12,7 +11,7 @@ It has no web address. It only runs on its schedule.
 | --- | --- | --- |
 | `page_views` | day and page path | `views`, `visits`, `human_views`, `human_visits` |
 | `referrer_views` | day and referring site | `views`, `human_views` |
-| `collected_days` | day | `collected_at`, `sample_interval`, `backed_up_at` |
+| `collected_days` | day | `collected_at`, `sample_interval` |
 | `daily_totals` (a view) | day | sums of `page_views` |
 
 - **Days** are UTC calendar days.
@@ -61,19 +60,16 @@ ORDER BY date, referrer_host;
 
 ## Backups
 
-- **One file per day:** each collected day is written to the R2 bucket `stats-infoportal-backups` as
-  `days/<date>.sql`. A file is never overwritten, so a lock on the bucket can keep them from being deleted.
-- **Restoring a day:**
+- **Time Travel:** D1 keeps every change for 30 days, and can restore the whole database to any minute in that time:
 
   ```sh
-  pnpm exec wrangler r2 object get stats-infoportal-backups/days/2026-11-24.sql --remote --file 2026-11-24.sql
-  pnpm exec wrangler d1 execute stats-infoportal --remote --file 2026-11-24.sql
+  pnpm exec wrangler d1 time-travel restore stats-infoportal --timestamp 2026-12-01T12:00:00Z
   ```
 
-  The files use `INSERT OR REPLACE`, so they can be loaded into a database that still has some of the data. To rebuild
-  the whole database, create it, apply the migrations and load every file.
-- **Point-in-time restore:** D1's Time Travel can also restore the whole database to any minute in the last 30 days:
-  `pnpm exec wrangler d1 time-travel restore stats-infoportal --timestamp <time>`.
+  This covers mistakes found within 30 days. It does not cover deleting the database, which loses everything older than
+  Cloudflare's 32 days for good. So only the few people who manage the Workers should be able to edit D1.
+- **A copy outside D1:** `pnpm exec wrangler d1 export stats-infoportal --remote --output stats.sql` writes the whole
+  database to a file, which `wrangler d1 execute --file` loads into a new database.
 
 ## Setting it up
 
@@ -93,16 +89,7 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
    pnpm exec wrangler d1 migrations apply stats-infoportal --remote
    ```
 
-3. **Create the backup bucket**, and lock what is in it against deletion:
-
-   ```sh
-   pnpm exec wrangler r2 bucket create stats-infoportal-backups --location weur
-   pnpm exec wrangler r2 bucket lock add stats-infoportal-backups keep-days days/ --retention-indefinite
-   ```
-
-   The lock stops anyone from deleting or overwriting the files. Someone with admin access to R2 can still remove the
-   rule itself, so it guards against mistakes rather than against an administrator.
-4. **Create an API token** that can only read the analytics of the zone the traffic is logged in:
+3. **Create an API token** that can only read the analytics of the zone the traffic is logged in:
    - In the dashboard, go to Manage Account → Account API Tokens → Create Token → Create Custom Token. An account
      token keeps working when the person who made it leaves, which a token under My Profile does not.
    - Name it `stats-infoportal`.
@@ -111,7 +98,7 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
      in the altinn.info zone.
    - If you give the token an expiry date, put a reminder in your calendar to renew it. Until it is renewed, collection
      stops, and days older than 32 days can no longer be fetched.
-5. **Deploy the Worker, and give it the token:**
+4. **Deploy the Worker, and give it the token:**
 
    ```sh
    pnpm exec wrangler deploy
@@ -119,7 +106,7 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
    ```
 
    If the schedule fires between these two commands, that run fails, and the next one does the job.
-6. **Check that it works**, an hour or two later:
+5. **Check that it works**, an hour or two later:
    - Workers & Pages → `stats-infoportal` → Logs should show lines like `Collected 2026-11-03: 6350 pages, 292
      referrers`.
    - `SELECT COUNT(*) FROM collected_days` should count up to about 31 within a few hours.
@@ -128,11 +115,11 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
 
 ```sh
 pnpm install
-pnpm exec vitest run   # tests, against a local D1 and R2, with the GraphQL API mocked
+pnpm exec vitest run   # tests, against a local D1, with the GraphQL API mocked
 pnpm exec wrangler types   # after changing wrangler.jsonc
 ```
 
-To try it against real data without touching Cloudflare's D1 or R2, run it locally with a token that can read the
+To try it against real data without touching Cloudflare's D1, run it locally with a token that can read the
 zone's analytics, and trigger the schedule by hand:
 
 ```sh
