@@ -125,12 +125,12 @@ describe("cache-infoportal worker", () => {
 			expect(origin.fetch.mock.calls[0][0].headers.get("Accept-Language")).toBe("nn");
 		});
 
-		it.each([304, 206])("passes a %i from origin on without caching it", async (status) => {
+		it.each([206, 304, 404, 412, 500, 503])("passes a %i from origin on without caching it", async (status) => {
 			const fetch = vi.fn(
 				async (_request: Request) =>
-					new Response(null, {
+					new Response(status === 304 ? null : "not the page", {
 						status,
-						headers: { "Cache-Control": "public, max-age=60", "Content-Range": "bytes 0-1/11" },
+						headers: { "Cache-Control": "public, max-age=60" },
 					}),
 			);
 			const env = { ASTRO_INFOPORTAL: { fetch } };
@@ -152,6 +152,23 @@ describe("cache-infoportal worker", () => {
 			expect(response.status).toBe(304);
 			expect(origin.fetch.mock.calls[0][0].headers.get("If-None-Match")).toBe('"v1"');
 		});
+	});
+
+	it("logs a failed cache put and still returns the response", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const fetch = vi.fn(
+			async (_request: Request) =>
+				new Response("from origin", { headers: { "Cache-Control": "public, max-age=60", Vary: "*" } }),
+		);
+
+		try {
+			const response = await callWorker(new IncomingRequest(uniqueUrl()), { ASTRO_INFOPORTAL: { fetch } });
+
+			expect(await response.text()).toBe("from origin");
+			expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("Failed to put response in cache"));
+		} finally {
+			consoleError.mockRestore();
+		}
 	});
 
 	it("wraps origin failures in a descriptive error", async () => {
