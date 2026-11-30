@@ -28,7 +28,7 @@
 		{
 			"binding": "DB",
 			"database_name": "stats-infoportal",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "796a5551-e38c-4ff1-a9b4-d24c8957e54e",
 			"migrations_dir": "migrations"
 		}
 	]
