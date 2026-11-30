@@ -2,6 +2,18 @@ interface Env {
 	ASTRO_INFOPORTAL: any
 }
 
+// With these, origin may answer 304 or 206, which the Cache API cannot store, or 412, which would then be cached
+// and served to every client.
+const conditionalHeaderNames = ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range", "range"];
+
+function withoutConditionalHeaders(request: Request): Request {
+	const headers = new Headers(request.headers);
+	for (const name of conditionalHeaderNames) {
+		headers.delete(name);
+	}
+	return new Request(request, { headers });
+}
+
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		try {
@@ -42,13 +54,15 @@ export default {
 
 		if (!response) {
 			try {
-				response = await env.ASTRO_INFOPORTAL.fetch(request);
+				response = await env.ASTRO_INFOPORTAL.fetch(withoutConditionalHeaders(request));
 			} catch (error) {
 				throw new Error(`Failed to fetch GET-request from origin: ${error}`);
 			}
 
 			try {
-				ctx.waitUntil(cache.put(cacheKey, response.clone()));
+				if (response.status !== 304 && response.status !== 206) {
+					ctx.waitUntil(cache.put(cacheKey, response.clone()));
+				}
 			} catch (error) {
 				throw new Error(`Failed to put response in cache: ${error}`);
 			}
