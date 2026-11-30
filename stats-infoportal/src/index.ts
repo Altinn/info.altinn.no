@@ -1,0 +1,63 @@
+import { addDays, fetchDay } from './analytics';
+import { backupDay, collectedDays, daysWithoutBackup, saveDay } from './store';
+
+// How long Cloudflare keeps httpRequestsAdaptiveGroups for the zone (its notOlderThan setting).
+const RETENTION_MS = 2_764_800_000;
+// Leave room for the run itself, so the oldest day is still there when its queries arrive.
+const RETENTION_MARGIN_MS = 3_600_000;
+// Cloudflare's analytics lag behind the traffic, so a day is left until its data has settled.
+const SETTLE_MS = 2 * 3_600_000;
+// Keeps the first run, which fills in the whole retention period, well within a Worker's limits.
+// The hourly schedule fetches the rest within a few hours.
+const MAX_DAYS_PER_RUN = 5;
+
+export default {
+	async scheduled(controller, env) {
+		await run(env, new Date(controller.scheduledTime));
+	},
+} satisfies ExportedHandler<Env>;
+
+export async function run(env: Env, now: Date): Promise<void> {
+	const config = { token: env.CLOUDFLARE_ANALYTICS_TOKEN, zoneId: env.ANALYTICS_ZONE_ID, host: env.ANALYTICS_HOST };
+	const errors: unknown[] = [];
+
+	const days = collectableDays(now);
+	const collected = days.length > 0 ? await collectedDays(env.DB, days[0]) : new Set<string>();
+	const missing = days.filter((d) => !collected.has(d)).slice(0, MAX_DAYS_PER_RUN);
+	for (const date of missing) {
+		try {
+			const counts = await fetchDay(config, date);
+			await saveDay(env.DB, date, counts, now);
+			console.log(`Collected ${date}: ${counts.pages.length} pages, ${counts.referrers.length} referrers`);
+		} catch (error) {
+			errors.push(new Error(`Could not collect ${date}`, { cause: error }));
+		}
+	}
+
+	for (const date of await daysWithoutBackup(env.DB)) {
+		try {
+			await backupDay(env.DB, env.BACKUPS, date, now);
+		} catch (error) {
+			errors.push(new Error(`Could not back up ${date}`, { cause: error }));
+		}
+	}
+
+	if (errors.length > 0) {
+		for (const error of errors) console.error(error);
+		throw new AggregateError(errors, `${errors.length} step(s) failed`);
+	}
+}
+
+// UTC days, oldest first, from the oldest Cloudflare still has to the last one that has settled.
+export function collectableDays(now: Date): string[] {
+	const oldestStart = new Date(now.getTime() - RETENTION_MS + RETENTION_MARGIN_MS);
+	let date = oldestStart.toISOString().slice(0, 10);
+	if (`${date}T00:00:00.000Z` < oldestStart.toISOString()) date = addDays(date, 1);
+
+	const days: string[] = [];
+	while (new Date(`${addDays(date, 1)}T00:00:00Z`).getTime() + SETTLE_MS <= now.getTime()) {
+		days.push(date);
+		date = addDays(date, 1);
+	}
+	return days;
+}
