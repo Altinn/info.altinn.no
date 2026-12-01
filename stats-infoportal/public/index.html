@@ -106,18 +106,33 @@
 				<h2>Om tallene</h2>
 				<ul>
 					<li>
-						<strong>Sidevisning:</strong> en vellykket visning av en side på info.altinn.no. Bilder, skript og lignende telles ikke.
+						<strong>Sidevisning:</strong> hver gang en side på info.altinn.no åpnes i en nettleser. Klikker noen seg gjennom fem
+						sider, blir det fem sidevisninger. Lastes en side på nytt, telles den igjen. Bilder, skript og filer telles ikke.
 					</li>
 					<li>
-						<strong>Besøk:</strong> en sidevisning der brukeren kom fra et annet nettsted eller uten lenke, slik Cloudflare
-						definerer det. Det nærmeste vi kommer antall besøk, siden vi ikke sporer enkeltpersoner.
+						<strong>Besøk:</strong> hver gang noen kommer inn på info.altinn.no utenfra, fra et søk, en lenke på et annet
+						nettsted, et bokmerke eller ved å skrive adressen. Klikker de seg videre på info.altinn.no, blir det ikke flere
+						besøk. Sidevisninger delt på besøk er derfor omtrent hvor mange sider folk ser hver gang de er innom. For en enkelt
+						side er besøk hvor mange som kom inn på nettstedet akkurat der.
 					</li>
 					<li>
-						<strong>Roboter:</strong> uten roboter betyr uten det Cloudflare klassifiserer som roboter, og uten programmer som
-						sier at de er det, som vår egen oppetidsovervåking. Roboter som utgir seg for å være nettlesere telles likevel med.
+						<strong>Ikke personer:</strong> ingen av tallene er antall personer. Én person som er innom tre ganger, gir tre
+						besøk. Å telle personer krever informasjonskapsler eller annen sporing, og det gjør vi ikke her.
 					</li>
-					<li><strong>Døgn:</strong> fra midnatt til midnatt UTC, det vil si fra kl. 01 norsk tid om vinteren og kl. 02 om sommeren.</li>
-					<li>Tallene bygger på et utvalg av forespørslene som Cloudflare har skalert opp, så små tall er usikre.</li>
+					<li>
+						<strong>Roboter</strong> er trukket fra, med mindre du huker av for «Tell med roboter». Det gjelder roboter
+						Cloudflare kjenner igjen, som søkemotorer, og programmer som sier fra at de er roboter, som vår egen overvåking av
+						at nettstedet er oppe. Roboter som utgir seg for å være vanlige nettlesere, kan ikke skilles ut og er med i tallene.
+					</li>
+					<li>
+						<strong>Et døgn</strong> går fra midnatt til midnatt UTC, det vil si fra kl. 01 til 01 norsk tid om vinteren, og fra
+						kl. 02 til 02 om sommeren.
+					</li>
+					<li>
+						<strong>Usikkerhet:</strong> Cloudflare tar vare på et utvalg av trafikken og regner seg opp til totalen. Store tall
+						er derfor ganske presise, mens tall på noen få hundre kan bomme en del. Dager med grå bakgrunn i grafen er enda
+						grovere anslått.
+					</li>
 				</ul>
 			</section>
 		</main>
