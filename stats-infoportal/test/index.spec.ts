@@ -1,6 +1,7 @@
 import { applyD1Migrations, env } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { collectableDays, run } from '../src/index';
+import { pagePath } from '../src/store';
 
 interface Query {
 	filter: Record<string, unknown>;
@@ -101,6 +102,33 @@ describe('run', () => {
 		expect(totals).toEqual({ date: '2026-10-30', views: 105, visits: 84, human_views: 65, human_visits: 54 });
 		const day = await env.DB.prepare("SELECT sample_interval FROM collected_days WHERE date = '2026-10-30'").first('sample_interval');
 		expect(day).toBe(1.6);
+	});
+
+	it('counts an address with and without a trailing slash as one page', async () => {
+		answer = (q) =>
+			q.dimension === 'clientRequestPath'
+				? q.human
+					? [page('/sok', 3, 2), page('/sok/', 10, 9)]
+					: [page('/sok', 4, 3), page('/sok/', 12, 10), page('/robots.txt', 1)]
+				: [];
+		await run(env, NOW);
+
+		const pages = await env.DB.prepare("SELECT * FROM page_views WHERE date = '2026-10-30' ORDER BY path").all();
+		expect(pages.results).toEqual([
+			{ date: '2026-10-30', path: '/robots.txt', views: 1, visits: 1, human_views: 0, human_visits: 0 },
+			{ date: '2026-10-30', path: '/sok/', views: 16, visits: 13, human_views: 13, human_visits: 11 },
+		]);
+	});
+
+	it.each([
+		['/', '/'],
+		['/hjelp', '/hjelp/'],
+		['/hjelp/', '/hjelp/'],
+		['/skjemaoversikt/a/b', '/skjemaoversikt/a/b/'],
+		['/robots.txt', '/robots.txt'],
+		['/v1.2/side', '/v1.2/side/'],
+	])('stores %s as %s', (path, stored) => {
+		expect(pagePath(path)).toBe(stored);
 	});
 
 	it('asks for one UTC day of successful HTML page views on the configured host', async () => {

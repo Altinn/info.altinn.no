@@ -22,6 +22,8 @@ It also serves a statistics page at https://stats.altinn.info, in Norwegian, for
   that say they are bots, such as our own uptime monitoring (`Blackbox-Exporter`). The zone has no bot score, which
   needs Cloudflare's Enterprise Bot Management, so bots that pass for browsers still count. See `HUMAN_FILTER` in
   `src/analytics.ts`.
+- **`path`** always ends in `/`, unless it names a file such as `/robots.txt`. The site serves `/hjelp` and `/hjelp/`
+  alike, so both are counted as `/hjelp/`.
 - **`referrer_host`** is empty for page views without a referrer, such as typed addresses, bookmarks and most apps.
 - **`sample_interval`** says how thinly Cloudflare had sampled the day when it was collected. It keeps 1 in about
   1.5 requests for recent days, and thins this to about 1 in 13 after about three weeks. Days collected that late, as
