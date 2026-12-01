@@ -19,9 +19,10 @@ const ROOTS = { alle: '/', nb: '/', nn: '/nn/', en: '/en/' };
 const LANGUAGE_NAMES = { alle: '', nb: ' på bokmål', nn: ' på nynorsk', en: ' på engelsk' };
 // Under all languages, what is left under /nn/ and /en/ are the addresses that could not be linked to a bokmål page.
 const UNLINKED = [
-	{ path: '/nn/', lang: 'nn', name: 'Nynorsk som ikke er koblet til en bokmålsside' },
-	{ path: '/en/', lang: 'en', name: 'Engelsk som ikke er koblet til en bokmålsside' },
+	{ path: '/nn/', lang: 'nn', name: 'Nynorsk som ikke er koblet til en bokmålsside', short: 'Nynorsk uten bokmålsside', all: 'Vis alle sider på nynorsk' },
+	{ path: '/en/', lang: 'en', name: 'Engelsk som ikke er koblet til en bokmålsside', short: 'Engelsk uten bokmålsside', all: 'Vis alle sider på engelsk' },
 ];
+const unlinkedAt = (path) => (state.lang === 'alle' ? UNLINKED.find((u) => path.startsWith(u.path)) : undefined);
 const SECTION_LIMIT = 50;
 
 const $ = (id) => document.getElementById(id);
@@ -498,9 +499,10 @@ function renderExplorer(data) {
 
 	// The trail names what the chart below shows; every step above it opens that section.
 	const parts = current.slice(root.length).split('/').filter(Boolean);
+	const unlinked = unlinkedAt(current);
 	const steps = [
 		{ name: `info.altinn.no${LANGUAGE_NAMES[state.lang]}`, section: root },
-		...parts.map((p, i) => ({ name: p, section: `${root}${parts.slice(0, i + 1).join('/')}/` })),
+		...parts.map((p, i) => ({ name: i === 0 && unlinked ? unlinked.short : p, section: `${root}${parts.slice(0, i + 1).join('/')}/` })),
 	];
 	if (page === root) steps.push({ name: 'Forsiden' });
 	$('explorer-crumbs').replaceChildren(
@@ -535,6 +537,11 @@ function renderExplorer(data) {
 		dailyTable($('explorer-daily-table'), daily);
 	}
 	$('explorer-parts').hidden = !hasParts;
+	$('explorer-language').hidden = !unlinked;
+	if (unlinked) {
+		$('explorer-language').textContent = unlinked.all;
+		$('explorer-language').onclick = () => setLanguage(unlinked.lang);
+	}
 	$('explorer-parts').textContent = page === root ? '▸ Vis hele nettstedet' : '▸ Vis delene av seksjonen';
 
 	const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
@@ -545,7 +552,7 @@ function renderExplorer(data) {
 		$('explorer-summary').textContent =
 			list.length === 0
 				? 'Ingen sider i denne seksjonen har tall i perioden.'
-				: `${current === root ? 'Hele nettstedet' : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
+				: `${current === root ? `Hele nettstedet${LANGUAGE_NAMES[state.lang]}` : unlinked && current === unlinked.path ? unlinked.name : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
 	}
 
 	const table = $('sections-table');
@@ -554,9 +561,9 @@ function renderExplorer(data) {
 	more.hidden = true;
 	if (!list) return;
 	const total = sum(list, views);
-	const unlinked = state.lang === 'alle' && current === root ? UNLINKED.flatMap((u) => list.filter((r) => r.path === u.path).map((r) => ({ ...r, unlinked: u }))) : [];
-	const ordinary = list.filter((r) => !unlinked.some((u) => u.path === r.path));
-	const shown = [...(state.allSections ? ordinary : ordinary.slice(0, SECTION_LIMIT)), ...unlinked];
+	const unlinkedRows = state.lang === 'alle' && current === root ? UNLINKED.flatMap((u) => list.filter((r) => r.path === u.path).map((r) => ({ ...r, unlinked: u }))) : [];
+	const ordinary = list.filter((r) => !unlinkedRows.some((u) => u.path === r.path));
+	const shown = [...(state.allSections ? ordinary : ordinary.slice(0, SECTION_LIMIT)), ...unlinkedRows];
 	table.replaceChildren(
 		headRow(['Seksjon eller side', 'Sidevisninger', 'Besøk', 'Andel', 'Sider'], [false, true, true, true, true]),
 		...shown.map((r) => {
@@ -567,8 +574,8 @@ function renderExplorer(data) {
 			if (r.unlinked) {
 				tr.className = 'unlinked';
 				button.append(r.unlinked.name);
-				button.title = `Vis sidene på ${r.unlinked.lang === 'nn' ? 'nynorsk' : 'engelsk'} med egne adresser`;
-				button.addEventListener('click', () => setLanguage(r.unlinked.lang));
+				button.title = 'Vis adressene som ikke er koblet til en bokmålsside';
+				button.addEventListener('click', () => openSection(r.unlinked.path));
 			} else if (r.section) {
 				const chevron = el('span', 'chevron', '›');
 				chevron.setAttribute('aria-hidden', 'true');

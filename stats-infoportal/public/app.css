@@ -483,7 +483,8 @@ tr.unlinked .link-button {
 .explorer-summary {
 	margin-top: 12px;
 }
-#explorer-parts {
+#explorer-parts,
+#explorer-language {
 	display: block;
 	margin: -4px 0 12px;
 }
