@@ -20,9 +20,9 @@
 		// The altinn.info zone, where Cloudflare logs the traffic to info.altinn.no.
 		"ANALYTICS_ZONE_ID": "3cef290a437273486cd9b2bec2c118bf",
 		"ANALYTICS_HOST": "info.altinn.no",
-		// From the Access application for the page. Until both are set, the page answers 503 to everyone.
-		"ACCESS_TEAM_DOMAIN": "",
-		"ACCESS_AUD": "",
+		// From the Access application for stats.altinn.info. If either is empty, the page answers 503 to everyone.
+		"ACCESS_TEAM_DOMAIN": "https://shiny-mouse-1e5c.cloudflareaccess.com",
+		"ACCESS_AUD": "4f1227bb7cfcf6a59a893593094230e335f593f77e631b7229a896af6ef8c167",
 		// Set to "true" in .dev.vars to skip the Access check, and then only on localhost.
 		"LOCAL_DEV": "false"
 	},

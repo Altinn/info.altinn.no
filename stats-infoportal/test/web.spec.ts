@@ -7,6 +7,7 @@ import { referrerCategory } from '../src/referrers';
 const TEAM = 'https://digdir-test.cloudflareaccess.com';
 const AUD = 'test-audience';
 const accessEnv = () => ({ ...env, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD });
+const unconfigured = () => ({ ...env, ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' });
 
 let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: { keys: object[] };
@@ -66,7 +67,7 @@ afterEach(() => {
 
 describe('access', () => {
 	it('is closed to everyone until Cloudflare Access is configured', async () => {
-		const response = await get('/', { env, jwt: await token() });
+		const response = await get('/', { env: unconfigured(), jwt: await token() });
 		expect(response.status).toBe(503);
 		expect(await response.text()).toContain('ikke satt opp');
 	});
@@ -95,7 +96,7 @@ describe('access', () => {
 	});
 
 	it('skips the check for local development, but only on localhost', async () => {
-		const local = { ...env, LOCAL_DEV: 'true' };
+		const local = { ...unconfigured(), LOCAL_DEV: 'true' };
 		expect((await get('/', { env: local, host: 'localhost:8787' })).status).toBe(200);
 		expect((await get('/', { env: local })).status).toBe(503);
 		expect((await get('/', { env: { ...local, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD } })).status).toBe(401);
