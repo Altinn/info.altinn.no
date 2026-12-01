@@ -1,0 +1,30 @@
+export type ReferrerCategory = 'direct' | 'search' | 'ai' | 'altinn' | 'other';
+
+const AI_ASSISTANTS = [
+	'chatgpt.com',
+	'chat.openai.com',
+	'perplexity.ai',
+	'copilot.microsoft.com',
+	'gemini.google.com',
+	'claude.ai',
+	'chat.mistral.ai',
+	'you.com',
+	'meta.ai',
+	'grok.com',
+];
+const SEARCH_ENGINES = ['bing.com', 'duckduckgo.com', 'ecosia.org', 'kvasir.no', 'startpage.com', 'qwant.com', 'yandex.ru', 'baidu.com'];
+const ALTINN = ['altinn.no', 'altinn.cloud', 'idporten.no'];
+
+function matches(host: string, domain: string): boolean {
+	return host === domain || host.endsWith(`.${domain}`);
+}
+
+export function referrerCategory(host: string): ReferrerCategory {
+	if (host === '') return 'direct';
+	// gemini.google.com is an assistant, so assistants are matched before Google search.
+	if (AI_ASSISTANTS.some((d) => matches(host, d))) return 'ai';
+	if (/^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host) || /(^|\.)search\.yahoo\.com$/.test(host)) return 'search';
+	if (SEARCH_ENGINES.some((d) => matches(host, d))) return 'search';
+	if (ALTINN.some((d) => matches(host, d))) return 'altinn';
+	return 'other';
+}

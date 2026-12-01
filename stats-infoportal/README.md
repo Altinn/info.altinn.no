@@ -3,7 +3,7 @@
 A Cloudflare Worker that keeps daily web statistics for info.altinn.no. Cloudflare only keeps per-page traffic data for
 32 days, so every hour this Worker copies each finished day into a D1 database, where it stays.
 
-It has no web address. It only runs on its schedule.
+It also serves a statistics page at https://stats.altinn.info, in Norwegian, for the people Cloudflare Access lets in.
 
 ## What it stores
 
@@ -58,6 +58,35 @@ WHERE referrer_host IN ('www.google.com', 'www.bing.com', 'chatgpt.com', 'copilo
 ORDER BY date, referrer_host;
 ```
 
+## The statistics page
+
+The page shows, for a period and with or without bots:
+
+- the totals, compared with the period just before when there are numbers for it;
+- page views and visits per day, with the days collected late shaded as approximate;
+- the pages, the most viewed first, with a search and the development of a single page per day;
+- where the page views came from, grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others.
+
+Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian
+settings opens in columns. The filters are kept in the address, so a link shows the same view.
+
+The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. The data comes from `/api/coverage`,
+`/api/daily`, `/api/pages` and `/api/referrers` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
+`format=csv` for the download.
+
+### Who gets in
+
+Cloudflare Access sits in front of the address and asks for a one-time code by email, for the addresses its policy
+lists. The Worker checks the token Access adds to each request as well (`src/access.ts`):
+
+- **Not set up yet:** while `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` in `wrangler.jsonc` is empty, it answers 503 to
+  everyone.
+- **No token:** it answers 401, and 403 for one that is forged, expired or for another Access application. So the page
+  stays closed even if it is reached in a way Access does not cover.
+- **Locally:** `LOCAL_DEV=true` in `.dev.vars` turns the check off, and only for `localhost`.
+
+To give someone access, or take it away, change the Access policy. Nothing in the Worker changes.
+
 ## Backups
 
 - **Time Travel:** D1 keeps every change for 30 days, and can restore the whole database to any minute in that time:
@@ -111,22 +140,63 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
      referrers`.
    - `SELECT COUNT(*) FROM collected_days` should count up to about 31 within a few hours.
 
+### Opening the page
+
+Do this in the Cloudflare dashboard, under Zero Trust, before the page is deployed. Cloudflare moves these menus now
+and then, so the names may differ a little.
+
+1. **Choose a team name**, if Zero Trust has never been used in the account: Cloudflare asks for one the first time,
+   and it becomes part of the login address, `<team>.cloudflareaccess.com`. It is under Settings → Custom pages →
+   Team domain afterwards.
+2. **Check that email codes are on:** Settings → Authentication → Login methods should list **One-time PIN**.
+3. **Add the application:** Access → Applications → Add an application → **Self-hosted**.
+   - Name: `Besøksstatistikk`.
+   - Session duration: 24 hours.
+   - Application domain: subdomain `stats`, domain `altinn.info`.
+   - Identity providers: One-time PIN.
+4. **Add a policy** to it: action **Allow**, include **Emails**, and list the addresses of the people who should get
+   in.
+5. **Copy two values:**
+   - the **Application Audience (AUD) Tag**, from the application's overview;
+   - the team domain, such as `https://digdir.cloudflareaccess.com`.
+
+   Neither is a secret. Put them in `wrangler.jsonc` as `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
+6. **Deploy**, after creating the new index:
+
+   ```sh
+   pnpm exec wrangler d1 migrations apply stats-infoportal --remote
+   pnpm exec wrangler deploy
+   ```
+
+   The deploy connects `stats.altinn.info` to the Worker, as a custom domain in the altinn.info zone.
+7. **Check it:** open https://stats.altinn.info in a private window. Cloudflare asks for your email address and sends
+   a code, and then the page opens. An address not on the list gets no code.
+
+## Updating it
+
+Apply new migrations before deploying the Worker that needs them. Applying them again does nothing:
+
+```sh
+pnpm exec wrangler d1 migrations apply stats-infoportal --remote
+pnpm exec wrangler deploy
+```
+
 ## Development
 
 ```sh
 pnpm install
 pnpm exec vitest run   # tests, against a local D1, with the GraphQL API mocked
-pnpm exec wrangler types   # after changing wrangler.jsonc
+pnpm run cf-typegen   # after changing wrangler.jsonc
 ```
 
 To try it against real data without touching Cloudflare's D1, run it locally with a token that can read the
-zone's analytics, and trigger the schedule by hand:
+zone's analytics, trigger the schedule by hand, and open http://localhost:8787:
 
 ```sh
+echo LOCAL_DEV=true > .dev.vars
 pnpm exec wrangler d1 migrations apply stats-infoportal --local
 CLOUDFLARE_ANALYTICS_TOKEN=<token> pnpm exec wrangler dev --test-scheduled
-curl "http://localhost:8787/__scheduled?cron=30+*+*+*+*"
-pnpm exec wrangler d1 execute stats-infoportal --local --command "SELECT * FROM daily_totals"
+curl "http://localhost:8787/__scheduled?cron=30+*+*+*+*"   # five days a call
 ```
 
 A change to the tables goes in a new file in `migrations/`, applied with

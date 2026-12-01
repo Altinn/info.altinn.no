@@ -1,4 +1,6 @@
+import { checkAccess } from './access';
 import { addDays, fetchDay } from './analytics';
+import { handleApi } from './api';
 import { collectedDays, saveDay } from './store';
 
 // How long Cloudflare keeps httpRequestsAdaptiveGroups for the zone (its notOlderThan setting).
@@ -11,11 +13,38 @@ const SETTLE_MS = 2 * 3_600_000;
 // The hourly schedule fetches the rest within a few hours.
 const MAX_DAYS_PER_RUN = 5;
 
+const SECURITY_HEADERS = {
+	'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+	'X-Content-Type-Options': 'nosniff',
+	'Referrer-Policy': 'no-referrer',
+};
+
 export default {
+	async fetch(request, env) {
+		return withHeaders(await serve(request, env), SECURITY_HEADERS);
+	},
 	async scheduled(controller, env) {
 		await run(env, new Date(controller.scheduledTime));
 	},
 } satisfies ExportedHandler<Env>;
+
+async function serve(request: Request, env: Env): Promise<Response> {
+	const access = await checkAccess(request, env);
+	if (!access.ok) {
+		return new Response(access.reason, { status: access.status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+	}
+	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		return new Response('Metoden er ikke tillatt', { status: 405, headers: { Allow: 'GET, HEAD' } });
+	}
+	if (new URL(request.url).pathname.startsWith('/api/')) return handleApi(request, env);
+	return env.ASSETS.fetch(request);
+}
+
+function withHeaders(response: Response, headers: Record<string, string>): Response {
+	const copy = new Response(response.body, response);
+	for (const [name, value] of Object.entries(headers)) copy.headers.set(name, value);
+	return copy;
+}
 
 export async function run(env: Env, now: Date): Promise<void> {
 	const config = { token: env.CLOUDFLARE_ANALYTICS_TOKEN, zoneId: env.ANALYTICS_ZONE_ID, host: env.ANALYTICS_HOST };

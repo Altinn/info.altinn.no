@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="nb">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Besøksstatistikk – info.altinn.no</title>
+		<link rel="stylesheet" href="/app.css" />
+		<script type="module" src="/app.js"></script>
+	</head>
+	<body>
+		<header class="page-header">
+			<h1>Besøksstatistikk for info.altinn.no</h1>
+			<p class="muted" id="coverage">Henter data …</p>
+		</header>
+
+		<main>
+			<form class="filters" id="filters" aria-label="Utvalg">
+				<label class="field">
+					<span>Periode</span>
+					<select id="preset">
+						<option value="7">Siste 7 dager</option>
+						<option value="30" selected>Siste 30 dager</option>
+						<option value="90">Siste 90 dager</option>
+						<option value="365">Siste 12 måneder</option>
+						<option value="ytd">Hittil i år</option>
+						<option value="all">Alt vi har</option>
+						<option value="custom">Velg datoer …</option>
+					</select>
+				</label>
+				<label class="field" id="from-field" hidden>
+					<span>Fra</span>
+					<input type="date" id="from" />
+				</label>
+				<label class="field" id="to-field" hidden>
+					<span>Til</span>
+					<input type="date" id="to" />
+				</label>
+				<label class="toggle">
+					<input type="checkbox" id="bots" />
+					<span>Tell med roboter</span>
+				</label>
+			</form>
+
+			<p class="error" id="error" role="alert" hidden></p>
+
+			<section class="tiles" id="tiles" aria-live="polite"></section>
+
+			<section class="card" id="daily-card">
+				<div class="card-head">
+					<h2>Sidevisninger og besøk per dag</h2>
+					<a class="download" id="daily-csv" href="#">Last ned CSV</a>
+				</div>
+				<div class="chart" id="daily-chart"></div>
+				<p class="note" id="approx-note" hidden>
+					<span class="approx-key" aria-hidden="true"></span>
+					Grå bakgrunn: anslag. Cloudflare hadde tynnet ut dataene for disse dagene før de ble hentet, så tallene per side er
+					grove og sider med få besøk mangler. Totalene er gode anslag.
+				</p>
+				<details>
+					<summary>Vis som tabell</summary>
+					<div class="table-wrap"><table id="daily-table"></table></div>
+				</details>
+			</section>
+
+			<section class="card" id="page-card" hidden>
+				<div class="card-head">
+					<h2>Utvikling for <span id="page-title"></span></h2>
+					<div class="card-actions">
+						<a class="download" id="page-csv" href="#">Last ned CSV</a>
+						<button type="button" class="link-button" id="page-close">Lukk</button>
+					</div>
+				</div>
+				<div class="chart" id="page-chart"></div>
+				<details>
+					<summary>Vis som tabell</summary>
+					<div class="table-wrap"><table id="page-table"></table></div>
+				</details>
+			</section>
+
+			<section class="card">
+				<div class="card-head">
+					<h2>Sider</h2>
+					<a class="download" id="pages-csv" href="#">Last ned CSV</a>
+				</div>
+				<label class="field search">
+					<span>Søk i adresser</span>
+					<input type="search" id="search" placeholder="for eksempel skjemaoversikt" autocomplete="off" />
+				</label>
+				<p class="muted" id="pages-summary"></p>
+				<div class="table-wrap"><table id="pages-table" class="numbers"></table></div>
+				<button type="button" class="more" id="pages-more" hidden>Vis flere</button>
+			</section>
+
+			<section class="card">
+				<div class="card-head">
+					<h2>Hvor de kommer fra</h2>
+					<a class="download" id="referrers-csv" href="#">Last ned CSV</a>
+				</div>
+				<p class="muted">Nettstedet lenken var på. Søk og KI-assistenter er det som er mest interessant over tid.</p>
+				<div id="referrer-bar"></div>
+				<div class="table-wrap"><table id="referrers-table" class="numbers"></table></div>
+			</section>
+
+			<section class="card about">
+				<h2>Om tallene</h2>
+				<ul>
+					<li>
+						<strong>Sidevisning:</strong> en vellykket visning av en side på info.altinn.no. Bilder, skript og lignende telles ikke.
+					</li>
+					<li>
+						<strong>Besøk:</strong> en sidevisning der brukeren kom fra et annet nettsted eller uten lenke, slik Cloudflare
+						definerer det. Det nærmeste vi kommer antall besøk, siden vi ikke sporer enkeltpersoner.
+					</li>
+					<li>
+						<strong>Roboter:</strong> uten roboter betyr uten det Cloudflare klassifiserer som roboter, og uten programmer som
+						sier at de er det, som vår egen oppetidsovervåking. Roboter som utgir seg for å være nettlesere telles likevel med.
+					</li>
+					<li><strong>Døgn:</strong> fra midnatt til midnatt UTC, det vil si fra kl. 01 norsk tid om vinteren og kl. 02 om sommeren.</li>
+					<li>Tallene bygger på et utvalg av forespørslene som Cloudflare har skalert opp, så små tall er usikre.</li>
+				</ul>
+			</section>
+		</main>
+		<div class="tooltip" id="tooltip" role="status" hidden></div>
+	</body>
+</html>

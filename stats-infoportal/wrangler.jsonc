@@ -8,9 +8,10 @@
 	},
 	"upload_source_maps": true,
 	"compatibility_flags": ["nodejs_compat"],
-	// Runs on its schedule only, without any address, until the statistics page is behind Cloudflare Access.
+	// No workers.dev address: the page is only to be reached through Cloudflare Access.
 	"workers_dev": false,
 	"preview_urls": false,
+	"routes": [{ "pattern": "stats.altinn.info", "custom_domain": true }],
 	"triggers": {
 		// Hourly, so a failed day is retried soon. A run with nothing to do only reads from D1.
 		"crons": ["30 * * * *"]
@@ -18,7 +19,18 @@
 	"vars": {
 		// The altinn.info zone, where Cloudflare logs the traffic to info.altinn.no.
 		"ANALYTICS_ZONE_ID": "3cef290a437273486cd9b2bec2c118bf",
-		"ANALYTICS_HOST": "info.altinn.no"
+		"ANALYTICS_HOST": "info.altinn.no",
+		// From the Access application for the page. Until both are set, the page answers 503 to everyone.
+		"ACCESS_TEAM_DOMAIN": "",
+		"ACCESS_AUD": "",
+		// Set to "true" in .dev.vars to skip the Access check, and then only on localhost.
+		"LOCAL_DEV": "false"
+	},
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		// Every request goes through the Worker, and so through the Access check, before any file is served.
+		"run_worker_first": true
 	},
 	"secrets": {
 		// A token with read access to the altinn.info zone's analytics, and nothing else.
