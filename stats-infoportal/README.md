@@ -193,15 +193,19 @@ pnpm exec vitest run   # tests, against a local D1, with the GraphQL API mocked
 pnpm run cf-typegen   # after changing wrangler.jsonc
 ```
 
-To try it against real data without touching Cloudflare's D1, run it locally with a token that can read the
-zone's analytics, trigger the schedule by hand, and open http://localhost:8787:
+To try a change against real data without deploying, run it locally with a token that can read the zone's
+analytics, fill the local D1 by triggering the schedule by hand, and open http://localhost:8787:
 
 ```sh
-echo LOCAL_DEV=true > .dev.vars
 pnpm exec wrangler d1 migrations apply stats-infoportal --local
-CLOUDFLARE_ANALYTICS_TOKEN=<token> pnpm exec wrangler dev --test-scheduled
-curl "http://localhost:8787/__scheduled?cron=30+*+*+*+*"   # five days a call
+pnpm exec wrangler dev --test-scheduled --local-upstream localhost:8787 \
+  --var LOCAL_DEV:true --var CLOUDFLARE_ANALYTICS_TOKEN:<token>
+curl "http://localhost:8787/__scheduled?cron=30+*+*+*+*"   # five days a call; seven calls fetch all 31
 ```
+
+`--local-upstream` keeps the request on localhost instead of the custom domain, which is what lets `LOCAL_DEV` skip the
+login. The local D1 lives in `.wrangler/` and stays between runs, so the `curl` is only needed once. Edits to
+`public/` show on reload.
 
 A change to the tables goes in a new file in `migrations/`, applied with
 `wrangler d1 migrations apply stats-infoportal --remote` before the Worker that needs it is deployed.

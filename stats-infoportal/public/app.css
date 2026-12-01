@@ -340,11 +340,11 @@ th.num {
 	white-space: nowrap;
 }
 td.path {
-	word-break: break-all;
+	overflow-wrap: anywhere;
 }
 td.path button {
 	text-align: left;
-	word-break: break-all;
+	overflow-wrap: anywhere;
 }
 td.rank {
 	color: var(--muted);
@@ -392,4 +392,51 @@ td.rank {
 }
 .about li {
 	margin-bottom: 6px;
+}
+
+/* On a phone, the tables with long addresses become a list: the address on its own line, the numbers under it. */
+@media (max-width: 600px) {
+	table.numbers thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	table.numbers tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 7.5em 3.5em;
+		gap: 4px 16px;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--grid);
+	}
+	table.numbers td {
+		display: block;
+		padding: 0;
+		border: 0;
+		text-align: left;
+	}
+	table.numbers td.path {
+		grid-column: 1 / -1;
+	}
+	table.numbers td[data-label]::before {
+		content: attr(data-label);
+		display: block;
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	#pages-table tr {
+		grid-template-columns: 1.75em 6.25em 5.5em 1fr;
+		column-gap: 10px;
+	}
+	#pages-table td.rank {
+		width: auto;
+		text-align: right;
+	}
+	#pages-table td.path {
+		grid-column: 2 / -1;
+	}
+	#pages-table td.num[data-label]:nth-child(3) {
+		grid-column: 2;
+	}
 }

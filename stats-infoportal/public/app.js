@@ -229,7 +229,9 @@ function lineChart(container, { from, to, rows, series, label }) {
 	const bandW = Math.max(step, 2);
 	for (const [i, d] of dates.entries()) {
 		if (byDate.get(d)?.approximate) {
-			svg.append(svgEl('rect', { class: 'approx', x: x(i) - bandW / 2, y: margin.top, width: bandW, height: plotH }));
+			const left = Math.max(margin.left, x(i) - bandW / 2);
+			const right = Math.min(margin.left + plotW, x(i) + bandW / 2);
+			svg.append(svgEl('rect', { class: 'approx', x: left, y: margin.top, width: Math.max(right - left, 2), height: plotH }));
 		}
 	}
 
@@ -426,7 +428,8 @@ function renderPages({ rows, total }) {
 		...rows.map((r, i) => {
 			const tr = document.createElement('tr');
 			const pathCell = el('td', 'path');
-			const button = el('button', 'link-button', r.path);
+			const button = el('button', 'link-button');
+			button.append(breakablePath(r.path));
 			button.type = 'button';
 			button.title = 'Vis utviklingen for denne siden';
 			button.addEventListener('click', () => openPage(r.path));
@@ -434,9 +437,9 @@ function renderPages({ rows, total }) {
 			tr.append(
 				el('td', 'rank num', String(i + 1)),
 				pathCell,
-				el('td', 'num', numberFormat.format(views(r))),
-				el('td', 'num', numberFormat.format(visits(r))),
-				el('td', 'num', all ? percentFormat.format(views(r) / all) : ''),
+				labelled(el('td', 'num', numberFormat.format(views(r))), 'Sidevisninger'),
+				labelled(el('td', 'num', numberFormat.format(visits(r))), 'Besøk'),
+				labelled(el('td', 'num', all ? percentFormat.format(views(r) / all) : ''), 'Andel'),
 			);
 			return tr;
 		}),
@@ -490,9 +493,9 @@ function renderReferrers(rows) {
 		...top.map((r) =>
 			bodyRow([
 				[r.host || '(ingen lenke)', 'path'],
-				[names[r.category], ''],
-				[numberFormat.format(value(r)), 'num'],
-				[total ? percentFormat.format(value(r) / total) : '', 'num'],
+				[names[r.category], '', 'Kategori'],
+				[numberFormat.format(value(r)), 'num', 'Sidevisninger'],
+				[total ? percentFormat.format(value(r) / total) : '', 'num', 'Andel'],
 			]),
 		),
 	);
@@ -524,8 +527,22 @@ function headRow(headers, numeric) {
 }
 function bodyRow(cells) {
 	const tr = document.createElement('tr');
-	for (const [text, className] of cells) tr.append(el('td', className, text));
+	for (const [text, className, label] of cells) tr.append(labelled(el('td', className, text), label));
 	return tr;
+}
+// Shown before the value when a narrow screen lays the table out as a list.
+function labelled(cell, label) {
+	if (label) cell.dataset.label = label;
+	return cell;
+}
+// Lets a long address wrap after a slash rather than in the middle of a word.
+function breakablePath(path) {
+	const fragment = document.createDocumentFragment();
+	for (const [i, part] of path.split('/').entries()) {
+		if (i > 0) fragment.append('/', document.createElement('wbr'));
+		fragment.append(part);
+	}
+	return fragment;
 }
 
 // ---------- start ----------
