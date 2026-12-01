@@ -1,6 +1,7 @@
 import { checkAccess } from './access';
 import { addDays, fetchDay } from './analytics';
 import { handleApi } from './api';
+import { syncPages } from './cms';
 import { collectedDays, saveDay } from './store';
 
 // How long Cloudflare keeps httpRequestsAdaptiveGroups for the zone (its notOlderThan setting).
@@ -13,6 +14,9 @@ const SETTLE_MS = 2 * 3_600_000;
 // The hourly schedule fetches the rest within a few hours.
 const MAX_DAYS_PER_RUN = 5;
 
+// Must match the second schedule in wrangler.jsonc.
+const CMS_SYNC_CRON = '45 3 * * *';
+
 const SECURITY_HEADERS = {
 	'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 	'X-Content-Type-Options': 'nosniff',
@@ -24,7 +28,13 @@ export default {
 		return withHeaders(await serve(request, env), SECURITY_HEADERS);
 	},
 	async scheduled(controller, env) {
-		await run(env, new Date(controller.scheduledTime));
+		const now = new Date(controller.scheduledTime);
+		if (controller.cron === CMS_SYNC_CRON) {
+			const result = await syncPages(env.DB, { url: env.CMS_API_URL, apiKey: env.CMS_API_KEY }, now);
+			console.log(`Synced ${result.pages} pages from the CMS: ${result.pagesChanged} pages and ${result.addressesChanged} addresses changed`);
+		} else {
+			await run(env, now);
+		}
 	},
 } satisfies ExportedHandler<Env>;
 

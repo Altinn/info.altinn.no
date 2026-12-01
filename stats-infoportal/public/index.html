@@ -36,6 +36,15 @@
 					<span>Til</span>
 					<input type="date" id="to" />
 				</label>
+				<fieldset class="field languages">
+					<legend>Språk</legend>
+					<div class="segments">
+						<label><input type="radio" name="lang" value="alle" checked /><span>Alle</span></label>
+						<label><input type="radio" name="lang" value="nb" /><span>Bokmål</span></label>
+						<label><input type="radio" name="lang" value="nn" /><span>Nynorsk</span></label>
+						<label><input type="radio" name="lang" value="en" /><span>Engelsk</span></label>
+					</div>
+				</fieldset>
 				<label class="toggle">
 					<input type="checkbox" id="bots" />
 					<span>Tell med roboter</span>
@@ -104,6 +113,7 @@
 					<a class="download" id="referrers-csv" href="#">Last ned CSV</a>
 				</div>
 				<p class="muted">Nettstedet lenken var på. Søk og KI-assistenter er det som er mest interessant over tid.</p>
+				<p class="muted" id="referrers-language" hidden>Disse tallene gjelder alle språk, fordi Cloudflare ikke kobler henvisningen til siden den førte til.</p>
 				<div id="referrer-bar"></div>
 				<div class="table-wrap"><table id="referrers-table" class="numbers"></table></div>
 			</section>
@@ -129,6 +139,12 @@
 						<strong>Roboter</strong> er trukket fra, med mindre du huker av for «Tell med roboter». Det gjelder roboter
 						Cloudflare kjenner igjen, som søkemotorer, og programmer som sier fra at de er roboter, som vår egen overvåking av
 						at nettstedet er oppe. Roboter som utgir seg for å være vanlige nettlesere, kan ikke skilles ut og er med i tallene.
+					</li>
+					<li>
+						<strong>Språk:</strong> under «Alle» er bokmåls-, nynorsk- og engelskversjonen av en side lagt sammen og vist
+						under bokmålsadressen, etter hvilke sider som hører sammen i publiseringsløsningen. Velger du ett språk, ser du bare
+						sidene på det språket, med deres egne adresser. Sider publiseringsløsningen ikke kjenner, for eksempel gamle eller
+						feilskrevne adresser, står under sin egen adresse.
 					</li>
 					<li>
 						<strong>Et døgn</strong> går fra midnatt til midnatt UTC, det vil si fra kl. 01 til 01 norsk tid om vinteren, og fra

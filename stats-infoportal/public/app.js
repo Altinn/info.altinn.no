@@ -14,10 +14,13 @@ const CATEGORIES = [
 	{ key: 'other', name: 'Andre', color: 'var(--series-5)', darkText: false },
 ];
 const PAGE_LIMIT = 100;
+// Where the sections start for each language choice; all languages together follow the bokmål addresses.
+const ROOTS = { alle: '/', nb: '/', nn: '/nn/', en: '/en/' };
+const LANGUAGE_NAMES = { alle: '', nb: ' på bokmål', nn: ' på nynorsk', en: ' på engelsk' };
 const SECTION_LIMIT = 50;
 
 const $ = (id) => document.getElementById(id);
-const state = { coverage: null, from: '', to: '', bots: false, search: '', limit: PAGE_LIMIT, page: null, section: '/', allSections: false };
+const state = { coverage: null, from: '', to: '', bots: false, lang: 'alle', search: '', limit: PAGE_LIMIT, page: null, section: '/', allSections: false };
 let loadToken = 0;
 let lastDaily = [];
 let lastExplorer = null;
@@ -85,10 +88,13 @@ function readUrl() {
 		if (!$('preset').value) $('preset').value = '30';
 	}
 	$('bots').checked = params.get('roboter') === 'ja';
+	const lang = params.get('sprak');
+	state.lang = lang && Object.hasOwn(ROOTS, lang) ? lang : 'alle';
+	document.querySelector(`input[name="lang"][value="${state.lang}"]`).checked = true;
 	const page = params.get('side');
 	const section = params.get('seksjon');
 	state.page = page?.startsWith('/') ? page : null;
-	state.section = state.page ? parentSection(state.page) : section?.startsWith('/') && section.endsWith('/') ? section : '/';
+	state.section = state.page ? parentSection(state.page) : section?.startsWith(ROOTS[state.lang]) && section.endsWith('/') ? section : ROOTS[state.lang];
 	$('search').value = params.get('sok') ?? '';
 	state.search = $('search').value.trim();
 }
@@ -100,9 +106,10 @@ function writeUrl() {
 		params.set('to', state.to);
 	} else if ($('preset').value !== '30') params.set('periode', $('preset').value);
 	if (state.bots) params.set('roboter', 'ja');
+	if (state.lang !== 'alle') params.set('sprak', state.lang);
 	if (state.search) params.set('sok', state.search);
 	if (state.page) params.set('side', state.page);
-	else if (state.section !== '/') params.set('seksjon', state.section);
+	else if (state.section !== ROOTS[state.lang]) params.set('seksjon', state.section);
 	const query = params.toString();
 	history.replaceState(null, '', query ? `?${query}` : location.pathname);
 }
@@ -118,9 +125,9 @@ async function loadAll() {
 		return;
 	}
 	for (const el of document.querySelectorAll('.tiles, .card')) el.classList.add('loading');
-	const period = { from: state.from, to: state.to };
+	const period = { from: state.from, to: state.to, lang: state.lang };
 	const length = daysBetween(state.from, state.to);
-	const previous = { from: addDays(state.from, -length), to: addDays(state.from, -1) };
+	const previous = { from: addDays(state.from, -length), to: addDays(state.from, -1), lang: state.lang };
 	try {
 		const [daily, prev, pages, referrers, explorer] = await Promise.all([
 			getJson('/api/daily', period),
@@ -144,7 +151,7 @@ async function loadAll() {
 }
 
 function pageParams(extra = {}) {
-	return { from: state.from, to: state.to, q: state.search, sort: state.bots ? 'all' : 'human', limit: state.limit, ...extra };
+	return { from: state.from, to: state.to, lang: state.lang, q: state.search, sort: state.bots ? 'all' : 'human', limit: state.limit, ...extra };
 }
 
 async function loadPages() {
@@ -155,7 +162,7 @@ async function loadPages() {
 }
 
 function sectionParams() {
-	return { from: state.from, to: state.to, prefix: state.section, sort: state.bots ? 'all' : 'human' };
+	return { from: state.from, to: state.to, lang: state.lang, prefix: state.section, sort: state.bots ? 'all' : 'human' };
 }
 
 // The section a page sits in: /a/b/ is in /a/, and /a/b.pdf too.
@@ -174,7 +181,7 @@ async function explorerData(period) {
 	}
 	const [list, daily] = await Promise.all([
 		getJson('/api/sections', sectionParams()),
-		state.section === '/' ? null : getJson('/api/daily', { ...period, section: state.section }),
+		state.section === ROOTS[state.lang] ? null : getJson('/api/daily', { ...period, section: state.section }),
 	]);
 	return { daily: daily?.rows ?? null, list: list.rows, hasParts: false };
 }
@@ -188,7 +195,7 @@ async function select(section, page) {
 	const card = $('explorer-card');
 	card.classList.add('loading');
 	try {
-		const data = await explorerData({ from: state.from, to: state.to });
+		const data = await explorerData({ from: state.from, to: state.to, lang: state.lang });
 		if (token !== selectToken) return;
 		renderExplorer(data);
 		setDownloads();
@@ -209,10 +216,10 @@ function setError(message) {
 }
 
 function setDownloads() {
-	const params = (extra = {}) => new URLSearchParams({ from: state.from, to: state.to, format: 'csv', ...extra });
+	const params = (extra = {}) => new URLSearchParams({ from: state.from, to: state.to, lang: state.lang, format: 'csv', ...extra });
 	$('daily-csv').href = `/api/daily?${params()}`;
 	$('pages-csv').href = `/api/pages?${params({ q: state.search, sort: state.bots ? 'all' : 'human' })}`;
-	$('referrers-csv').href = `/api/referrers?${params()}`;
+	$('referrers-csv').href = `/api/referrers?${new URLSearchParams({ from: state.from, to: state.to, format: 'csv' })}`;
 	$('explorer-csv').href = state.page
 		? `/api/daily?${params({ path: state.page })}`
 		: `/api/sections?${params({ prefix: state.section, sort: state.bots ? 'all' : 'human' })}`;
@@ -482,11 +489,15 @@ function renderExplorer(data) {
 	const { daily, list, hasParts } = data;
 	const page = state.page;
 	const current = page ?? state.section;
+	const root = ROOTS[state.lang];
 
 	// The trail names what the chart below shows; every step above it opens that section.
-	const parts = current.split('/').filter(Boolean);
-	const steps = [{ name: 'info.altinn.no', section: '/' }, ...parts.map((p, i) => ({ name: p, section: `/${parts.slice(0, i + 1).join('/')}/` }))];
-	if (page === '/') steps.push({ name: 'Forsiden' });
+	const parts = current.slice(root.length).split('/').filter(Boolean);
+	const steps = [
+		{ name: `info.altinn.no${LANGUAGE_NAMES[state.lang]}`, section: root },
+		...parts.map((p, i) => ({ name: p, section: `${root}${parts.slice(0, i + 1).join('/')}/` })),
+	];
+	if (page === root) steps.push({ name: 'Forsiden' });
 	$('explorer-crumbs').replaceChildren(
 		...steps.map((step, i) => {
 			const item = el('li');
@@ -519,17 +530,17 @@ function renderExplorer(data) {
 		dailyTable($('explorer-daily-table'), daily);
 	}
 	$('explorer-parts').hidden = !hasParts;
-	$('explorer-parts').textContent = page === '/' ? '▸ Vis hele nettstedet' : '▸ Vis delene av seksjonen';
+	$('explorer-parts').textContent = page === root ? '▸ Vis hele nettstedet' : '▸ Vis delene av seksjonen';
 
 	const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
 	if (page) {
-		$('explorer-summary').textContent = `${page === '/' ? 'Forsiden' : page} har ${numberFormat.format(sum(daily, views))} sidevisninger og ${numberFormat.format(sum(daily, visits))} besøk i perioden.`;
+		$('explorer-summary').textContent = `${page === root ? 'Forsiden' : page} har ${numberFormat.format(sum(daily, views))} sidevisninger og ${numberFormat.format(sum(daily, visits))} besøk i perioden.`;
 	} else {
 		const pageCount = sum(list, (r) => r.pages);
 		$('explorer-summary').textContent =
 			list.length === 0
 				? 'Ingen sider i denne seksjonen har tall i perioden.'
-				: `${current === '/' ? 'Hele nettstedet' : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
+				: `${current === root ? 'Hele nettstedet' : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
 	}
 
 	const table = $('sections-table');
@@ -551,7 +562,7 @@ function renderExplorer(data) {
 				button.title = `Vis delene av ${r.path}`;
 				button.addEventListener('click', () => openSection(r.path));
 			} else {
-				button.append(r.path === current ? (current === '/' ? 'Forsiden' : 'Seksjonens egen side') : breakablePath(r.path.slice(current.length) || r.path));
+				button.append(r.path === current ? (current === root ? 'Forsiden' : 'Seksjonens egen side') : breakablePath(r.path.slice(current.length) || r.path));
 				button.title = `Vis utviklingen for ${r.path}`;
 				button.addEventListener('click', () => openPage(r.path));
 			}
@@ -571,6 +582,7 @@ function renderExplorer(data) {
 }
 
 function renderReferrers(rows) {
+	$('referrers-language').hidden = state.lang === 'alle';
 	const value = (r) => (state.bots ? r.views : r.human_views);
 	const total = rows.reduce((t, r) => t + value(r), 0);
 	const byCategory = CATEGORIES.map((c) => ({ ...c, value: rows.filter((r) => r.category === c.key).reduce((t, r) => t + value(r), 0) }));
@@ -699,6 +711,15 @@ async function start() {
 	for (const input of [$('from'), $('to')]) {
 		input.addEventListener('change', () => {
 			applyPreset();
+			state.limit = PAGE_LIMIT;
+			loadAll();
+		});
+	}
+	for (const radio of document.querySelectorAll('input[name="lang"]')) {
+		radio.addEventListener('change', () => {
+			state.lang = radio.value;
+			state.section = ROOTS[state.lang];
+			state.page = null;
 			state.limit = PAGE_LIMIT;
 			loadAll();
 		});

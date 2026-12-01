@@ -13,8 +13,9 @@
 	"preview_urls": false,
 	"routes": [{ "pattern": "statistikk.altinn.no", "custom_domain": true }],
 	"triggers": {
-		// Hourly, so a failed day is retried soon. A run with nothing to do only reads from D1.
-		"crons": ["30 * * * *"]
+		// Page views hourly, so a failed day is retried soon; a run with nothing to do only reads from D1.
+		// Which addresses belong to the same page, from the CMS, once a night.
+		"crons": ["30 * * * *", "45 3 * * *"]
 	},
 	"vars": {
 		// The altinn.info zone, where Cloudflare logs the traffic to info.altinn.no.
@@ -23,6 +24,8 @@
 		// From the Access application for statistikk.altinn.no. If either is empty, the page answers 503 to everyone.
 		"ACCESS_TEAM_DOMAIN": "https://shiny-mouse-1e5c.cloudflareaccess.com",
 		"ACCESS_AUD": "4f1227bb7cfcf6a59a893593094230e335f593f77e631b7229a896af6ef8c167",
+		// The CMS's Delivery API, the same one the frontend reads, for the language versions of each page.
+		"CMS_API_URL": "https://infoportal.prod.dis-core.altinn.cloud/",
 		// Set to "true" in .dev.vars to skip the Access check, and then only on localhost.
 		"LOCAL_DEV": "false"
 	},

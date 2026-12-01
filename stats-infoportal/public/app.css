@@ -118,6 +118,51 @@ input[type='search'] {
 	width: 18px;
 	height: 18px;
 }
+fieldset.languages {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+}
+fieldset.languages legend {
+	padding: 0;
+	margin-bottom: 4px;
+}
+.segments {
+	display: flex;
+	border: 1px solid var(--axis);
+	border-radius: 6px;
+	overflow: hidden;
+	min-height: 38px;
+}
+.segments label {
+	display: flex;
+}
+.segments label + label {
+	border-left: 1px solid var(--axis);
+}
+.segments input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.segments span {
+	display: flex;
+	align-items: center;
+	padding: 0 12px;
+	font-size: 1rem;
+	color: var(--text);
+	background: var(--surface);
+	cursor: pointer;
+}
+.segments input:checked + span {
+	background: var(--series-1);
+	color: #fff;
+}
+.segments input:focus-visible + span {
+	outline: 2px solid var(--focus);
+	outline-offset: -4px;
+}
 .error {
 	color: var(--error);
 	font-weight: 600;

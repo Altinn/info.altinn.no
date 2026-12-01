@@ -13,6 +13,9 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
 | `referrer_views` | day and referring site | `views`, `human_views` |
 | `collected_days` | day | `collected_at`, `sample_interval` |
 | `daily_totals` (a view) | day | sums of `page_views` |
+| `pages` | page in the CMS | `content_type`, `nb_path`, `nn_path`, `en_path`, as at the last sync |
+| `page_addresses` | address a page has had | `page_id`, `language`, `first_seen` |
+| `cms_syncs` | sync from the CMS | `pages`, `pages_changed`, `addresses_changed` |
 
 - **Days** are UTC calendar days.
 - **A page view** is a successful (200) HTML response to a GET request from a client, as Cloudflare counts them.
@@ -25,6 +28,9 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
 - **`path`** always ends in `/`, unless it names a file such as `/robots.txt`. The site serves `/hjelp` and `/hjelp/`
   alike, so both are counted as `/hjelp/`.
 - **`referrer_host`** is empty for page views without a referrer, such as typed addresses, bookmarks and most apps.
+- **`pages` and `page_addresses`** say which addresses are the same page in bokmål, nynorsk and English, from the
+  CMS's Delivery API, so the page can count a page's language versions together. An address is kept after its page
+  moves, so earlier page views still find the page.
 - **`sample_interval`** says how thinly Cloudflare had sampled the day when it was collected. It keeps 1 in about
   1.5 requests for recent days, and thins this to about 1 in 13 after about three weeks. Days collected that late, as
   the first run does for the oldest days, have reliable totals but rough per-page numbers, and pages with few views
@@ -36,9 +42,15 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
   oldest first, at most 5 a run. A day is collected two hours after it ends, once Cloudflare's numbers have settled.
   Each day is written in one transaction, so a day is either complete or absent. The first runs after a deploy fill in
   the whole 32 days within a few hours. After that, each day is collected at 02:30 UTC the night after.
+- **Syncing pages from the CMS:** at 03:45 UTC, it reads every page under the site's start page from the Delivery
+  API at `CMS_API_URL`, 500 at a time, one request after the other with a pause between them: about 15 requests,
+  and never more than 50. It writes only the rows that changed. If the CMS fails, the sync is tried again the next
+  night, and the page goes on using what it has. If the Delivery API asks for a key, set it with
+  `pnpm exec wrangler secret put CMS_API_KEY`.
 - **Retrying:** if a day fails, the run reports an error in the Worker's logs and the next run tries again. Nothing
   is lost unless it keeps failing until Cloudflare drops the day, after 32 days.
-- **Never deleting:** the Worker only adds rows. It never changes or deletes them.
+- **Never deleting:** the Worker never deletes rows. It only changes `pages` and the page an address points to, when
+  the CMS has changed.
 
 ### Looking at the data
 
@@ -62,7 +74,7 @@ ORDER BY date, referrer_host;
 
 ## The statistics page
 
-The page shows, for a period and with or without bots:
+The page shows, for a period, with or without bots, and for one language or all of them:
 
 - the totals, compared with the period just before when there are numbers for it;
 - page views and visits per day, with the days collected late shaded as approximate;
@@ -70,6 +82,11 @@ The page shows, for a period and with or without bots:
   up, and choosing a section or a page shows its development per day, in the same place, with a trail back up;
 - the pages, the most viewed first, with a search; choosing one shows it among the sections;
 - where the page views came from, grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others.
+
+With all languages, a page's nynorsk and English versions are counted under its bokmål address, by `page_addresses`,
+and the sections follow the bokmål structure. Addresses the CMS does not know, such as old, mistyped or search
+addresses, stay under their own. With one language, only addresses starting with `/nn/`, `/en/` or neither count,
+without merging. The referrers have no page, so they always cover all languages.
 
 Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
@@ -203,7 +220,12 @@ pnpm exec wrangler d1 migrations apply stats-infoportal --local
 pnpm exec wrangler dev --test-scheduled --local-upstream localhost:8787 \
   --var LOCAL_DEV:true --var CLOUDFLARE_ANALYTICS_TOKEN:<token>
 curl "http://localhost:8787/__scheduled?cron=30+*+*+*+*"   # five days a call; seven calls fetch all 31
+curl "http://localhost:8787/__scheduled?cron=45+3+*+*+*"   # the pages from the CMS
 ```
+
+Production's Delivery API cannot be reached from outside Cloudflare, so for a local run, point it at a test
+environment with `--var CMS_API_URL:https://infoportal.at22.dis-core.altinn.cloud/`. Its pages and addresses are not
+quite production's, so some page views will not find their page.
 
 `--local-upstream` keeps the request on localhost instead of the custom domain, which is what lets `LOCAL_DEV` skip the
 login. The local D1 lives in `.wrangler/` and stays between runs, so the `curl` is only needed once. Edits to

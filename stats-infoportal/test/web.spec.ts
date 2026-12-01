@@ -42,7 +42,7 @@ beforeEach(async () => {
 		if (url === `${TEAM}/cdn-cgi/access/certs`) return Response.json(jwks);
 		return new Response('unexpected request', { status: 500 });
 	});
-	await env.DB.batch(['page_views', 'referrer_views', 'collected_days'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+	await env.DB.batch(['page_views', 'referrer_views', 'collected_days', 'pages', 'page_addresses'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 	await env.DB.batch([
 		env.DB.prepare(`INSERT INTO collected_days VALUES ('2026-11-01', 'x', 13.2), ('2026-11-02', 'x', 1.5), ('2026-11-04', 'x', 1.4)`),
 		env.DB.prepare(
@@ -234,6 +234,80 @@ describe('api', () => {
 		it('exports the section as CSV', async () => {
 			const text = await (await authed('/api/sections?from=2026-11-01&to=2026-11-04&prefix=%2Fstarte-og-drive%2F&format=csv')).text();
 			expect(text.split('\r\n')[1]).toBe('/starte-og-drive/starte/;seksjon;3;24;19;28;22');
+		});
+	});
+
+	describe('languages', () => {
+		beforeEach(async () => {
+			await env.DB.batch([
+				env.DB.prepare(
+					`INSERT INTO pages VALUES ('login', 'helpPage', '/hjelp/logg-inn/', '/nn/hjelp/logg-inn/', '/en/help/log-in/'),
+					('english-only', 'newsArticlePage', NULL, NULL, '/en/news/x/')`,
+				),
+				env.DB.prepare(
+					`INSERT INTO page_addresses VALUES ('/hjelp/logg-inn/', 'login', 'nb', 'x'), ('/nn/hjelp/logg-inn/', 'login', 'nn', 'x'),
+					('/en/help/log-in/', 'login', 'en', 'x'), ('/hjelp/gammel-innlogging/', 'login', 'nb', 'x'), ('/en/news/x/', 'english-only', 'en', 'x')`,
+				),
+				env.DB.prepare(
+					`INSERT INTO page_views VALUES
+					('2026-11-02', '/hjelp/logg-inn/', 10, 9, 10, 9),
+					('2026-11-02', '/nn/hjelp/logg-inn/', 4, 4, 4, 4),
+					('2026-11-04', '/en/help/log-in/', 3, 3, 2, 2),
+					('2026-11-01', '/hjelp/gammel-innlogging/', 6, 6, 6, 6),
+					('2026-11-02', '/nn/hjelp/ukjend/', 2, 2, 2, 2),
+					('2026-11-02', '/en/news/x/', 1, 1, 1, 1)`,
+				),
+			]);
+		});
+		const paths = async (query: string) =>
+			(await (await authed(`/api/pages?from=2026-11-01&to=2026-11-04&${query}`)).json<{ rows: { path: string; human_views: number }[] }>()).rows
+				.filter((r) => /hjelp|help|news/.test(r.path))
+				.map((r) => [r.path, r.human_views]);
+
+		it('counts every language version and earlier address of a page under its bokmål address', async () => {
+			expect(await paths('')).toEqual([
+				['/hjelp/logg-inn/', 22],
+				['/hjelp/', 17],
+				['/nn/hjelp/ukjend/', 2],
+				['/en/news/x/', 1],
+			]);
+			const sections = await (await authed('/api/sections?from=2026-11-01&to=2026-11-04&prefix=%2Fhjelp%2F')).json<{ rows: { path: string; human_views: number }[] }>();
+			expect(sections.rows.map((r) => [r.path, r.human_views])).toEqual([
+				['/hjelp/logg-inn/', 22],
+				['/hjelp/', 17],
+			]);
+			const page = await (await authed('/api/daily?from=2026-11-01&to=2026-11-04&path=%2Fhjelp%2Flogg-inn%2F')).json<{ rows: { date: string; human_views: number }[] }>();
+			expect(page.rows.map((r) => [r.date, r.human_views])).toEqual([
+				['2026-11-01', 6],
+				['2026-11-02', 14],
+				['2026-11-04', 2],
+			]);
+		});
+
+		it('shows one language by the start of the address, without merging', async () => {
+			expect(await paths('lang=nn')).toEqual([
+				['/nn/hjelp/logg-inn/', 4],
+				['/nn/hjelp/ukjend/', 2],
+			]);
+			expect(await paths('lang=en')).toEqual([
+				['/en/help/log-in/', 2],
+				['/en/news/x/', 1],
+			]);
+			expect(await paths('lang=nb')).toEqual([
+				['/hjelp/', 17],
+				['/hjelp/logg-inn/', 10],
+				['/hjelp/gammel-innlogging/', 6],
+			]);
+		});
+
+		it('gives the daily totals for one language, and for all of them unchanged', async () => {
+			const daily = async (query: string) =>
+				(await (await authed(`/api/daily?from=2026-11-02&to=2026-11-02${query}`)).json<{ rows: { human_views: number }[] }>()).rows[0].human_views;
+			expect(await daily('&lang=nn')).toBe(6);
+			expect(await daily('&lang=en')).toBe(1);
+			expect(await daily('&lang=nb')).toBe(5 + 120 + 10);
+			expect(await daily('')).toBe(5 + 120 + 10 + 6 + 1);
+			expect((await authed('/api/daily?from=2026-11-02&to=2026-11-02&lang=se')).status).toBe(400);
 		});
 	});
 
