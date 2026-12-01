@@ -14,8 +14,9 @@ const SETTLE_MS = 2 * 3_600_000;
 // The hourly schedule fetches the rest within a few hours.
 const MAX_DAYS_PER_RUN = 5;
 
-// Must match the second schedule in wrangler.jsonc.
-const CMS_SYNC_CRON = '45 3 * * *';
+// Must match the hourly schedule in wrangler.jsonc. Any other schedule syncs from the CMS, so a one-off schedule
+// added in the dashboard can run the sync at a chosen time.
+const COLLECT_CRON = '30 * * * *';
 
 const SECURITY_HEADERS = {
 	'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -29,11 +30,11 @@ export default {
 	},
 	async scheduled(controller, env) {
 		const now = new Date(controller.scheduledTime);
-		if (controller.cron === CMS_SYNC_CRON) {
+		if (controller.cron === COLLECT_CRON) {
+			await run(env, now);
+		} else {
 			const result = await syncPages(env.DB, { url: env.CMS_API_URL, apiKey: env.CMS_API_KEY }, now);
 			console.log(`Synced ${result.pages} pages from the CMS: ${result.pagesChanged} pages and ${result.addressesChanged} addresses changed`);
-		} else {
-			await run(env, now);
 		}
 	},
 } satisfies ExportedHandler<Env>;

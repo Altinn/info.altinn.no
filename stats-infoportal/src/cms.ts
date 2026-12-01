@@ -105,7 +105,7 @@ export async function savePages(db: D1Database, pages: CmsPage[], now: Date): Pr
 	const pageStatements = Math.ceil(pages.length / ROWS_PER_STATEMENT);
 	const result = { pages: pages.length, pagesChanged: changed(0, pageStatements), addressesChanged: changed(pageStatements, results.length) };
 	await db
-		.prepare('INSERT INTO cms_syncs (synced_at, pages, pages_changed, addresses_changed) VALUES (?, ?, ?, ?)')
+		.prepare('INSERT OR REPLACE INTO cms_syncs (synced_at, pages, pages_changed, addresses_changed) VALUES (?, ?, ?, ?)')
 		.bind(now.toISOString(), result.pages, result.pagesChanged, result.addressesChanged)
 		.run();
 	return result;
