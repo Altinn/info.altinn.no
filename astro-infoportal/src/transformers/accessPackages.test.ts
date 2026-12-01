@@ -17,6 +17,12 @@ const unknownRoleUrn = "urn:altinn:rolecode:ukjent";
 
 const erRolesHtml =
   t("schema.withErRoles.aboveList", "nb") + "<ul><li>Daglig leder (nb)</ul>";
+const packagesThenErRolesHtml =
+  t("schema.withErRoles.accessPackages", "nb") +
+  "<ul><li>Regnskapsfører (nb)</ul>" +
+  t("schema.withAccessPackages.belowList", "nb") +
+  t("schema.withErRoles.belowAccessPackages", "nb") +
+  "<ul><li>Daglig leder (nb)</ul>";
 
 function subjects(...entries: Array<[type: string, urn: string]>) {
   return { data: entries.map(([type, urn]) => ({ type, urn })) };
@@ -117,15 +123,13 @@ describe("getAccessPackagesHtml with HIDE_ALTINN_ROLES off", () => {
     );
 
     expect(html).toBe(
-      erRolesHtml +
-        t("schema.withErRoles.accessPackages", "nb") +
-        "<ul><li>Regnskapsfører (nb)</ul>" +
-        t("schema.withAccessPackages.betweenLists", "nb") +
+      packagesThenErRolesHtml +
+        t("schema.withErRoles.altinn2Roles", "nb") +
         "<ul><li>Algetestdata (nb)</ul>",
     );
   });
 
-  it("lists the Enhetsregisteret roles above the access packages", async () => {
+  it("lists the Enhetsregisteret roles below the access packages", async () => {
     const html = await accessHtml(
       subjects(
         ["urn:altinn:accesspackage", packageUrn],
@@ -134,12 +138,7 @@ describe("getAccessPackagesHtml with HIDE_ALTINN_ROLES off", () => {
       ),
     );
 
-    expect(html).toBe(
-      erRolesHtml +
-        t("schema.withErRoles.accessPackages", "nb") +
-        "<ul><li>Regnskapsfører (nb)</ul>" +
-        t("schema.withAccessPackages.belowList", "nb"),
-    );
+    expect(html).toBe(packagesThenErRolesHtml);
   });
 
   it("lists the Enhetsregisteret roles and the Altinn 2 roles when there are no access packages", async () => {
@@ -218,12 +217,7 @@ describe("getAccessPackagesHtml with HIDE_ALTINN_ROLES on", () => {
       ),
     );
 
-    expect(html).toBe(
-      erRolesHtml +
-        t("schema.withErRoles.accessPackages", "nb") +
-        "<ul><li>Regnskapsfører (nb)</ul>" +
-        t("schema.withAccessPackages.belowList", "nb"),
-    );
+    expect(html).toBe(packagesThenErRolesHtml);
   });
 
   it("lists only the Enhetsregisteret roles when there are no access packages", async () => {
@@ -245,6 +239,7 @@ describe("getAccessPackagesHtml with HIDE_ALTINN_ROLES on", () => {
       "schema.withoutAccessPackages",
       "schema.withErRoles.aboveList",
       "schema.withErRoles.accessPackages",
+      "schema.withErRoles.belowAccessPackages",
       "schema.withErRoles.singleService",
     ] as const;
     for (const locale of ["nb", "nn", "en"] as const) {

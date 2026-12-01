@@ -67,14 +67,20 @@ export async function getAccessPackagesHtml(resourceId:string, hostname:string |
 
     const erRoles = roles.filter((role) => enhetsregisteretRoles.has(role));
     const oldAltinnRoles = hideAltinnRoles() ? [] : roles.filter((role) => altinn2Roles.has(role));
-    const erRolesHtml = erRoles.length > 0
-        ? t("schema.withErRoles.aboveList", locale) + listHtml(erRoles, rolesTranslations, locale)
-        : null;
+    const altinn2RolesHtml = oldAltinnRoles.length > 0
+        ? t("schema.withErRoles.altinn2Roles", locale) + listHtml(oldAltinnRoles, rolesTranslations, locale)
+        : "";
 
     if (accessPackages.length > 0) {
-        let html = erRolesHtml
-            ? erRolesHtml + t("schema.withErRoles.accessPackages", locale)
-            : t("schema.withAccessPackages.aboveLists", locale);
+        if (erRoles.length > 0) {
+            return t("schema.withErRoles.accessPackages", locale)
+                + listHtml(accessPackages, accessPackagesTranslations, locale)
+                + t("schema.withAccessPackages.belowList", locale)
+                + t("schema.withErRoles.belowAccessPackages", locale)
+                + listHtml(erRoles, rolesTranslations, locale)
+                + altinn2RolesHtml;
+        }
+        let html = t("schema.withAccessPackages.aboveLists", locale);
         html += listHtml(accessPackages, accessPackagesTranslations, locale);
         if (oldAltinnRoles.length > 0) {
             html += t("schema.withAccessPackages.betweenLists", locale) + listHtml(oldAltinnRoles, rolesTranslations, locale);
@@ -85,12 +91,11 @@ export async function getAccessPackagesHtml(resourceId:string, hostname:string |
     }
 
     if (roles.length > 0) {
-        if (erRolesHtml) {
-            let html = erRolesHtml + t("schema.withErRoles.singleService", locale);
-            if (oldAltinnRoles.length > 0) {
-                html += t("schema.withErRoles.altinn2Roles", locale) + listHtml(oldAltinnRoles, rolesTranslations, locale);
-            }
-            return html;
+        if (erRoles.length > 0) {
+            return t("schema.withErRoles.aboveList", locale)
+                + listHtml(erRoles, rolesTranslations, locale)
+                + t("schema.withErRoles.singleService", locale)
+                + altinn2RolesHtml;
         }
         if (oldAltinnRoles.length > 0) {
             return t("schema.withRolesOnly.aboveList", locale) + listHtml(oldAltinnRoles, rolesTranslations, locale);
