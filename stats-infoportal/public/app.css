@@ -394,6 +394,36 @@ td.rank {
 	margin-bottom: 6px;
 }
 
+.crumbs ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	list-style: none;
+	margin: 0 0 12px;
+	padding: 0;
+	font-size: 0.95rem;
+}
+.crumbs li + li::before {
+	content: '›';
+	color: var(--muted);
+	margin-right: 4px;
+}
+.crumbs .link-button {
+	font-size: inherit;
+}
+.crumb-current {
+	font-weight: 600;
+}
+.chevron {
+	display: inline-block;
+	width: 1.1em;
+	text-decoration: none;
+	color: var(--text-2);
+}
+#section-chart {
+	margin-bottom: 8px;
+}
+
 /* On a phone, the tables with long addresses become a list: the address on its own line, the numbers under it. */
 @media (max-width: 600px) {
 	table.numbers thead {
@@ -438,5 +468,9 @@ td.rank {
 	}
 	#pages-table td.num[data-label]:nth-child(3) {
 		grid-column: 2;
+	}
+	#sections-table tr {
+		grid-template-columns: 6.25em 5.5em 3.75em 1fr;
+		column-gap: 10px;
 	}
 }

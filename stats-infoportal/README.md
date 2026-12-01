@@ -66,6 +66,8 @@ The page shows, for a period and with or without bots:
 
 - the totals, compared with the period just before when there are numbers for it;
 - page views and visits per day, with the days collected late shaded as approximate;
+- the sections of the site, such as `/starte-og-drive/`, with all their pages added up, one level at a time from the
+  top down, and the development of a section per day;
 - the pages, the most viewed first, with a search and the development of a single page per day;
 - where the page views came from, grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others.
 
@@ -73,7 +75,7 @@ Every chart has a table under it, and every list can be downloaded as CSV with s
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
 
 The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. The data comes from `/api/coverage`,
-`/api/daily`, `/api/pages` and `/api/referrers` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
+`/api/daily`, `/api/sections`, `/api/pages` and `/api/referrers` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
 `format=csv` for the download.
 
 ### Who gets in

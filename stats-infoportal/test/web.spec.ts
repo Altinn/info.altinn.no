@@ -173,6 +173,70 @@ describe('api', () => {
 		]);
 	});
 
+	describe('sections', () => {
+		beforeEach(async () => {
+			await env.DB.prepare(
+				`INSERT INTO page_views VALUES
+				('2026-11-02', '/starte-og-drive/', 8, 6, 8, 6),
+				('2026-11-02', '/starte-og-drive/starte/', 20, 15, 18, 14),
+				('2026-11-02', '/starte-og-drive/starte/as/', 5, 4, 5, 4),
+				('2026-11-04', '/starte-og-drive/starte/enk/', 3, 3, 1, 1),
+				('2026-11-02', '/starte-og-drive/arbeidsforhold/', 40, 30, 2, 2),
+				('2026-11-02', '/starte-og-drive-x/', 100, 100, 100, 100),
+				('2026-11-02', '/starte-og-drive0/', 100, 100, 100, 100)`,
+			).run();
+		});
+
+		it('sums each part one level down, and tells subsections from single pages', async () => {
+			const body = await (await authed('/api/sections?from=2026-11-01&to=2026-11-04&prefix=%2Fstarte-og-drive%2F')).json();
+			expect(body).toEqual({
+				from: '2026-11-01',
+				to: '2026-11-04',
+				prefix: '/starte-og-drive/',
+				rows: [
+					{ path: '/starte-og-drive/starte/', views: 28, visits: 22, human_views: 24, human_visits: 19, pages: 3, section: 1 },
+					{ path: '/starte-og-drive/', views: 8, visits: 6, human_views: 8, human_visits: 6, pages: 1, section: 0 },
+					{ path: '/starte-og-drive/arbeidsforhold/', views: 40, visits: 30, human_views: 2, human_visits: 2, pages: 1, section: 0 },
+				],
+			});
+		});
+
+		it('ranks by views with bots when asked, and starts at the top of the site', async () => {
+			const withBots = await (await authed('/api/sections?from=2026-11-02&to=2026-11-02&prefix=%2Fstarte-og-drive%2F&sort=all')).json<{ rows: { path: string }[] }>();
+			expect(withBots.rows.map((r) => r.path)).toEqual(['/starte-og-drive/arbeidsforhold/', '/starte-og-drive/starte/', '/starte-og-drive/']);
+
+			const top = await (await authed('/api/sections?from=2026-11-01&to=2026-11-04')).json<{ rows: { path: string; pages: number; section: number }[] }>();
+			expect(top.rows.map((r) => [r.path, r.pages, r.section])).toEqual([
+				['/', 1, 0],
+				['/starte-og-drive-x/', 1, 0],
+				['/starte-og-drive0/', 1, 0],
+				['/starte-og-drive/', 5, 1],
+				['/hjelp/', 1, 0],
+				['/skjemaoversikt/', 1, 1],
+			]);
+		});
+
+		it('gives a section per day, with all its pages added up', async () => {
+			const body = await (await authed('/api/daily?from=2026-11-02&to=2026-11-04&section=%2Fstarte-og-drive%2Fstarte%2F')).json<{ rows: object[] }>();
+			expect(body.rows).toEqual([
+				{ date: '2026-11-02', views: 25, visits: 19, human_views: 23, human_visits: 18, approximate: 0 },
+				{ date: '2026-11-04', views: 3, visits: 3, human_views: 1, human_visits: 1, approximate: 0 },
+			]);
+		});
+
+		it('rejects sections that are not a path ending in a slash', async () => {
+			for (const prefix of ['starte-og-drive/', '/starte-og-drive', '']) {
+				expect((await authed(`/api/sections?from=2026-11-01&to=2026-11-04&prefix=${encodeURIComponent(prefix)}`)).status).toBe(400);
+			}
+			expect((await authed('/api/daily?from=2026-11-01&to=2026-11-04&path=%2F&section=%2F')).status).toBe(400);
+		});
+
+		it('exports the section as CSV', async () => {
+			const text = await (await authed('/api/sections?from=2026-11-01&to=2026-11-04&prefix=%2Fstarte-og-drive%2F&format=csv')).text();
+			expect(text.split('\r\n')[1]).toBe('/starte-og-drive/starte/;seksjon;3;24;19;28;22');
+		});
+	});
+
 	it('exports CSV that Excel with Norwegian settings opens in columns', async () => {
 		const response = await authed('/api/daily?from=2026-11-01&to=2026-11-04&format=csv');
 		expect(response.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');

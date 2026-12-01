@@ -14,12 +14,14 @@ const CATEGORIES = [
 	{ key: 'other', name: 'Andre', color: 'var(--series-5)', darkText: false },
 ];
 const PAGE_LIMIT = 100;
+const SECTION_LIMIT = 50;
 
 const $ = (id) => document.getElementById(id);
-const state = { coverage: null, from: '', to: '', bots: false, search: '', limit: PAGE_LIMIT, page: null };
+const state = { coverage: null, from: '', to: '', bots: false, search: '', limit: PAGE_LIMIT, page: null, section: '/', allSections: false };
 let loadToken = 0;
 let lastDaily = [];
 let lastPage = null;
+let lastSection = null;
 
 // ---------- dates ----------
 
@@ -84,6 +86,8 @@ function readUrl() {
 	}
 	$('bots').checked = params.get('roboter') === 'ja';
 	state.page = params.get('side');
+	const section = params.get('seksjon');
+	state.section = section?.startsWith('/') && section.endsWith('/') ? section : '/';
 	$('search').value = params.get('sok') ?? '';
 	state.search = $('search').value.trim();
 }
@@ -97,6 +101,7 @@ function writeUrl() {
 	if (state.bots) params.set('roboter', 'ja');
 	if (state.search) params.set('sok', state.search);
 	if (state.page) params.set('side', state.page);
+	if (state.section !== '/') params.set('seksjon', state.section);
 	const query = params.toString();
 	history.replaceState(null, '', query ? `?${query}` : location.pathname);
 }
@@ -116,12 +121,14 @@ async function loadAll() {
 	const length = daysBetween(state.from, state.to);
 	const previous = { from: addDays(state.from, -length), to: addDays(state.from, -1) };
 	try {
-		const [daily, prev, pages, referrers, page] = await Promise.all([
+		const [daily, prev, pages, referrers, page, sections, sectionDaily] = await Promise.all([
 			getJson('/api/daily', period),
 			previous.from >= state.coverage.first ? getJson('/api/daily', previous) : null,
 			getJson('/api/pages', pageParams()),
 			getJson('/api/referrers', period),
 			state.page ? getJson('/api/daily', { ...period, path: state.page }) : null,
+			getJson('/api/sections', sectionParams()),
+			state.section === '/' ? null : getJson('/api/daily', { ...period, section: state.section }),
 		]);
 		if (token !== loadToken) return;
 		renderTiles(daily.rows, prev && prev.rows.length === length ? prev.rows : null, length);
@@ -129,6 +136,7 @@ async function loadAll() {
 		renderPages(pages);
 		renderReferrers(referrers.rows);
 		renderPage(page?.rows);
+		renderSections(sections.rows, sectionDaily?.rows);
 		setDownloads();
 	} catch (error) {
 		if (token === loadToken) setError(`Kunne ikke hente tallene. ${error.message}`);
@@ -148,6 +156,31 @@ async function loadPages() {
 	writeUrl();
 }
 
+function sectionParams() {
+	return { from: state.from, to: state.to, prefix: state.section, sort: state.bots ? 'all' : 'human' };
+}
+
+async function openSection(prefix) {
+	state.section = prefix;
+	state.allSections = false;
+	writeUrl();
+	const card = $('sections-card');
+	card.classList.add('loading');
+	try {
+		const [sections, daily] = await Promise.all([
+			getJson('/api/sections', sectionParams()),
+			prefix === '/' ? null : getJson('/api/daily', { from: state.from, to: state.to, section: prefix }),
+		]);
+		if (state.section !== prefix) return;
+		renderSections(sections.rows, daily?.rows);
+		setDownloads();
+	} catch (error) {
+		setError(`Kunne ikke hente tallene for seksjonen. ${error.message}`);
+	} finally {
+		card.classList.remove('loading');
+	}
+}
+
 function setError(message) {
 	$('error').textContent = message;
 	$('error').hidden = !message;
@@ -158,6 +191,7 @@ function setDownloads() {
 	$('daily-csv').href = `/api/daily?${params()}`;
 	$('pages-csv').href = `/api/pages?${params({ q: state.search, sort: state.bots ? 'all' : 'human' })}`;
 	$('referrers-csv').href = `/api/referrers?${params()}`;
+	$('sections-csv').href = `/api/sections?${params({ prefix: state.section, sort: state.bots ? 'all' : 'human' })}`;
 	if (state.page) $('page-csv').href = `/api/daily?${params({ path: state.page })}`;
 }
 
@@ -447,6 +481,80 @@ function renderPages({ rows, total }) {
 	$('pages-more').hidden = rows.length >= total || state.limit >= 1000;
 }
 
+function renderSections(rows, dailyRows) {
+	lastSection = { rows, dailyRows };
+	const prefix = state.section;
+
+	const crumbs = $('sections-crumbs');
+	const parts = prefix.split('/').filter(Boolean);
+	crumbs.replaceChildren(
+		...['info.altinn.no', ...parts].map((name, i) => {
+			const item = el('li');
+			if (i === parts.length) {
+				item.append(el('span', 'crumb-current', name));
+				item.lastChild.setAttribute('aria-current', 'location');
+			} else {
+				const button = el('button', 'link-button', name);
+				button.type = 'button';
+				button.addEventListener('click', () => openSection(`/${parts.slice(0, i).map((p) => `${p}/`).join('')}`));
+				item.append(button);
+			}
+			return item;
+		}),
+	);
+
+	const chart = $('section-chart');
+	chart.hidden = prefix === '/' || !dailyRows;
+	if (!chart.hidden) {
+		lineChart(chart, {
+			from: state.from,
+			to: state.to,
+			rows: dailyRows,
+			series: lineSeries(),
+			label: `Sidevisninger og besøk per dag for alle sidene i ${prefix}. Tallene står i tabellen under.`,
+		});
+	}
+
+	const total = rows.reduce((t, r) => t + views(r), 0);
+	const pageCount = rows.reduce((t, r) => t + r.pages, 0);
+	$('sections-summary').textContent =
+		rows.length === 0
+			? 'Ingen sider i denne seksjonen har tall i perioden.'
+			: `${prefix === '/' ? 'Hele nettstedet' : prefix} har ${numberFormat.format(total)} sidevisninger og ${numberFormat.format(rows.reduce((t, r) => t + visits(r), 0))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
+
+	const shown = state.allSections ? rows : rows.slice(0, SECTION_LIMIT);
+	$('sections-table').replaceChildren(
+		headRow(['Seksjon eller side', 'Sidevisninger', 'Besøk', 'Andel', 'Sider'], [false, true, true, true, true]),
+		...shown.map((r) => {
+			const tr = document.createElement('tr');
+			const nameCell = el('td', 'path');
+			const button = el('button', 'link-button');
+			button.type = 'button';
+			if (r.section) {
+				button.append(el('span', 'chevron', '▸'), breakablePath(r.path.slice(prefix.length)));
+				button.title = `Vis delene av ${r.path}`;
+				button.addEventListener('click', () => openSection(r.path));
+			} else {
+				button.append(r.path === prefix ? (prefix === '/' ? 'Forsiden' : 'Seksjonens egen side') : breakablePath(r.path.slice(prefix.length) || r.path));
+				button.title = `Vis utviklingen for ${r.path}`;
+				button.addEventListener('click', () => openPage(r.path));
+			}
+			nameCell.append(button);
+			tr.append(
+				nameCell,
+				labelled(el('td', 'num', numberFormat.format(views(r))), 'Sidevisninger'),
+				labelled(el('td', 'num', numberFormat.format(visits(r))), 'Besøk'),
+				labelled(el('td', 'num', total ? percentFormat.format(views(r) / total) : ''), 'Andel'),
+				labelled(el('td', 'num', numberFormat.format(r.pages)), 'Sider'),
+			);
+			return tr;
+		}),
+	);
+	const more = $('sections-more');
+	more.hidden = shown.length >= rows.length;
+	more.textContent = `Vis alle ${numberFormat.format(rows.length)}`;
+}
+
 function renderReferrers(rows) {
 	const value = (r) => (state.bots ? r.views : r.human_views);
 	const total = rows.reduce((t, r) => t + value(r), 0);
@@ -598,6 +706,10 @@ async function start() {
 		state.limit = 1000;
 		loadPages().catch((error) => setError(`Kunne ikke hente flere sider. ${error.message}`));
 	});
+	$('sections-more').addEventListener('click', () => {
+		state.allSections = true;
+		if (lastSection) renderSections(lastSection.rows, lastSection.dailyRows);
+	});
 	$('page-close').addEventListener('click', () => {
 		state.page = null;
 		renderPage(null);
@@ -610,6 +722,7 @@ async function start() {
 		resizeTimer = setTimeout(() => {
 			renderDaily(lastDaily);
 			if (lastPage) renderPage(lastPage);
+			if (lastSection) renderSections(lastSection.rows, lastSection.dailyRows);
 		}, 150);
 	});
 	await loadAll();

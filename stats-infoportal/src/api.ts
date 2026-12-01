@@ -16,7 +16,10 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 				return json(await coverage(env.DB));
 			case '/api/daily': {
 				const { from, to } = period(url);
-				const rows = await daily(env.DB, from, to, url.searchParams.get('path'));
+				const path = url.searchParams.get('path');
+				const section = url.searchParams.get('section');
+				if (path !== null && section !== null) throw new BadRequest('Bruk enten path eller section, ikke begge');
+				const rows = await daily(env.DB, from, to, path === null ? (section === null ? null : sectionRange(section)) : { from: path, to: path });
 				return csv
 					? csvResponse(`besok-per-dag_${from}_${to}.csv`, DAILY_COLUMNS, rows)
 					: json({ from, to, rows });
@@ -28,6 +31,14 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 				if (csv) return csvResponse(`sider_${from}_${to}.csv`, PAGE_COLUMNS, (await pages(env.DB, from, to, search, withBots)).rows);
 				const limit = Math.min(Number(url.searchParams.get('limit')) || DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT);
 				return json({ from, to, ...(await pages(env.DB, from, to, search, withBots, limit)) });
+			}
+			case '/api/sections': {
+				const { from, to } = period(url);
+				const prefix = url.searchParams.get('prefix') ?? '/';
+				const rows = await sections(env.DB, from, to, sectionRange(prefix), url.searchParams.get('sort') === 'all');
+				return csv
+					? csvResponse(`seksjoner_${from}_${to}.csv`, SECTION_COLUMNS, rows)
+					: json({ from, to, prefix, rows });
 			}
 			case '/api/referrers': {
 				const { from, to } = period(url);
@@ -57,6 +68,22 @@ function isDate(value: string): boolean {
 	return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
+interface PathRange {
+	from: string;
+	to: string;
+	// Set for a section: the part of the path before what is grouped.
+	prefix?: string;
+}
+
+// A section is every path that starts with its prefix. Paths end in '/', so ending the range just below the next
+// character after '/' ('0') covers them all and lets SQLite use the index on path.
+function sectionRange(prefix: string): PathRange {
+	if (!prefix.startsWith('/') || !prefix.endsWith('/') || prefix.length > 2000) {
+		throw new BadRequest('En seksjon må begynne og slutte med /');
+	}
+	return { from: prefix, to: `${prefix.slice(0, -1)}0`, prefix };
+}
+
 async function coverage(db: D1Database) {
 	const row = await db
 		.prepare(
@@ -79,21 +106,21 @@ interface DailyRow {
 }
 
 // Days that were collected but where the page had no views count as 0; days not collected are left out.
-async function daily(db: D1Database, from: string, to: string, path: string | null): Promise<DailyRow[]> {
+async function daily(db: D1Database, from: string, to: string, paths: PathRange | null): Promise<DailyRow[]> {
 	const sums = `COALESCE(SUM(p.views), 0) AS views, COALESCE(SUM(p.visits), 0) AS visits,
 		COALESCE(SUM(p.human_views), 0) AS human_views, COALESCE(SUM(p.human_visits), 0) AS human_visits,
 		c.sample_interval > ?3 AS approximate`;
 	const statement =
-		path === null
+		paths === null
 			? db.prepare(
 					`SELECT c.date, ${sums} FROM collected_days c LEFT JOIN page_views p ON p.date = c.date
 					WHERE c.date BETWEEN ?1 AND ?2 GROUP BY c.date ORDER BY c.date`,
 				)
 			: db.prepare(
-					`SELECT c.date, ${sums} FROM collected_days c LEFT JOIN page_views p ON p.path = ?4 AND p.date = c.date
+					`SELECT c.date, ${sums} FROM collected_days c LEFT JOIN page_views p ON ${paths.prefix === undefined ? 'p.path = ?4' : 'p.path >= ?4 AND p.path < ?5'} AND p.date = c.date
 					WHERE c.date BETWEEN ?1 AND ?2 GROUP BY c.date ORDER BY c.date`,
 				);
-	const { results } = await statement.bind(from, to, APPROXIMATE_SAMPLE_INTERVAL, ...(path === null ? [] : [path])).all<DailyRow>();
+	const { results } = await statement.bind(from, to, APPROXIMATE_SAMPLE_INTERVAL, ...(paths === null ? [] : paths.prefix === undefined ? [paths.from] : [paths.from, paths.to])).all<DailyRow>();
 	return results;
 }
 
@@ -119,6 +146,34 @@ async function pages(db: D1Database, from: string, to: string, search: string, w
 		db.prepare(`SELECT COUNT(DISTINCT path) AS n FROM page_views WHERE ${where}`).bind(from, to, search),
 	]);
 	return { total: Number(count.results[0]?.n ?? 0), rows: rows.results as unknown as PageRow[] };
+}
+
+interface SectionRow extends PageRow {
+	pages: number;
+	section: number;
+}
+
+// One row per part of the section one level down: a subsection with all its pages, a single page, or the
+// section's own page, which has the prefix as its path.
+async function sections(db: D1Database, from: string, to: string, range: PathRange, withBots: boolean): Promise<SectionRow[]> {
+	const order = withBots ? 'views DESC, human_views DESC' : 'human_views DESC, views DESC';
+	const { results } = await db
+		.prepare(
+			`WITH p AS (
+				SELECT substr(path, ?5) AS rest, SUM(views) AS views, SUM(visits) AS visits,
+					SUM(human_views) AS human_views, SUM(human_visits) AS human_visits
+				FROM page_views
+				WHERE date BETWEEN ?1 AND ?2 AND path >= ?3 AND path < ?4
+				GROUP BY path
+			)
+			SELECT substr(?3, 1, ?5 - 1) || CASE instr(rest, '/') WHEN 0 THEN rest ELSE substr(rest, 1, instr(rest, '/')) END AS path,
+				SUM(views) AS views, SUM(visits) AS visits, SUM(human_views) AS human_views, SUM(human_visits) AS human_visits,
+				COUNT(*) AS pages, MAX(instr(rest, '/') BETWEEN 1 AND length(rest) - 1) AS section
+			FROM p GROUP BY 1 ORDER BY ${order}, path`,
+		)
+		.bind(from, to, range.from, range.to, (range.prefix ?? range.from).length + 1)
+		.all<SectionRow>();
+	return results;
 }
 
 async function referrers(db: D1Database, from: string, to: string) {
@@ -153,6 +208,12 @@ const PAGE_COLUMNS: Column<PageRow>[] = [
 	['Besøk uten roboter', (r) => r.human_visits],
 	['Sidevisninger alle', (r) => r.views],
 	['Besøk alle', (r) => r.visits],
+];
+const SECTION_COLUMNS: Column<SectionRow>[] = [
+	['Seksjon eller side', (r) => r.path],
+	['Type', (r) => (r.section ? 'seksjon' : 'side')],
+	['Antall sider', (r) => r.pages],
+	...PAGE_COLUMNS.slice(1),
 ];
 const CATEGORY_NAMES = { direct: 'Direkte eller ukjent', search: 'Søkemotor', ai: 'KI-assistent', altinn: 'Altinn og ID-porten', other: 'Andre' };
 const REFERRER_COLUMNS: Column<{ host: string; category: keyof typeof CATEGORY_NAMES; views: number; human_views: number }>[] = [
