@@ -3,7 +3,7 @@
 A Cloudflare Worker that keeps daily web statistics for info.altinn.no. Cloudflare only keeps per-page traffic data for
 32 days, so every hour this Worker copies each finished day into a D1 database, where it stays.
 
-It also serves a statistics page at https://stats.altinn.info, in Norwegian, for the people Cloudflare Access lets in.
+It also serves a statistics page at https://stats.altinn.no, in Norwegian, for the people Cloudflare Access lets in.
 
 ## What it stores
 
@@ -152,7 +152,7 @@ method. Cloudflare moves these menus now and then, so the names may differ a lit
 2. **Add the application:** Access controls → Applications → **Create new application** → **Self-hosted and
    private**.
    - Name, if asked: `Besøksstatistikk`.
-   - **Add public hostname**: subdomain `stats`, domain `altinn.info`, path empty.
+   - **Add public hostname**: subdomain `stats`, domain `altinn.no`, path empty.
    - Access policies: create a new one, `Utvalgte personer`, with action **Allow** and an **Include** rule on
      **Emails**, listing the addresses of the people who should get in.
    - Login methods: **Microsoft Entra ID** only, and **Apply instant authentication** if it is offered.
@@ -169,8 +169,8 @@ method. Cloudflare moves these menus now and then, so the names may differ a lit
    pnpm exec wrangler deploy
    ```
 
-   The deploy connects `stats.altinn.info` to the Worker, as a custom domain in the altinn.info zone.
-5. **Check it:** open https://stats.altinn.info in a private window. It goes to Microsoft's login, and then to the
+   The deploy connects `stats.altinn.no` to the Worker, as a custom domain in the altinn.no zone, and creates its DNS record.
+5. **Check it:** open https://stats.altinn.no in a private window. It goes to Microsoft's login, and then to the
    page. Someone not on the list is stopped by Cloudflare after logging in.
 
 If Digdir's Entra setup only lets assigned users through ("Assignment required"), a colleague may be stopped at

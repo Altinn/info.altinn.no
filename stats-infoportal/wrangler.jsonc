@@ -11,7 +11,7 @@
 	// No workers.dev address: the page is only to be reached through Cloudflare Access.
 	"workers_dev": false,
 	"preview_urls": false,
-	"routes": [{ "pattern": "stats.altinn.info", "custom_domain": true }],
+	"routes": [{ "pattern": "stats.altinn.no", "custom_domain": true }],
 	"triggers": {
 		// Hourly, so a failed day is retried soon. A run with nothing to do only reads from D1.
 		"crons": ["30 * * * *"]
@@ -20,7 +20,7 @@
 		// The altinn.info zone, where Cloudflare logs the traffic to info.altinn.no.
 		"ANALYTICS_ZONE_ID": "3cef290a437273486cd9b2bec2c118bf",
 		"ANALYTICS_HOST": "info.altinn.no",
-		// From the Access application for stats.altinn.info. If either is empty, the page answers 503 to everyone.
+		// From the Access application for stats.altinn.no. If either is empty, the page answers 503 to everyone.
 		"ACCESS_TEAM_DOMAIN": "https://shiny-mouse-1e5c.cloudflareaccess.com",
 		"ACCESS_AUD": "4f1227bb7cfcf6a59a893593094230e335f593f77e631b7229a896af6ef8c167",
 		// Set to "true" in .dev.vars to skip the Access check, and then only on localhost.
