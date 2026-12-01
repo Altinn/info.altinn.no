@@ -47,6 +47,9 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
   and never more than 50. It writes only the rows that changed. If the CMS fails, the sync is tried again the next
   night, and the page goes on using what it has. If the Delivery API asks for a key, set it with
   `pnpm exec wrangler secret put CMS_API_KEY`.
+  To run the sync at another time, for example to watch it, add a cron trigger in the dashboard (Workers & Pages →
+  `stats-infoportal` → Settings → Trigger events). Any schedule but the hourly one runs the sync, and the next deploy
+  removes the extra trigger again.
 - **Retrying:** if a day fails, the run reports an error in the Worker's logs and the next run tries again. Nothing
   is lost unless it keeps failing until Cloudflare drops the day, after 32 days.
 - **Never deleting:** the Worker never deletes rows. It only changes `pages` and the page an address points to, when
