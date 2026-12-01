@@ -76,8 +76,8 @@ The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. 
 
 ### Who gets in
 
-Cloudflare Access sits in front of the address and asks for a one-time code by email, for the addresses its policy
-lists. The Worker checks the token Access adds to each request as well (`src/access.ts`):
+Cloudflare Access sits in front of the address and asks people to log in with their Digdir account (Microsoft Entra
+ID), and lets in the addresses its policy lists. The Worker checks the token Access adds to each request as well (`src/access.ts`):
 
 - **Not set up yet:** while `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` in `wrangler.jsonc` is empty, it answers 503 to
   everyone.
@@ -142,26 +142,25 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
 
 ### Opening the page
 
-Do this in the Cloudflare dashboard, under Zero Trust, before the page is deployed. Cloudflare moves these menus now
-and then, so the names may differ a little.
+Do this in the Cloudflare dashboard, under **Zero Trust**, which already has Microsoft Entra ID set up as a login
+method. Cloudflare moves these menus now and then, so the names may differ a little.
 
-1. **Choose a team name**, if Zero Trust has never been used in the account: Cloudflare asks for one the first time,
-   and it becomes part of the login address, `<team>.cloudflareaccess.com`. It is under Settings → Custom pages →
-   Team domain afterwards.
-2. **Check that email codes are on:** Settings → Authentication → Login methods should list **One-time PIN**.
-3. **Add the application:** Access → Applications → Add an application → **Self-hosted**.
-   - Name: `Besøksstatistikk`.
-   - Session duration: 24 hours.
-   - Application domain: subdomain `stats`, domain `altinn.info`.
-   - Identity providers: One-time PIN.
-4. **Add a policy** to it: action **Allow**, include **Emails**, and list the addresses of the people who should get
-   in.
-5. **Copy two values:**
-   - the **Application Audience (AUD) Tag**, from the application's overview;
-   - the team domain, such as `https://digdir.cloudflareaccess.com`.
+1. **Check the Entra login:** Integrations → Identity providers → Microsoft Entra ID → **Test**. It should say "Your
+   connection works!" and show the email address you logged in with, which is the form the policy below needs.
+2. **Add the application:** Access controls → Applications → **Create new application** → **Self-hosted and
+   private**.
+   - Name, if asked: `Besøksstatistikk`.
+   - **Add public hostname**: subdomain `stats`, domain `altinn.info`, path empty.
+   - Access policies: create a new one, `Utvalgte personer`, with action **Allow** and an **Include** rule on
+     **Emails**, listing the addresses of the people who should get in.
+   - Login methods: **Microsoft Entra ID** only, and **Apply instant authentication** if it is offered.
+   - Session duration: 24 hours. Leave Additional settings as they are, and select **Create**.
+3. **Copy two values:**
+   - the **Application Audience (AUD) Tag**: Applications → **Edit** on `Besøksstatistikk` → Additional settings;
+   - the team domain, `https://<team name>.cloudflareaccess.com`, with the team name from Zero Trust → Settings.
 
    Neither is a secret. Put them in `wrangler.jsonc` as `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
-6. **Deploy**, after creating the new index:
+4. **Deploy**, after creating the new index:
 
    ```sh
    pnpm exec wrangler d1 migrations apply stats-infoportal --remote
@@ -169,8 +168,11 @@ and then, so the names may differ a little.
    ```
 
    The deploy connects `stats.altinn.info` to the Worker, as a custom domain in the altinn.info zone.
-7. **Check it:** open https://stats.altinn.info in a private window. Cloudflare asks for your email address and sends
-   a code, and then the page opens. An address not on the list gets no code.
+5. **Check it:** open https://stats.altinn.info in a private window. It goes to Microsoft's login, and then to the
+   page. Someone not on the list is stopped by Cloudflare after logging in.
+
+If Digdir's Entra setup only lets assigned users through ("Assignment required"), a colleague may be stopped at
+Microsoft's login instead. IT then gives them access to the Cloudflare app in Entra.
 
 ## Updating it
 
