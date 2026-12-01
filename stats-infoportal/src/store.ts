@@ -13,13 +13,14 @@ export async function collectedDays(db: D1Database, from: string): Promise<Set<s
 
 export async function saveDay(db: D1Database, date: string, counts: DayCounts, now: Date): Promise<void> {
 	const pages = new Map<string, [number, number, number, number]>();
-	for (const p of counts.pages) pages.set(p.path, [p.views, p.visits, 0, 0]);
-	for (const p of counts.humanPages) {
-		const row = pages.get(p.path) ?? [0, 0, 0, 0];
-		row[2] = p.views;
-		row[3] = p.visits;
-		pages.set(p.path, row);
-	}
+	const add = (path: string, i: number, views: number, visits: number) => {
+		const row = pages.get(pagePath(path)) ?? [0, 0, 0, 0];
+		row[i] += views;
+		row[i + 1] += visits;
+		pages.set(pagePath(path), row);
+	};
+	for (const p of counts.pages) add(p.path, 0, p.views, p.visits);
+	for (const p of counts.humanPages) add(p.path, 2, p.views, p.visits);
 	const referrers = new Map<string, [number, number]>();
 	for (const r of counts.referrers) referrers.set(r.referrerHost, [r.views, 0]);
 	for (const r of counts.humanReferrers) {
@@ -56,6 +57,12 @@ export async function saveDay(db: D1Database, date: string, counts: DayCounts, n
 	);
 	// A batch runs as one transaction, so a day is either stored in full or not at all.
 	await db.batch(statements);
+}
+
+// The site answers both /hjelp and /hjelp/ without redirecting, so they are counted as one page, by the address it links to.
+export function pagePath(path: string): string {
+	const last = path.slice(path.lastIndexOf('/') + 1);
+	return last === '' || last.includes('.') ? path : `${path}/`;
 }
 
 function chunks<T>(items: T[], size: number): T[][] {
