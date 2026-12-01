@@ -460,9 +460,14 @@ td.rank {
 }
 .chevron {
 	display: inline-block;
-	width: 1.1em;
+	margin-left: 6px;
 	text-decoration: none;
 	color: var(--text-2);
+	font-weight: 600;
+}
+tr.unlinked .link-button {
+	color: var(--text-2);
+	font-style: italic;
 }
 .crumb-kind {
 	margin-left: 8px;

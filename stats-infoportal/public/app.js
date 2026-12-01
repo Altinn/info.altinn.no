@@ -17,6 +17,11 @@ const PAGE_LIMIT = 100;
 // Where the sections start for each language choice; all languages together follow the bokmål addresses.
 const ROOTS = { alle: '/', nb: '/', nn: '/nn/', en: '/en/' };
 const LANGUAGE_NAMES = { alle: '', nb: ' på bokmål', nn: ' på nynorsk', en: ' på engelsk' };
+// Under all languages, what is left under /nn/ and /en/ are the addresses that could not be linked to a bokmål page.
+const UNLINKED = [
+	{ path: '/nn/', lang: 'nn', name: 'Nynorsk som ikke er koblet til en bokmålsside' },
+	{ path: '/en/', lang: 'en', name: 'Engelsk som ikke er koblet til en bokmålsside' },
+];
 const SECTION_LIMIT = 50;
 
 const $ = (id) => document.getElementById(id);
@@ -549,7 +554,9 @@ function renderExplorer(data) {
 	more.hidden = true;
 	if (!list) return;
 	const total = sum(list, views);
-	const shown = state.allSections ? list : list.slice(0, SECTION_LIMIT);
+	const unlinked = state.lang === 'alle' && current === root ? UNLINKED.flatMap((u) => list.filter((r) => r.path === u.path).map((r) => ({ ...r, unlinked: u }))) : [];
+	const ordinary = list.filter((r) => !unlinked.some((u) => u.path === r.path));
+	const shown = [...(state.allSections ? ordinary : ordinary.slice(0, SECTION_LIMIT)), ...unlinked];
 	table.replaceChildren(
 		headRow(['Seksjon eller side', 'Sidevisninger', 'Besøk', 'Andel', 'Sider'], [false, true, true, true, true]),
 		...shown.map((r) => {
@@ -557,8 +564,15 @@ function renderExplorer(data) {
 			const nameCell = el('td', 'path');
 			const button = el('button', 'link-button');
 			button.type = 'button';
-			if (r.section) {
-				button.append(el('span', 'chevron', '▸'), breakablePath(r.path.slice(current.length)));
+			if (r.unlinked) {
+				tr.className = 'unlinked';
+				button.append(r.unlinked.name);
+				button.title = `Vis sidene på ${r.unlinked.lang === 'nn' ? 'nynorsk' : 'engelsk'} med egne adresser`;
+				button.addEventListener('click', () => setLanguage(r.unlinked.lang));
+			} else if (r.section) {
+				const chevron = el('span', 'chevron', '›');
+				chevron.setAttribute('aria-hidden', 'true');
+				button.append(breakablePath(r.path.slice(current.length)), chevron);
 				button.title = `Vis delene av ${r.path}`;
 				button.addEventListener('click', () => openSection(r.path));
 			} else {
@@ -577,8 +591,17 @@ function renderExplorer(data) {
 			return tr;
 		}),
 	);
-	more.hidden = shown.length >= list.length;
-	more.textContent = `Vis alle ${numberFormat.format(list.length)}`;
+	more.hidden = state.allSections || ordinary.length <= SECTION_LIMIT;
+	more.textContent = `Vis alle ${numberFormat.format(ordinary.length)}`;
+}
+
+function setLanguage(lang) {
+	state.lang = lang;
+	document.querySelector(`input[name="lang"][value="${lang}"]`).checked = true;
+	state.section = ROOTS[lang];
+	state.page = null;
+	state.limit = PAGE_LIMIT;
+	loadAll();
 }
 
 function renderReferrers(rows) {
@@ -716,13 +739,7 @@ async function start() {
 		});
 	}
 	for (const radio of document.querySelectorAll('input[name="lang"]')) {
-		radio.addEventListener('change', () => {
-			state.lang = radio.value;
-			state.section = ROOTS[state.lang];
-			state.page = null;
-			state.limit = PAGE_LIMIT;
-			loadAll();
-		});
+		radio.addEventListener('change', () => setLanguage(radio.value));
 	}
 	$('bots').addEventListener('change', () => {
 		state.bots = $('bots').checked;

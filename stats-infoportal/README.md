@@ -88,7 +88,8 @@ The page shows, for a period, with or without bots, and for one language or all 
 
 With all languages, a page's nynorsk and English versions are counted under its bokmål address, by `page_addresses`,
 and the sections follow the bokmål structure. Addresses the CMS does not know, such as old, mistyped or search
-addresses, stay under their own. With one language, only addresses starting with `/nn/`, `/en/` or neither count,
+addresses, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
+which switch to that language. With one language, only addresses starting with `/nn/`, `/en/` or neither count,
 without merging. The referrers have no page, so they always cover all languages.
 
 Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian
