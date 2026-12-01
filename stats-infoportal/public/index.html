@@ -63,30 +63,23 @@
 				</details>
 			</section>
 
-			<section class="card" id="page-card" hidden>
+			<section class="card" id="explorer-card">
 				<div class="card-head">
-					<h2>Utvikling for <span id="page-title"></span></h2>
-					<div class="card-actions">
-						<a class="download" id="page-csv" href="#">Last ned CSV</a>
-						<button type="button" class="link-button" id="page-close">Lukk</button>
-					</div>
+					<h2>Seksjoner og sider</h2>
+					<a class="download" id="explorer-csv" href="#">Last ned CSV</a>
 				</div>
-				<div class="chart" id="page-chart"></div>
-				<details>
+				<p class="muted">
+					Velg en seksjon for å se delene av den, eller en side for å se utviklingen for den. Tallene for en seksjon er alle
+					sidene i den lagt sammen.
+				</p>
+				<nav class="crumbs" aria-label="Hva som vises"><ol id="explorer-crumbs"></ol></nav>
+				<div class="chart" id="explorer-chart" hidden></div>
+				<details id="explorer-details" hidden>
 					<summary>Vis som tabell</summary>
-					<div class="table-wrap"><table id="page-table"></table></div>
+					<div class="table-wrap"><table id="explorer-daily-table"></table></div>
 				</details>
-			</section>
-
-			<section class="card" id="sections-card">
-				<div class="card-head">
-					<h2>Seksjoner</h2>
-					<a class="download" id="sections-csv" href="#">Last ned CSV</a>
-				</div>
-				<p class="muted">Alle sidene i hver del av nettstedet lagt sammen. Velg en seksjon for å se delene av den.</p>
-				<nav class="crumbs" aria-label="Seksjon"><ol id="sections-crumbs"></ol></nav>
-				<div class="chart" id="section-chart" hidden></div>
-				<p class="muted" id="sections-summary"></p>
+				<p class="muted explorer-summary" id="explorer-summary"></p>
+				<button type="button" class="link-button" id="explorer-parts" hidden>▸ Vis delene av seksjonen</button>
 				<div class="table-wrap"><table id="sections-table" class="numbers"></table></div>
 				<button type="button" class="more" id="sections-more" hidden>Vis alle</button>
 			</section>

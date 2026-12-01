@@ -66,9 +66,9 @@ The page shows, for a period and with or without bots:
 
 - the totals, compared with the period just before when there are numbers for it;
 - page views and visits per day, with the days collected late shaded as approximate;
-- the sections of the site, such as `/starte-og-drive/`, with all their pages added up, one level at a time from the
-  top down, and the development of a section per day;
-- the pages, the most viewed first, with a search and the development of a single page per day;
+- the sections of the site and their pages, one level at a time from the top down: a section has all its pages added
+  up, and choosing a section or a page shows its development per day, in the same place, with a trail back up;
+- the pages, the most viewed first, with a search; choosing one shows it among the sections;
 - where the page views came from, grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others.
 
 Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian

@@ -44,6 +44,9 @@
 * {
 	box-sizing: border-box;
 }
+[hidden] {
+	display: none !important;
+}
 body {
 	margin: 0;
 	background: var(--page);
@@ -161,10 +164,6 @@ input[type='search'] {
 	gap: 12px;
 	flex-wrap: wrap;
 	margin-bottom: 12px;
-}
-.card-actions {
-	display: flex;
-	gap: 16px;
 }
 .download,
 .link-button {
@@ -420,8 +419,23 @@ td.rank {
 	text-decoration: none;
 	color: var(--text-2);
 }
-#section-chart {
-	margin-bottom: 8px;
+.crumb-kind {
+	margin-left: 8px;
+	padding: 1px 6px;
+	border: 1px solid var(--axis);
+	border-radius: 4px;
+	font-size: 0.75rem;
+	color: var(--text-2);
+}
+#explorer-details {
+	margin-bottom: 12px;
+}
+.explorer-summary {
+	margin-top: 12px;
+}
+#explorer-parts {
+	display: block;
+	margin: -4px 0 12px;
 }
 
 /* On a phone, the tables with long addresses become a list: the address on its own line, the numbers under it. */
