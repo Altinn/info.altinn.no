@@ -174,17 +174,18 @@ method. Cloudflare moves these menus now and then, so the names may differ a lit
 1. **Check the Entra login:** Integrations → Identity providers → Microsoft Entra ID → **Test**. It should say "Your
    connection works!" and show the email address you logged in with, which is the form the policy below needs.
 2. **Add the application:** Access controls → Applications → **Create new application** → **Self-hosted and
-   private**. If `Besøksstatistikk` is already there, from when the page was at `stats.altinn.info`, edit its public
-   hostname to `statistikk.altinn.no` instead. It keeps its AUD tag, which is the one `wrangler.jsonc` has. A new
-   application gets a new AUD tag, and the page refuses everyone with 403 until `ACCESS_AUD` has it.
-   - Name, if asked: `Besøksstatistikk`.
+   private**. If `Statistikk` is already there, use it instead, with `statistikk.altinn.no` as its public hostname.
+   It was first made for `stats.altinn.info` and has since been renamed and moved, which keeps its AUD tag, the one
+   `wrangler.jsonc` has. A new application gets a new AUD tag, and the page refuses everyone with 403 until
+   `ACCESS_AUD` has it.
+   - Name, if asked: `Statistikk`.
    - **Add public hostname**: subdomain `statistikk`, domain `altinn.no`, path empty.
    - Access policies: create a new one, `Utvalgte personer`, with action **Allow** and an **Include** rule on
      **Emails**, listing the addresses of the people who should get in.
    - Login methods: **Microsoft Entra ID** only, and **Apply instant authentication** if it is offered.
    - Session duration: 24 hours. Leave Additional settings as they are, and select **Create**.
 3. **Copy two values:**
-   - the **Application Audience (AUD) Tag**: Applications → **Edit** on `Besøksstatistikk` → Additional settings;
+   - the **Application Audience (AUD) Tag**: Applications → **Edit** on `Statistikk` → Additional settings;
    - the team domain, `https://<team name>.cloudflareaccess.com`, with the team name from Zero Trust → Settings.
 
    Neither is a secret. Put them in `wrangler.jsonc` as `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
