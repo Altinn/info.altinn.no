@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getResource, getRoles, getAccessPackages } from "../api/altinn/client";
 import { type Locale, t } from "@i18n/index";
+import type { FormOrService } from "./formOrService";
 
 // Altinn roles stop being used at the turn of 2026/2027. Switch the flag on per
 // environment, then purge the Cloudflare cache: schema pages are cached with the list in them.
@@ -44,7 +45,7 @@ async function loadTranslations(hostname:string | undefined, locale:Locale) {
     }
 }
 
-export async function getAccessPackagesHtml(resourceId:string, hostname:string | undefined, locale:Locale):Promise<string> {
+export async function getAccessPackagesHtml(resourceId:string, hostname:string | undefined, locale:Locale, formOrService:FormOrService | null = null):Promise<string> {
     if (accessPackagesTranslations.size == 0) {
         await Promise.all([
           loadTranslations(hostname, "nb"),
@@ -76,7 +77,9 @@ export async function getAccessPackagesHtml(resourceId:string, hostname:string |
             return t("schema.withErRoles.accessPackages", locale)
                 + listHtml(accessPackages, accessPackagesTranslations, locale)
                 + t("schema.withAccessPackages.belowList", locale)
-                + t("schema.withErRoles.belowAccessPackages", locale)
+                + t(formOrService === "service"
+                    ? "schema.withErRoles.belowAccessPackages.service"
+                    : "schema.withErRoles.belowAccessPackages", locale)
                 + listHtml(erRoles, rolesTranslations, locale)
                 + altinn2RolesHtml;
         }

@@ -32,13 +32,16 @@ let hideAltinnRoles: string | undefined;
 
 // The transformer keeps the metadata translations in module state, so each
 // test loads a fresh copy of it, along with a fresh env.
-async function accessHtml(resource: ReturnType<typeof subjects>) {
+async function accessHtml(
+  resource: ReturnType<typeof subjects>,
+  formOrService: "form" | "service" | null = null,
+) {
   client.getResource.mockResolvedValue(resource);
   vi.resetModules();
   const { env } = await import("cloudflare:workers");
   env.HIDE_ALTINN_ROLES = hideAltinnRoles;
   const { getAccessPackagesHtml } = await import("./accessPackages");
-  return getAccessPackagesHtml("some-resource", undefined, "nb");
+  return getAccessPackagesHtml("some-resource", undefined, "nb", formOrService);
 }
 
 beforeEach(() => {
@@ -141,6 +144,23 @@ describe("getAccessPackagesHtml with HIDE_ALTINN_ROLES off", () => {
     expect(html).toBe(packagesThenErRolesHtml);
   });
 
+  it("says form or service above the Enhetsregisteret roles as the page does", async () => {
+    const packagesAndErRole = subjects(
+      ["urn:altinn:accesspackage", packageUrn],
+      ["urn:altinn:rolecode", erRoleUrn],
+    );
+
+    const form = await accessHtml(packagesAndErRole, "form");
+    const service = await accessHtml(packagesAndErRole, "service");
+
+    expect(form).toContain("direkte tilgang til dette skjemaet:");
+    expect(form).not.toContain("denne tjenesten");
+    expect(service).toContain(
+      t("schema.withErRoles.belowAccessPackages.service", "nb"),
+    );
+    expect(service).toContain("direkte tilgang til denne tjenesten:");
+  });
+
   it("lists the Enhetsregisteret roles and the Altinn 2 roles when there are no access packages", async () => {
     const html = await accessHtml(
       subjects(
@@ -240,6 +260,7 @@ describe("getAccessPackagesHtml with HIDE_ALTINN_ROLES on", () => {
       "schema.withErRoles.aboveList",
       "schema.withErRoles.accessPackages",
       "schema.withErRoles.belowAccessPackages",
+      "schema.withErRoles.belowAccessPackages.service",
       "schema.withErRoles.singleService",
     ] as const;
     for (const locale of ["nb", "nn", "en"] as const) {
