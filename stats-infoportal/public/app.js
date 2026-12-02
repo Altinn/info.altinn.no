@@ -22,15 +22,18 @@ const UNLINKED = [
 	{ path: '/nn/', lang: 'nn', name: 'Nynorsk som ikke er koblet til en bokmålsside', short: 'Nynorsk uten bokmålsside', all: 'Vis alle sider på nynorsk' },
 	{ path: '/en/', lang: 'en', name: 'Engelsk som ikke er koblet til en bokmålsside', short: 'Engelsk uten bokmålsside', all: 'Vis alle sider på engelsk' },
 ];
-const unlinkedAt = (path) => (state.lang === 'alle' ? UNLINKED.find((u) => path.startsWith(u.path)) : undefined);
+const unlinkedAt = (lang, path) => (lang === 'alle' ? UNLINKED.find((u) => path.startsWith(u.path)) : undefined);
 const SECTION_LIMIT = 50;
 
 const $ = (id) => document.getElementById(id);
 const state = { coverage: null, from: '', to: '', bots: false, lang: 'alle', search: '', limit: PAGE_LIMIT, page: null, section: '/', allSections: false };
+// The whole page, the explorer and the pages list each count their requests, so an answer that arrives after a newer
+// request for the same part is dropped instead of drawn over it.
 let loadToken = 0;
+let explorerToken = 0;
+let pagesToken = 0;
 let lastDaily = [];
 let lastExplorer = null;
-let selectToken = 0;
 
 // ---------- dates ----------
 
@@ -124,6 +127,8 @@ function writeUrl() {
 
 async function loadAll() {
 	const token = ++loadToken;
+	const explorerAt = ++explorerToken;
+	const pagesAt = ++pagesToken;
 	writeUrl();
 	setError('');
 	if (!state.from || !state.to || state.from > state.to) {
@@ -140,19 +145,24 @@ async function loadAll() {
 			previous.from >= state.coverage.first ? getJson('/api/daily', previous) : null,
 			getJson('/api/pages', pageParams()),
 			getJson('/api/referrers', period),
-			explorerData(period),
+			explorerData(currentView()),
 		]);
 		if (token !== loadToken) return;
 		renderTiles(daily.rows, prev && prev.rows.length === length ? prev.rows : null, length);
 		renderDaily(daily.rows);
-		renderPages(pages);
+		if (pagesAt === pagesToken) renderPages(pages);
 		renderReferrers(referrers.rows);
-		renderExplorer(explorer);
+		if (explorerAt === explorerToken) renderExplorer(explorer);
 		setDownloads();
 	} catch (error) {
 		if (token === loadToken) setError(`Kunne ikke hente tallene. ${error.message}`);
 	} finally {
-		if (token === loadToken) for (const el of document.querySelectorAll('.loading')) el.classList.remove('loading');
+		if (token === loadToken) {
+			for (const el of document.querySelectorAll('.loading')) {
+				if (el === $('explorer-card') && explorerAt !== explorerToken) continue;
+				el.classList.remove('loading');
+			}
+		}
 	}
 }
 
@@ -160,15 +170,17 @@ function pageParams(extra = {}) {
 	return { from: state.from, to: state.to, lang: state.lang, q: state.search, sort: state.bots ? 'all' : 'human', limit: state.limit, ...extra };
 }
 
-async function loadPages() {
-	const pages = await getJson('/api/pages', pageParams());
-	renderPages(pages);
-	setDownloads();
+async function loadPages(failure) {
+	const token = ++pagesToken;
 	writeUrl();
-}
-
-function sectionParams() {
-	return { from: state.from, to: state.to, lang: state.lang, prefix: state.section, sort: state.bots ? 'all' : 'human' };
+	try {
+		const pages = await getJson('/api/pages', pageParams());
+		if (token !== pagesToken) return;
+		renderPages(pages);
+		setDownloads();
+	} catch (error) {
+		if (token === pagesToken) setError(`${failure} ${error.message}`);
+	}
 }
 
 // The section a page sits in: /a/b/ is in /a/, and /a/b.pdf too.
@@ -177,19 +189,31 @@ function parentSection(path) {
 	return trimmed.slice(0, trimmed.lastIndexOf('/') + 1) || '/';
 }
 
-async function explorerData(period) {
-	if (state.page) {
+const currentView = () => ({
+	from: state.from,
+	to: state.to,
+	lang: state.lang,
+	bots: state.bots,
+	page: state.page,
+	section: state.section,
+});
+
+// The answer keeps the view it was asked for, so drawing it again later, as on a resize, cannot mix it with a newer
+// choice of page or section.
+async function explorerData(view) {
+	const { from, to, lang, bots, page, section } = view;
+	if (page) {
 		const [daily, parts] = await Promise.all([
-			getJson('/api/daily', { ...period, path: state.page }),
-			state.page.endsWith('/') ? getJson('/api/sections', { ...period, prefix: state.page }) : null,
+			getJson('/api/daily', { from, to, lang, path: page }),
+			page.endsWith('/') ? getJson('/api/sections', { from, to, lang, prefix: page }) : null,
 		]);
-		return { daily: daily.rows, list: null, hasParts: Boolean(parts?.rows.some((r) => r.path !== state.page)) };
+		return { view, daily: daily.rows, list: null, hasParts: Boolean(parts?.rows.some((r) => r.path !== page)) };
 	}
 	const [list, daily] = await Promise.all([
-		getJson('/api/sections', sectionParams()),
-		state.section === ROOTS[state.lang] ? null : getJson('/api/daily', { ...period, section: state.section }),
+		getJson('/api/sections', { from, to, lang, prefix: section, sort: bots ? 'all' : 'human' }),
+		section === ROOTS[lang] ? null : getJson('/api/daily', { from, to, lang, section }),
 	]);
-	return { daily: daily?.rows ?? null, list: list.rows, hasParts: false };
+	return { view, daily: daily?.rows ?? null, list: list.rows, hasParts: false };
 }
 
 async function select(section, page) {
@@ -197,20 +221,20 @@ async function select(section, page) {
 	state.page = page;
 	state.allSections = false;
 	writeUrl();
-	const token = ++selectToken;
+	const token = ++explorerToken;
 	const card = $('explorer-card');
 	card.classList.add('loading');
 	try {
-		const data = await explorerData({ from: state.from, to: state.to, lang: state.lang });
-		if (token !== selectToken) return;
+		const data = await explorerData(currentView());
+		if (token !== explorerToken) return;
 		renderExplorer(data);
 		setDownloads();
 		// Choosing a page further down, in this list or in the pages list, brings its chart into view.
 		if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	} catch (error) {
-		if (token === selectToken) setError(`Kunne ikke hente tallene. ${error.message}`);
+		if (token === explorerToken) setError(`Kunne ikke hente tallene. ${error.message}`);
 	} finally {
-		if (token === selectToken) card.classList.remove('loading');
+		if (token === explorerToken) card.classList.remove('loading');
 	}
 }
 const openSection = (prefix) => select(prefix, null);
@@ -492,16 +516,16 @@ function renderPages({ rows, total }) {
 
 function renderExplorer(data) {
 	lastExplorer = data;
-	const { daily, list, hasParts } = data;
-	const page = state.page;
-	const current = page ?? state.section;
-	const root = ROOTS[state.lang];
+	const { view, daily, list, hasParts } = data;
+	const { page, lang } = view;
+	const current = page ?? view.section;
+	const root = ROOTS[lang];
 
 	// The trail names what the chart below shows; every step above it opens that section.
 	const parts = current.slice(root.length).split('/').filter(Boolean);
-	const unlinked = unlinkedAt(current);
+	const unlinked = unlinkedAt(lang, current);
 	const steps = [
-		{ name: `info.altinn.no${LANGUAGE_NAMES[state.lang]}`, section: root },
+		{ name: `info.altinn.no${LANGUAGE_NAMES[lang]}`, section: root },
 		...parts.map((p, i) => ({ name: i === 0 && unlinked ? unlinked.short : p, section: `${root}${parts.slice(0, i + 1).join('/')}/` })),
 	];
 	if (page === root) steps.push({ name: 'Forsiden' });
@@ -528,8 +552,8 @@ function renderExplorer(data) {
 	$('explorer-details').hidden = !daily;
 	if (daily) {
 		lineChart(chart, {
-			from: state.from,
-			to: state.to,
+			from: view.from,
+			to: view.to,
 			rows: daily,
 			series: lineSeries(),
 			label: `Sidevisninger og besøk per dag for ${page ? `siden ${page}` : `alle sidene i ${current}`}. Tallene står i tabellen under.`,
@@ -552,7 +576,7 @@ function renderExplorer(data) {
 		$('explorer-summary').textContent =
 			list.length === 0
 				? 'Ingen sider i denne seksjonen har tall i perioden.'
-				: `${current === root ? `Hele nettstedet${LANGUAGE_NAMES[state.lang]}` : unlinked && current === unlinked.path ? unlinked.name : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
+				: `${current === root ? `Hele nettstedet${LANGUAGE_NAMES[lang]}` : unlinked && current === unlinked.path ? unlinked.name : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
 	}
 
 	const table = $('sections-table');
@@ -561,7 +585,7 @@ function renderExplorer(data) {
 	more.hidden = true;
 	if (!list) return;
 	const total = sum(list, views);
-	const unlinkedRows = state.lang === 'alle' && current === root ? UNLINKED.flatMap((u) => list.filter((r) => r.path === u.path).map((r) => ({ ...r, unlinked: u }))) : [];
+	const unlinkedRows = lang === 'alle' && current === root ? UNLINKED.flatMap((u) => list.filter((r) => r.path === u.path).map((r) => ({ ...r, unlinked: u }))) : [];
 	const ordinary = list.filter((r) => !unlinkedRows.some((u) => u.path === r.path));
 	const shown = [...(state.allSections ? ordinary : ordinary.slice(0, SECTION_LIMIT)), ...unlinkedRows];
 	table.replaceChildren(
@@ -759,12 +783,12 @@ async function start() {
 		searchTimer = setTimeout(() => {
 			state.search = $('search').value.trim();
 			state.limit = PAGE_LIMIT;
-			loadPages().catch((error) => setError(`Kunne ikke søke. ${error.message}`));
+			loadPages('Kunne ikke søke.');
 		}, 250);
 	});
 	$('pages-more').addEventListener('click', () => {
 		state.limit = 1000;
-		loadPages().catch((error) => setError(`Kunne ikke hente flere sider. ${error.message}`));
+		loadPages('Kunne ikke hente flere sider.');
 	});
 	$('sections-more').addEventListener('click', () => {
 		state.allSections = true;
