@@ -43,8 +43,12 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 			}
 			case '/api/referrers': {
 				const { from, to } = period(url);
-				const rows = await referrers(env.DB, from, to, env.ANALYTICS_HOST);
-				return csv ? csvResponse(`henvisninger_${from}_${to}.csv`, REFERRER_COLUMNS, rows) : json({ from, to, rows });
+				const category = url.searchParams.get('category');
+				if (category !== null && !Object.hasOwn(CATEGORY_NAMES, category)) throw new BadRequest('Ukjent kategori');
+				const rows = (await referrers(env.DB, from, to, env.ANALYTICS_HOST)).filter((r) => category === null || r.category === category);
+				return csv
+					? csvResponse(`henvisninger_${from}_${to}${category === null ? '' : `_${category}`}.csv`, REFERRER_COLUMNS, rows)
+					: json({ from, to, rows });
 			}
 			default:
 				return new Response('Ikke funnet', { status: 404 });

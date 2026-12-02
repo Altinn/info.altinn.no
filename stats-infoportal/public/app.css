@@ -60,7 +60,43 @@ main {
 	padding: 0 16px;
 }
 .page-header {
-	padding-top: 24px;
+	padding-top: 16px;
+}
+.masthead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 24px;
+	padding-bottom: 12px;
+	margin-bottom: 16px;
+	border-bottom: 1px solid var(--border);
+}
+.site-name {
+	margin: 0;
+	font-weight: 600;
+	color: var(--text-2);
+}
+.menu {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+/* Underlined like tabs, so the menu does not look like the filters' segmented buttons. */
+.menu a {
+	padding: 6px 10px;
+	color: var(--text-2);
+	text-decoration: none;
+	border-bottom: 3px solid transparent;
+}
+.menu a:hover {
+	color: var(--text);
+	border-bottom-color: var(--axis);
+}
+.menu a[aria-current='page'] {
+	color: var(--text);
+	font-weight: 600;
+	border-bottom-color: var(--series-1);
 }
 h1 {
 	font-size: 1.6rem;
@@ -405,9 +441,14 @@ td.rank {
 	padding: 6px 12px;
 	cursor: pointer;
 }
-.search {
+.search,
+.category {
 	max-width: 420px;
 	margin-bottom: 8px;
+}
+.legend .link-button {
+	color: var(--text-2);
+	text-decoration-color: var(--axis);
 }
 
 .segbar {

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="nb">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Om tallene – Besøksstatistikk for info.altinn.no</title>
+		<link rel="stylesheet" href="/app.css" />
+		<script type="module" src="/common.js"></script>
+	</head>
+	<body>
+		<header class="page-header">
+			<div class="masthead">
+				<p class="site-name">Besøksstatistikk for info.altinn.no</p>
+				<nav class="menu" aria-label="Statistikken">
+					<a href="/">Sider</a>
+					<a href="/trafikkilder">Trafikkilder</a>
+					<a href="/om-tallene" aria-current="page">Om tallene</a>
+				</nav>
+			</div>
+			<h1>Om tallene</h1>
+		</header>
+
+		<main>
+			<section class="card about">
+				<ul>
+					<li>
+						<strong>Sidevisning:</strong> hver gang en side på info.altinn.no åpnes i en nettleser. Klikker noen seg gjennom fem
+						sider, blir det fem sidevisninger. Lastes en side på nytt, telles den igjen. Bilder, skript og filer telles ikke.
+					</li>
+					<li>
+						<strong>Besøk:</strong> hver gang noen kommer inn på info.altinn.no utenfra, fra et søk, en lenke på et annet
+						nettsted, et bokmerke eller ved å skrive adressen. Klikker de seg videre på info.altinn.no, blir det ikke flere
+						besøk. Sidevisninger delt på besøk er derfor omtrent hvor mange sider folk ser hver gang de er innom. For en enkelt
+						side er besøk hvor mange som kom inn på nettstedet akkurat der.
+					</li>
+					<li>
+						<strong>Ikke personer:</strong> ingen av tallene er antall personer. Én person som er innom tre ganger, gir tre
+						besøk. Å telle personer krever informasjonskapsler eller annen sporing, og det gjør vi ikke her.
+					</li>
+					<li>
+						<strong>Roboter</strong> er trukket fra, med mindre du huker av for «Tell med roboter». Det gjelder roboter
+						Cloudflare kjenner igjen, som søkemotorer, og programmer som sier fra at de er roboter, som vår egen overvåking av
+						at nettstedet er oppe. Roboter som utgir seg for å være vanlige nettlesere, kan ikke skilles ut og er med i tallene.
+					</li>
+					<li>
+						<strong>Språk:</strong> under «Alle» er bokmåls-, nynorsk- og engelskversjonen av en side lagt sammen og vist
+						under bokmålsadressen, etter hvilke sider som hører sammen i publiseringsløsningen. Velger du ett språk, ser du bare
+						sidene på det språket, med deres egne adresser. Sider publiseringsløsningen ikke kjenner, for eksempel gamle eller
+						feilskrevne adresser, står under sin egen adresse. Trafikkildene gjelder alltid alle språk.
+					</li>
+					<li>
+						<strong>Trafikkilde:</strong> nettstedet lenken var på da noen kom inn på info.altinn.no, for eksempel et søk på
+						Google. «Direkte eller ukjent» er når nettleseren ikke sier hvor de kom fra: et bokmerke, en adresse som er skrevet
+						inn, en lenke i en app eller en e-post, og en del nettsteder som holder det skjult. Lenker fra én side på
+						info.altinn.no til en annen er ingen vei inn, så de er talt for seg og ikke med i fordelingen.
+					</li>
+					<li>
+						<strong>Et døgn</strong> går fra midnatt til midnatt UTC, det vil si fra kl. 01 til 01 norsk tid om vinteren, og fra
+						kl. 02 til 02 om sommeren.
+					</li>
+					<li>
+						<strong>Usikkerhet:</strong> Cloudflare tar vare på et utvalg av trafikken og regner seg opp til totalen. Store tall
+						er derfor ganske presise, mens tall på noen få hundre kan bomme en del. Dager med grå bakgrunn i grafen er enda
+						grovere anslått.
+					</li>
+				</ul>
+			</section>
+		</main>
+	</body>
+</html>

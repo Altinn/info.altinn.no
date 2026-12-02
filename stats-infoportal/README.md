@@ -77,30 +77,38 @@ ORDER BY date, referrer_host;
 
 ## The statistics page
 
-The page shows, for a period, with or without bots, and for one language or all of them:
+The page has three parts, with a menu at the top. The menu takes the period and the bots choice along from one part
+to the next.
+
+**Sider** (`/`) shows, for a period, with or without bots, and for one language or all of them:
 
 - the totals, compared with the period just before when there are numbers for it;
 - page views and visits per day, with the days collected late shaded as approximate;
 - the sections of the site and their pages, one level at a time from the top down: a section has all its pages added
   up, and choosing a section or a page shows its development per day, in the same place, with a trail back up;
-- the pages, the most viewed first, with a search; choosing one shows it among the sections;
-- where the page views came from, grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others.
-  Links from one page on info.altinn.no to another are no way in, so they are left out of the chart and given as a
-  number of their own. The CSV has them in a category of their own.
+- the most viewed pages, with a search; choosing one shows it among the sections.
 
 With all languages, a page's nynorsk and English versions are counted under its bokmål address, by `page_addresses`,
 and the sections follow the bokmål structure. Addresses the CMS does not know, such as old, mistyped or search
 addresses, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
 which open as a section, with a link to that language's own pages. The search finds a page by any of the addresses
 counted under it, so `/en/help` finds the bokmål page its English version belongs to. With one language, only
-addresses starting with `/nn/`, `/en/` or neither count, without merging. The referrers have no page, so they always cover all languages.
+addresses starting with `/nn/`, `/en/` or neither count, without merging.
+
+**Trafikkilder** (`/trafikkilder`) shows, for a period, with or without bots, where the page views came from: grouped
+as search engines, AI assistants, Altinn and ID-porten, direct, and others, and the sites in each, which a category
+filter narrows down. The referrers are stored without the page they led to, so this part has no language filter.
+Links from one page on info.altinn.no to another are no way in, so they are left out and given as a number of their
+own. The CSV has them in a category of their own.
+
+**Om tallene** (`/om-tallene`) explains the numbers.
 
 Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
 
-The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. The data comes from `/api/coverage`,
+The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. `common.js` has what the parts share. The data comes from `/api/coverage`,
 `/api/daily`, `/api/sections`, `/api/pages` and `/api/referrers` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
-`format=csv` for the download.
+`format=csv` for the download. `/api/referrers` also takes `category`.
 
 ### Who gets in
 

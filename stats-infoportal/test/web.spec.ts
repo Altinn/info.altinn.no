@@ -97,6 +97,24 @@ describe('access', () => {
 		expect((await authed('/api/coverage')).status).toBe(200);
 	});
 
+	it('serves each part of the page at its address in the menu, only with a valid token', async () => {
+		for (const [path, heading] of [
+			['/', '<h1>Sider</h1>'],
+			['/trafikkilder', '<h1>Trafikkilder</h1>'],
+			['/om-tallene', '<h1>Om tallene</h1>'],
+		]) {
+			const page = await authed(path);
+			expect(page.status).toBe(200);
+			expect(page.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+			const html = await page.text();
+			expect(html).toContain(heading);
+			expect(html).toContain(`<a href="${path}" aria-current="page">`);
+			expect((await get(path)).status).toBe(401);
+		}
+		expect((await authed('/common.js')).status).toBe(200);
+		expect((await authed('/trafikkilder.js')).status).toBe(200);
+	});
+
 	it('skips the check for local development, but only on localhost', async () => {
 		const local = { ...unconfigured(), LOCAL_DEV: 'true' };
 		expect((await get('/', { env: local, host: 'localhost:8787' })).status).toBe(200);
@@ -199,6 +217,16 @@ describe('api', () => {
 		expect(body.rows.find((r) => r.host === 'info.altinn.no')?.category).toBe('internal');
 		const csv = await (await authed('/api/referrers?from=2026-11-02&to=2026-11-02&format=csv')).text();
 		expect(csv).toContain('info.altinn.no;Lenke på nettstedet selv;18;20');
+	});
+
+	it('gives the referrers of one category, and refuses an unknown one', async () => {
+		const searchResponse = await authed('/api/referrers?from=2026-11-01&to=2026-11-02&category=search');
+		const search = await searchResponse.json<{ rows: { host: string }[] }>();
+		expect(search.rows.map((r) => r.host)).toEqual(['www.google.com']);
+		const response = await authed('/api/referrers?from=2026-11-01&to=2026-11-02&category=ai&format=csv');
+		expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="henvisninger_2026-11-01_2026-11-02_ai.csv"');
+		expect((await response.text()).trim().split('\r\n')).toHaveLength(2);
+		expect((await authed('/api/referrers?from=2026-11-01&to=2026-11-02&category=toString')).status).toBe(400);
 	});
 
 	describe('sections', () => {

@@ -1,18 +1,29 @@
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const numberFormat = new Intl.NumberFormat('nb-NO');
-const compactFormat = new Intl.NumberFormat('nb-NO', { notation: 'compact', maximumFractionDigits: 1 });
-const percentFormat = new Intl.NumberFormat('nb-NO', { style: 'percent', maximumFractionDigits: 1 });
-const dayFormat = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const longDayFormat = new Intl.DateTimeFormat('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const fullDayFormat = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+import {
+	$,
+	addDays,
+	asDate,
+	bodyRow,
+	breakablePath,
+	compactFormat,
+	datesIn,
+	dayFormat,
+	daysBetween,
+	el,
+	fullDayFormat,
+	getJson,
+	headRow,
+	labelled,
+	longDayFormat,
+	numberFormat,
+	percentFormat,
+	readPeriod,
+	replaceUrl,
+	setError,
+	startPeriod,
+	writePeriod,
+} from './common.js';
 
-const CATEGORIES = [
-	{ key: 'search', name: 'Søkemotor', color: 'var(--series-1)', darkText: false },
-	{ key: 'ai', name: 'KI-assistent', color: 'var(--series-2)', darkText: false },
-	{ key: 'altinn', name: 'Altinn og ID-porten', color: 'var(--series-3)', darkText: false },
-	{ key: 'direct', name: 'Direkte eller ukjent', color: 'var(--series-4)', darkText: true },
-	{ key: 'other', name: 'Andre', color: 'var(--series-5)', darkText: false },
-];
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const PAGE_LIMIT = 100;
 // Where the sections start for each language choice; all languages together follow the bokmål addresses.
 const ROOTS = { alle: '/', nb: '/', nn: '/nn/', en: '/en/' };
@@ -25,7 +36,6 @@ const UNLINKED = [
 const unlinkedAt = (lang, path) => (lang === 'alle' ? UNLINKED.find((u) => path.startsWith(u.path)) : undefined);
 const SECTION_LIMIT = 50;
 
-const $ = (id) => document.getElementById(id);
 const state = { coverage: null, from: '', to: '', bots: false, lang: 'alle', search: '', limit: PAGE_LIMIT, page: null, section: '/', allSections: false };
 // The whole page, the explorer and the pages list each count their requests, so an answer that arrives after a newer
 // request for the same part is dropped instead of drawn over it.
@@ -35,68 +45,16 @@ let pagesToken = 0;
 let lastDaily = [];
 let lastExplorer = null;
 
-// ---------- dates ----------
-
-function addDays(date, days) {
-	const d = new Date(`${date}T00:00:00Z`);
-	d.setUTCDate(d.getUTCDate() + days);
-	return d.toISOString().slice(0, 10);
-}
-function daysBetween(from, to) {
-	return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
-}
-function datesIn(from, to) {
-	const dates = [];
-	for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
-	return dates;
-}
-const asDate = (date) => new Date(`${date}T00:00:00Z`);
-
 // ---------- data ----------
 
-async function getJson(path, params) {
-	const response = await fetch(`${path}?${new URLSearchParams(params)}`);
-	if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`);
-	return response.json();
-}
 const views = (row) => (state.bots ? row.views : row.human_views);
 const visits = (row) => (state.bots ? row.visits : row.human_visits);
 
 // ---------- filters ----------
 
-function applyPreset() {
-	const preset = $('preset').value;
-	const custom = preset === 'custom';
-	$('from-field').hidden = !custom;
-	$('to-field').hidden = !custom;
-	const { first, last } = state.coverage;
-	if (custom) {
-		state.from = $('from').value || state.from;
-		state.to = $('to').value || state.to;
-		return;
-	}
-	state.to = last;
-	if (preset === 'all') state.from = first;
-	else if (preset === 'ytd') state.from = `${last.slice(0, 4)}-01-01`;
-	else state.from = addDays(last, -(Number(preset) - 1));
-	if (state.from < first) state.from = first;
-	$('from').value = state.from;
-	$('to').value = state.to;
-}
-
 function readUrl() {
 	const params = new URLSearchParams(location.search);
-	const from = params.get('from');
-	const to = params.get('to');
-	if (from && to && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
-		$('preset').value = 'custom';
-		$('from').value = from;
-		$('to').value = to;
-	} else if (params.get('periode')) {
-		$('preset').value = params.get('periode');
-		if (!$('preset').value) $('preset').value = '30';
-	}
-	$('bots').checked = params.get('roboter') === 'ja';
+	readPeriod(params);
 	const lang = params.get('sprak');
 	state.lang = lang && Object.hasOwn(ROOTS, lang) ? lang : 'alle';
 	document.querySelector(`input[name="lang"][value="${state.lang}"]`).checked = true;
@@ -110,17 +68,12 @@ function readUrl() {
 
 function writeUrl() {
 	const params = new URLSearchParams();
-	if ($('preset').value === 'custom') {
-		params.set('from', state.from);
-		params.set('to', state.to);
-	} else if ($('preset').value !== '30') params.set('periode', $('preset').value);
-	if (state.bots) params.set('roboter', 'ja');
+	writePeriod(params, state);
 	if (state.lang !== 'alle') params.set('sprak', state.lang);
 	if (state.search) params.set('sok', state.search);
 	if (state.page) params.set('side', state.page);
 	else if (state.section !== ROOTS[state.lang]) params.set('seksjon', state.section);
-	const query = params.toString();
-	history.replaceState(null, '', query ? `?${query}` : location.pathname);
+	replaceUrl(params);
 }
 
 // ---------- loading ----------
@@ -140,18 +93,16 @@ async function loadAll() {
 	const length = daysBetween(state.from, state.to);
 	const previous = { from: addDays(state.from, -length), to: addDays(state.from, -1), lang: state.lang };
 	try {
-		const [daily, prev, pages, referrers, explorer] = await Promise.all([
+		const [daily, prev, pages, explorer] = await Promise.all([
 			getJson('/api/daily', period),
 			previous.from >= state.coverage.first ? getJson('/api/daily', previous) : null,
 			getJson('/api/pages', pageParams()),
-			getJson('/api/referrers', period),
 			explorerData(currentView()),
 		]);
 		if (token !== loadToken) return;
 		renderTiles(daily.rows, prev && prev.rows.length === length ? prev.rows : null, length);
 		renderDaily(daily.rows);
 		if (pagesAt === pagesToken) renderPages(pages);
-		renderReferrers(referrers.rows);
 		if (explorerAt === explorerToken) renderExplorer(explorer);
 		setDownloads();
 	} catch (error) {
@@ -240,16 +191,10 @@ async function select(section, page) {
 const openSection = (prefix) => select(prefix, null);
 const openPage = (path) => select(parentSection(path), path);
 
-function setError(message) {
-	$('error').textContent = message;
-	$('error').hidden = !message;
-}
-
 function setDownloads() {
 	const params = (extra = {}) => new URLSearchParams({ from: state.from, to: state.to, lang: state.lang, format: 'csv', ...extra });
 	$('daily-csv').href = `/api/daily?${params()}`;
 	$('pages-csv').href = `/api/pages?${params({ q: state.search, sort: state.bots ? 'all' : 'human' })}`;
-	$('referrers-csv').href = `/api/referrers?${new URLSearchParams({ from: state.from, to: state.to, format: 'csv' })}`;
 	$('explorer-csv').href = state.page
 		? `/api/daily?${params({ path: state.page })}`
 		: `/api/sections?${params({ prefix: state.section, sort: state.bots ? 'all' : 'human' })}`;
@@ -635,155 +580,27 @@ function setLanguage(lang) {
 	loadAll();
 }
 
-// Links from one page on the site to another are not a way in, so they are counted apart from the rest.
-function renderReferrers(allRows) {
-	$('referrers-language').hidden = state.lang === 'alle';
-	const value = (r) => (state.bots ? r.views : r.human_views);
-	const rows = allRows.filter((r) => r.category !== 'internal');
-	const internal = allRows.filter((r) => r.category === 'internal').reduce((t, r) => t + value(r), 0);
-	const total = rows.reduce((t, r) => t + value(r), 0);
-	$('referrers-internal').hidden = internal === 0;
-	const share = percentFormat.format(internal / (total + internal || 1));
-	$('referrers-internal').textContent =
-		`I tillegg kom ${numberFormat.format(internal)} sidevisninger (${share} av alle) fra lenker på info.altinn.no selv. De er ikke med under.`;
-	const byCategory = CATEGORIES.map((c) => ({ ...c, value: rows.filter((r) => r.category === c.key).reduce((t, r) => t + value(r), 0) }));
-
-	const container = $('referrer-bar');
-	container.replaceChildren();
-	if (total > 0) {
-		const bar = el('div', 'segbar');
-		bar.setAttribute('role', 'img');
-		bar.setAttribute(
-			'aria-label',
-			`Fordeling av sidevisninger utenfra etter hvor de kom fra: ${byCategory.map((c) => `${c.name} ${percentFormat.format(c.value / total)}`).join(', ')}`,
-		);
-		container.append(bar);
-		const barWidth = container.clientWidth || 600;
-		for (const c of byCategory) {
-			if (c.value === 0) continue;
-			const share = c.value / total;
-			const block = el('div', c.darkText ? 'dark-text' : '');
-			block.style.flex = `${share} 1 0`;
-			block.style.background = c.color;
-			block.title = `${c.name}: ${numberFormat.format(c.value)} (${percentFormat.format(share)})`;
-			const text = percentFormat.format(share);
-			// A block too narrow for its label shows none; the legend and the table carry the number.
-			if (share * barWidth > text.length * 8 + 14) block.textContent = text;
-			bar.append(block);
-		}
-		const legend = el('ul', 'legend');
-		for (const c of byCategory) {
-			const item = el('li');
-			const key = el('span', 'key-box');
-			key.style.background = c.color;
-			item.append(key, document.createTextNode(`${c.name}: ${numberFormat.format(c.value)}`));
-			legend.append(item);
-		}
-		container.append(legend);
-	}
-
-	const names = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.name]));
-	const top = [...rows].sort((a, b) => value(b) - value(a)).filter((r) => value(r) > 0).slice(0, 50);
-	$('referrers-table').replaceChildren(
-		headRow(['Nettsted', 'Kategori', 'Sidevisninger', 'Andel'], [false, false, true, true]),
-		...top.map((r) =>
-			bodyRow([
-				[r.host || '(ingen lenke)', 'path'],
-				[names[r.category], '', 'Kategori'],
-				[numberFormat.format(value(r)), 'num', 'Sidevisninger'],
-				[total ? percentFormat.format(value(r) / total) : '', 'num', 'Andel'],
-			]),
-		),
-	);
-}
-
 // ---------- DOM helpers ----------
 
-function el(tag, className = '', text) {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-}
 function svgEl(tag, attributes = {}) {
 	const node = document.createElementNS(SVG_NS, tag);
 	for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
 	return node;
-}
-function headRow(headers, numeric) {
-	const thead = document.createElement('thead');
-	const tr = document.createElement('tr');
-	for (const [i, h] of headers.entries()) {
-		const th = el('th', numeric[i] ? 'num' : '', h);
-		th.scope = 'col';
-		tr.append(th);
-	}
-	thead.append(tr);
-	return thead;
-}
-function bodyRow(cells) {
-	const tr = document.createElement('tr');
-	for (const [text, className, label] of cells) tr.append(labelled(el('td', className, text), label));
-	return tr;
-}
-// Shown before the value when a narrow screen lays the table out as a list.
-function labelled(cell, label) {
-	if (label) cell.dataset.label = label;
-	return cell;
-}
-// Lets a long address wrap after a slash rather than in the middle of a word.
-function breakablePath(path) {
-	const fragment = document.createDocumentFragment();
-	for (const [i, part] of path.split('/').entries()) {
-		if (i > 0) fragment.append('/', document.createElement('wbr'));
-		fragment.append(part);
-	}
-	return fragment;
 }
 
 // ---------- start ----------
 
 async function start() {
 	readUrl();
-	try {
-		state.coverage = await getJson('/api/coverage', {});
-	} catch (error) {
-		setError(`Kunne ikke hente tallene. ${error.message}`);
-		return;
-	}
-	const { first, last, days } = state.coverage;
-	if (!days) {
-		$('coverage').textContent = 'Det er ikke samlet inn noen tall ennå.';
-		return;
-	}
-	$('coverage').textContent = `Tall for ${numberFormat.format(days)} dager, fra ${fullDayFormat.format(asDate(first))} til ${fullDayFormat.format(asDate(last))}. Oppdateres hver natt.`;
-	for (const input of [$('from'), $('to')]) {
-		input.min = first;
-		input.max = last;
-	}
-	state.bots = $('bots').checked;
-	applyPreset();
-
-	$('preset').addEventListener('change', () => {
-		applyPreset();
+	const started = await startPeriod(state, () => {
 		state.limit = PAGE_LIMIT;
 		loadAll();
 	});
-	for (const input of [$('from'), $('to')]) {
-		input.addEventListener('change', () => {
-			applyPreset();
-			state.limit = PAGE_LIMIT;
-			loadAll();
-		});
-	}
+	if (!started) return;
+
 	for (const radio of document.querySelectorAll('input[name="lang"]')) {
 		radio.addEventListener('change', () => setLanguage(radio.value));
 	}
-	$('bots').addEventListener('change', () => {
-		state.bots = $('bots').checked;
-		state.limit = PAGE_LIMIT;
-		loadAll();
-	});
 	let searchTimer;
 	$('search').addEventListener('input', () => {
 		clearTimeout(searchTimer);
@@ -802,7 +619,6 @@ async function start() {
 		if (lastExplorer) renderExplorer(lastExplorer);
 	});
 	$('explorer-parts').addEventListener('click', () => openSection(state.page));
-	$('filters').addEventListener('submit', (event) => event.preventDefault());
 	let resizeTimer;
 	window.addEventListener('resize', () => {
 		clearTimeout(resizeTimer);
