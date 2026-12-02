@@ -89,8 +89,9 @@ The page shows, for a period, with or without bots, and for one language or all 
 With all languages, a page's nynorsk and English versions are counted under its bokmål address, by `page_addresses`,
 and the sections follow the bokmål structure. Addresses the CMS does not know, such as old, mistyped or search
 addresses, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
-which open as a section, with a link to that language's own pages. With one language, only addresses starting with `/nn/`, `/en/` or neither count,
-without merging. The referrers have no page, so they always cover all languages.
+which open as a section, with a link to that language's own pages. The search finds a page by any of the addresses
+counted under it, so `/en/help` finds the bokmål page its English version belongs to. With one language, only
+addresses starting with `/nn/`, `/en/` or neither count, without merging. The referrers have no page, so they always cover all languages.
 
 Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
@@ -185,7 +186,7 @@ method. Cloudflare moves these menus now and then, so the names may differ a lit
    - the team domain, `https://<team name>.cloudflareaccess.com`, with the team name from Zero Trust → Settings.
 
    Neither is a secret. Put them in `wrangler.jsonc` as `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
-4. **Deploy**, after creating the new index:
+4. **Deploy**, after updating the database:
 
    ```sh
    pnpm exec wrangler d1 migrations apply stats-infoportal --remote

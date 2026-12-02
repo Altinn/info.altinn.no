@@ -26,7 +26,17 @@ const SECURITY_HEADERS = {
 
 export default {
 	async fetch(request, env) {
-		return withHeaders(await serve(request, env), SECURITY_HEADERS);
+		let response: Response;
+		try {
+			response = await serve(request, env);
+		} catch (error) {
+			console.error(error);
+			response = new Response('Noe gikk galt. Prøv igjen litt senere.', {
+				status: 500,
+				headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+			});
+		}
+		return withHeaders(response, SECURITY_HEADERS);
 	},
 	async scheduled(controller, env) {
 		const now = new Date(controller.scheduledTime);

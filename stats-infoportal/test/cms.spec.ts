@@ -146,13 +146,13 @@ describe('savePages', () => {
 describe('scheduled', () => {
 	it('syncs from the CMS on any schedule but the hourly one', async () => {
 		const controller = (cron: string, time = '2026-12-02T03:45:00Z') => ({ cron, scheduledTime: Date.parse(time), noRetry() {} }) as ScheduledController;
-		await worker.scheduled(controller('45 3 * * *'), { ...env, CMS_API_URL: CMS }, {} as ExecutionContext);
+		await worker.scheduled(controller('45 3 * * *'), { ...env, CMS_API_URL: CMS });
 		expect(requests[0].url.origin).toBe('https://cms.example');
 		expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM pages').first('n')).toBe(3);
-		await worker.scheduled(controller('5 14 * * *', '2026-12-01T14:05:00Z'), { ...env, CMS_API_URL: CMS }, {} as ExecutionContext);
+		await worker.scheduled(controller('5 14 * * *', '2026-12-01T14:05:00Z'), { ...env, CMS_API_URL: CMS });
 		expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM cms_syncs').first('n')).toBe(2);
 		requests = [];
-		await expect(worker.scheduled(controller('30 * * * *'), { ...env, CMS_API_URL: CMS }, {} as ExecutionContext)).rejects.toThrow();
+		await expect(worker.scheduled(controller('30 * * * *'), { ...env, CMS_API_URL: CMS })).rejects.toThrow();
 		expect(requests.some((r) => r.url.origin === 'https://cms.example')).toBe(false);
 	});
 });

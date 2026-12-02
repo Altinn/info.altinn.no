@@ -31,8 +31,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 				const withBots = url.searchParams.get('sort') === 'all';
 				const lang = language(url);
 				if (csv) return csvResponse(`sider_${from}_${to}.csv`, PAGE_COLUMNS, (await pages(env.DB, from, to, lang, search, withBots)).rows);
-				const limit = Math.min(Number(url.searchParams.get('limit')) || DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT);
-				return json({ from, to, ...(await pages(env.DB, from, to, lang, search, withBots, limit)) });
+				return json({ from, to, ...(await pages(env.DB, from, to, lang, search, withBots, pageLimit(url))) });
 			}
 			case '/api/sections': {
 				const { from, to } = period(url);
@@ -70,6 +69,14 @@ function isDate(value: string): boolean {
 	return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
+function pageLimit(url: URL): number {
+	const value = url.searchParams.get('limit');
+	if (value === null || value === '') return DEFAULT_PAGE_LIMIT;
+	const limit = Number(value);
+	if (!Number.isInteger(limit) || limit < 1) throw new BadRequest('limit må være et helt tall større enn 0');
+	return Math.min(limit, MAX_PAGE_LIMIT);
+}
+
 type LanguageChoice = Language | 'alle';
 
 function language(url: URL): LanguageChoice {
@@ -80,21 +87,48 @@ function language(url: URL): LanguageChoice {
 
 const NYNORSK = "path >= '/nn/' AND path < '/nn0'";
 const ENGLISH = "path >= '/en/' AND path < '/en0'";
+const SUMS = 'SUM(views) AS views, SUM(visits) AS visits, SUM(human_views) AS human_views, SUM(human_visits) AS human_visits';
 
-// The page views in the period (?1 to ?2), as rows of date, path and counts. One language is told by the start of
-// the address. All languages together count each address under its page's bokmål address, from the CMS, so a
-// page's language versions add up; addresses the CMS does not know keep their own.
-function viewsIn(lang: LanguageChoice, merged = true): string {
-	const counts = 'views, visits, human_views, human_visits';
+function onlyLanguage(lang: Language): string {
+	return lang === 'nn' ? NYNORSK : lang === 'en' ? ENGLISH : `NOT (${NYNORSK}) AND NOT (${ENGLISH})`;
+}
+
+// Paths in the range ?3 to ?4: one path, or a section.
+function within(column: string, range: PathRange): string {
+	return range.prefix === undefined ? `${column} = ?3` : `${column} >= ?3 AND ${column} < ?4`;
+}
+
+// All languages together count each address under its page's bokmål address, from the CMS, so a page's language
+// versions add up; addresses the CMS does not link to a bokmål address keep their own.
+const LINKED = 'SELECT a.path FROM page_addresses a JOIN pages g ON g.page_id = a.page_id WHERE g.nb_path IS NOT NULL';
+const linkedInto = (range: PathRange) =>
+	`SELECT a.path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id WHERE ${within('g.nb_path', range)}`;
+
+// The page views in the period (?1 to ?2) that count toward the range, as the given columns grouped by `group`.
+// A page or section is read one collected day at a time, so SQLite looks its addresses up by the primary key
+// (date, path) instead of reading every address in the period; CROSS JOIN keeps the days as the outer loop.
+function viewsTo(lang: LanguageChoice, range: PathRange | null, columns: string, group: string): string {
+	const period = (where: string) =>
+		`SELECT ${columns} FROM page_views WHERE date BETWEEN ?1 AND ?2${where && ` AND ${where}`} GROUP BY ${group}`;
+	const byDay = (where: string) =>
+		`SELECT ${columns} FROM (SELECT p.* FROM collected_days d CROSS JOIN page_views p ON p.date = d.date AND ${where} WHERE d.date BETWEEN ?1 AND ?2) GROUP BY ${group}`;
+	const part = range === null || range.prefix === '/' ? null : range;
 	if (lang === 'alle') {
-		return merged
-			? `SELECT p.date, COALESCE(g.nb_path, p.path) AS path, p.views, p.visits, p.human_views, p.human_visits
-				FROM page_views p LEFT JOIN page_addresses a ON a.path = p.path LEFT JOIN pages g ON g.page_id = a.page_id
-				WHERE p.date BETWEEN ?1 AND ?2`
-			: `SELECT date, path, ${counts} FROM page_views WHERE date BETWEEN ?1 AND ?2`;
+		if (part === null) return period('');
+		return `${byDay(`p.path IN (${linkedInto(part)})`)} UNION ALL ${byDay(`${within('p.path', part)} AND p.path NOT IN (${LINKED})`)}`;
 	}
-	const only = lang === 'nn' ? NYNORSK : lang === 'en' ? ENGLISH : `NOT (${NYNORSK}) AND NOT (${ENGLISH})`;
-	return `SELECT date, path, ${counts} FROM page_views WHERE date BETWEEN ?1 AND ?2 AND ${only}`;
+	// Bokmål is everything outside /nn/ and /en/, which is no range to look up.
+	if (part === null) return lang === 'nb' ? period(onlyLanguage(lang)) : byDay(onlyLanguage(lang));
+	return byDay(`${onlyLanguage(lang)} AND ${within('p.path', part)}`);
+}
+
+// One row per address with views in the period: the path it counts under, the address itself and its sums. Summing
+// per address before looking up its page keeps the lookup to one per address, not one per address and day.
+function viewsByAddress(lang: LanguageChoice, range: PathRange | null): string {
+	const perAddress = viewsTo(lang, range, `path, ${SUMS}`, 'path');
+	if (lang !== 'alle') return `SELECT path, path AS address, views, visits, human_views, human_visits FROM (${perAddress})`;
+	return `SELECT COALESCE(g.nb_path, s.path) AS path, s.path AS address, s.views, s.visits, s.human_views, s.human_visits
+		FROM (${perAddress}) s LEFT JOIN page_addresses a ON a.path = s.path LEFT JOIN pages g ON g.page_id = a.page_id`;
 }
 
 interface PathRange {
@@ -105,7 +139,7 @@ interface PathRange {
 }
 
 // A section is every path that starts with its prefix. Paths end in '/', so ending the range just below the next
-// character after '/' ('0') covers them all and lets SQLite use the index on path.
+// character after '/' ('0') covers them all and lets SQLite read them as a range of the primary key.
 function sectionRange(prefix: string): PathRange {
 	if (!prefix.startsWith('/') || !prefix.endsWith('/') || prefix.length > 2000) {
 		throw new BadRequest('En seksjon må begynne og slutte med /');
@@ -136,16 +170,15 @@ interface DailyRow {
 
 // Days that were collected but where the page had no views count as 0; days not collected are left out.
 async function daily(db: D1Database, from: string, to: string, lang: LanguageChoice, paths: PathRange | null): Promise<DailyRow[]> {
-	const which = paths === null ? '' : paths.prefix === undefined ? 'AND p.path = ?4' : 'AND p.path >= ?4 AND p.path < ?5';
 	const { results } = await db
 		.prepare(
 			`SELECT c.date, COALESCE(SUM(p.views), 0) AS views, COALESCE(SUM(p.visits), 0) AS visits,
 				COALESCE(SUM(p.human_views), 0) AS human_views, COALESCE(SUM(p.human_visits), 0) AS human_visits,
-				c.sample_interval > ?3 AS approximate
-			FROM collected_days c LEFT JOIN (${viewsIn(lang, paths !== null)}) p ON p.date = c.date ${which}
+				c.sample_interval > ?5 AS approximate
+			FROM collected_days c LEFT JOIN (${viewsTo(lang, paths, `date, ${SUMS}`, 'date')}) p ON p.date = c.date
 			WHERE c.date BETWEEN ?1 AND ?2 GROUP BY c.date ORDER BY c.date`,
 		)
-		.bind(from, to, APPROXIMATE_SAMPLE_INTERVAL, ...(paths === null ? [] : paths.prefix === undefined ? [paths.from] : [paths.from, paths.to]))
+		.bind(from, to, paths?.from ?? null, paths?.to ?? null, APPROXIMATE_SAMPLE_INTERVAL)
 		.all<DailyRow>();
 	return results;
 }
@@ -158,20 +191,21 @@ interface PageRow {
 	human_visits: number;
 }
 
+// The search matches the address a page is counted under and, for all languages together, the addresses counted
+// under it, so a nynorsk or English address is found by its own address too.
 async function pages(db: D1Database, from: string, to: string, lang: LanguageChoice, search: string, withBots: boolean, limit?: number) {
 	const order = withBots ? 'views DESC, human_views DESC' : 'human_views DESC, views DESC';
-	const matching = `FROM (${viewsIn(lang)}) WHERE ?3 = '' OR instr(lower(path), lower(?3)) > 0`;
-	const [rows, count] = await db.batch<Record<string, unknown>>([
-		db
-			.prepare(
-				`SELECT path, SUM(views) AS views, SUM(visits) AS visits, SUM(human_views) AS human_views, SUM(human_visits) AS human_visits
-				${matching}
-				GROUP BY path ORDER BY ${order}, path ${limit === undefined ? '' : 'LIMIT ?4'}`,
-			)
-			.bind(...[from, to, search, ...(limit === undefined ? [] : [limit])]),
-		db.prepare(`SELECT COUNT(DISTINCT path) AS n ${matching}`).bind(from, to, search),
-	]);
-	return { total: Number(count.results[0]?.n ?? 0), rows: rows.results as unknown as PageRow[] };
+	const { results } = await db
+		.prepare(
+			`SELECT path, ${SUMS}, COUNT(*) OVER () AS total
+			FROM (${viewsByAddress(lang, null)})
+			GROUP BY path
+			HAVING ?5 = '' OR instr(lower(path), lower(?5)) > 0 OR MAX(instr(lower(address), lower(?5))) > 0
+			ORDER BY ${order}, path ${limit === undefined ? '' : 'LIMIT ?6'}`,
+		)
+		.bind(from, to, null, null, search, ...(limit === undefined ? [] : [limit]))
+		.all<PageRow & { total: number }>();
+	return { total: results[0]?.total ?? 0, rows: results.map(({ total, ...row }) => row) };
 }
 
 interface SectionRow extends PageRow {
@@ -186,10 +220,8 @@ async function sections(db: D1Database, from: string, to: string, lang: Language
 	const { results } = await db
 		.prepare(
 			`WITH p AS (
-				SELECT substr(path, ?5) AS rest, SUM(views) AS views, SUM(visits) AS visits,
-					SUM(human_views) AS human_views, SUM(human_visits) AS human_visits
-				FROM (${viewsIn(lang)})
-				WHERE path >= ?3 AND path < ?4
+				SELECT substr(path, ?5) AS rest, ${SUMS}
+				FROM (${viewsByAddress(lang, range)})
 				GROUP BY path
 			)
 			SELECT substr(?3, 1, ?5 - 1) || CASE instr(rest, '/') WHEN 0 THEN rest ELSE substr(rest, 1, instr(rest, '/')) END AS path,

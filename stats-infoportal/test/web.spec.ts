@@ -161,6 +161,23 @@ describe('api', () => {
 		const limited = await (await authed('/api/pages?from=2026-11-01&to=2026-11-04&limit=1')).json<{ total: number; rows: object[] }>();
 		expect(limited.rows).toHaveLength(1);
 		expect(limited.total).toBe(3);
+		expect((await (await authed('/api/pages?from=2026-11-01&to=2026-11-04&limit=')).json<{ rows: object[] }>()).rows).toHaveLength(3);
+		for (const limit of ['-1', '0', '1.5', 'abc']) {
+			expect((await authed(`/api/pages?from=2026-11-01&to=2026-11-04&limit=${limit}`)).status).toBe(400);
+		}
+	});
+
+	it('answers 500 with the security headers when something fails', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const broken = {
+			prepare() {
+				throw new Error('D1 is down');
+			},
+		} as unknown as D1Database;
+		const response = await get('/api/coverage', { jwt: await token(), env: { ...accessEnv(), DB: broken } });
+		expect(response.status).toBe(500);
+		expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+		expect(await response.text()).not.toContain('D1 is down');
 	});
 
 	it('sums referrers over the period and puts each in a category', async () => {
@@ -282,6 +299,37 @@ describe('api', () => {
 				['2026-11-02', 14],
 				['2026-11-04', 2],
 			]);
+		});
+
+		it('finds a page under all languages by any of its addresses', async () => {
+			expect(await paths('q=%2Fen%2Fhelp')).toEqual([['/hjelp/logg-inn/', 22]]);
+			expect(await paths('q=GAMMEL')).toEqual([['/hjelp/logg-inn/', 22]]);
+			expect(await paths('q=logg-inn')).toEqual([['/hjelp/logg-inn/', 22]]);
+		});
+
+		it('charts a section or an address under all languages from the addresses that count toward it', async () => {
+			const daily = async (query: string) => {
+				const response = await authed(`/api/daily?from=2026-11-01&to=2026-11-04&${query}`);
+				const body = await response.json<{ rows: { date: string; human_views: number }[] }>();
+				return body.rows.map((r) => [r.date, r.human_views]);
+			};
+			expect(await daily('section=%2Fnn%2F')).toEqual([
+				['2026-11-01', 0],
+				['2026-11-02', 2],
+				['2026-11-04', 0],
+			]);
+			expect(await daily('section=%2Fhjelp%2F')).toEqual([
+				['2026-11-01', 16],
+				['2026-11-02', 14],
+				['2026-11-04', 9],
+			]);
+			expect(await daily('path=%2Fnn%2Fhjelp%2Fukjend%2F')).toEqual([
+				['2026-11-01', 0],
+				['2026-11-02', 2],
+				['2026-11-04', 0],
+			]);
+			// An earlier address of a page counts under the page's bokmål address, not its own.
+			expect((await daily('path=%2Fhjelp%2Fgammel-innlogging%2F')).every(([, views]) => views === 0)).toBe(true);
 		});
 
 		it('shows one language by the start of the address, without merging', async () => {
