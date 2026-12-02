@@ -1,9 +1,16 @@
 import {
 	$,
+	addDays,
+	asDate,
 	bodyRow,
+	dayFormat,
+	daysBetween,
 	el,
+	fullDayFormat,
 	getJson,
 	headRow,
+	lineChart,
+	longDayFormat,
 	numberFormat,
 	percentFormat,
 	readPeriod,
@@ -21,14 +28,20 @@ const CATEGORIES = [
 	{ key: 'other', name: 'Andre', color: 'var(--series-5)', darkText: false },
 ];
 const HOST_LIMIT = 50;
+// The site has far more traffic on weekdays, so longer periods are shown per week, where that evens out.
+const WEEKS_AFTER_DAYS = 62;
+// Two significant digits, so the small shares of AI assistants show as 0,17 % rather than 0 %.
+const shareFormat = new Intl.NumberFormat('nb-NO', { style: 'percent', maximumSignificantDigits: 2 });
 
-const state = { coverage: null, from: '', to: '', bots: false, category: '', allHosts: false };
+const state = { coverage: null, from: '', to: '', bots: false, category: '', measure: 'andel', allHosts: false };
 let loadToken = 0;
 let lastRows = null;
+let lastDaily = null;
 
 const value = (r) => (state.bots ? r.views : r.human_views);
 // AI assistants are a small share for now, and "0 %" would read as none at all.
 const share = (part, whole) => (!whole ? '' : part > 0 && part / whole < 0.0005 ? 'under 0,1 %' : percentFormat.format(part / whole));
+const shownCategories = () => (state.category ? CATEGORIES.filter((c) => c.key === state.category) : CATEGORIES);
 
 function readUrl() {
 	const params = new URLSearchParams(location.search);
@@ -36,12 +49,15 @@ function readUrl() {
 	const category = params.get('kategori');
 	state.category = CATEGORIES.some((c) => c.key === category) ? category : '';
 	$('category').value = state.category;
+	state.measure = params.get('vis') === 'antall' ? 'antall' : 'andel';
+	document.querySelector(`input[name="measure"][value="${state.measure}"]`).checked = true;
 }
 
 function writeUrl() {
 	const params = new URLSearchParams();
 	writePeriod(params, state);
 	if (state.category) params.set('kategori', state.category);
+	if (state.measure === 'antall') params.set('vis', 'antall');
 	replaceUrl(params);
 }
 
@@ -55,9 +71,11 @@ async function load() {
 	}
 	for (const card of document.querySelectorAll('.card')) card.classList.add('loading');
 	try {
-		const body = await getJson('/api/referrers', { from: state.from, to: state.to });
+		const period = { from: state.from, to: state.to };
+		const [hosts, daily] = await Promise.all([getJson('/api/referrers', period), getJson('/api/referrers/daily', period)]);
 		if (token !== loadToken) return;
-		lastRows = body.rows;
+		lastRows = hosts.rows;
+		lastDaily = daily.rows;
 		render();
 	} catch (error) {
 		if (token === loadToken) setError(`Kunne ikke hente tallene. ${error.message}`);
@@ -72,10 +90,12 @@ function render() {
 	const internal = lastRows.filter((r) => r.category === 'internal').reduce((t, r) => t + value(r), 0);
 	const total = rows.reduce((t, r) => t + value(r), 0);
 	renderCategories(rows, total, internal);
+	renderTrend();
 	renderHosts(rows, total);
 	const csv = { from: state.from, to: state.to, format: 'csv' };
 	if (state.category) csv.category = state.category;
 	$('referrers-csv').href = `/api/referrers?${new URLSearchParams(csv)}`;
+	$('trend-csv').href = `/api/referrers/daily?${new URLSearchParams(csv)}`;
 }
 
 function renderCategories(rows, total, internal) {
@@ -101,7 +121,8 @@ function renderCategories(rows, total, internal) {
 	for (const c of byCategory) {
 		if (c.value === 0) continue;
 		const part = c.value / total;
-		const block = el('div', c.darkText ? 'dark-text' : '');
+		// The whole distribution stays in view when one category is chosen, with that one picked out.
+		const block = el('div', [c.darkText ? 'dark-text' : '', state.category && state.category !== c.key ? 'dimmed' : ''].join(' ').trim());
 		block.style.flex = `${part} 1 0`;
 		block.style.background = c.color;
 		block.title = `${c.name}: ${numberFormat.format(c.value)} (${share(c.value, total)})`;
@@ -110,7 +131,7 @@ function renderCategories(rows, total, internal) {
 		if (part * barWidth > text.length * 8 + 14) block.textContent = text;
 		bar.append(block);
 	}
-	// Each category in the legend shows its sites in the list below.
+	// Choosing a category in the legend chooses it for the whole page; choosing it again shows them all.
 	const legend = el('ul', 'legend');
 	for (const c of byCategory) {
 		const item = el('li');
@@ -118,16 +139,95 @@ function renderCategories(rows, total, internal) {
 		key.style.background = c.color;
 		const button = el('button', 'link-button', `${c.name}: ${numberFormat.format(c.value)}`);
 		button.type = 'button';
-		button.title = `Vis nettstedene i kategorien ${c.name}`;
-		button.addEventListener('click', () => {
-			setCategory(c.key);
-			$('hosts-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-		});
+		button.setAttribute('aria-pressed', String(state.category === c.key));
+		button.title = state.category === c.key ? 'Vis alle kategoriene' : `Vis bare ${c.name}`;
+		button.addEventListener('click', () => setCategory(state.category === c.key ? '' : c.key));
 		item.append(key, button);
 		legend.append(item);
 	}
 	container.append(legend);
 }
+
+// ---------- over time ----------
+
+const weekStart = (date) => addDays(date, -((asDate(date).getUTCDay() + 6) % 7));
+// ISO 8601: week 1 is the week with the year's first Thursday.
+function weekNumber(date) {
+	const thursday = asDate(addDays(weekStart(date), 3));
+	const firstThursday = asDate(addDays(weekStart(`${thursday.getUTCFullYear()}-01-04`), 3));
+	return 1 + Math.round((thursday - firstThursday) / (7 * 86_400_000));
+}
+
+// One point per day, or per week from Monday for long periods, with each category's page views from outside.
+function trendPoints(weekly) {
+	const points = new Map();
+	for (const r of lastDaily) {
+		if (r.category === 'internal') continue;
+		const key = weekly ? weekStart(r.date) : r.date;
+		let point = points.get(key);
+		if (!point) {
+			point = { date: key, approximate: 0, total: 0, days: new Set() };
+			points.set(key, point);
+		}
+		point[r.category] = (point[r.category] ?? 0) + value(r);
+		point.total += value(r);
+		point.days.add(r.date);
+		if (r.approximate) point.approximate = 1;
+	}
+	return [...points.values()];
+}
+
+function renderTrend() {
+	const weekly = daysBetween(state.from, state.to) > WEEKS_AFTER_DAYS;
+	const points = trendPoints(weekly);
+	const byShare = state.measure === 'andel';
+	const series = shownCategories().map((c) => ({
+		name: c.name,
+		color: c.color,
+		value: (p) => (byShare ? (p.total ? (p[c.key] ?? 0) / p.total : 0) : (p[c.key] ?? 0)),
+	}));
+	const format = byShare ? shareFormat.format : numberFormat.format;
+	const range = (monday) => {
+		const first = monday < state.from ? state.from : monday;
+		const last = addDays(monday, 6) > state.to ? state.to : addDays(monday, 6);
+		return { first, last, days: daysBetween(first, last) };
+	};
+	const weekName = (monday) => {
+		const { first, last, days } = range(monday);
+		const dates =
+			first === last ? fullDayFormat.format(asDate(last)) : `${dayFormat.format(asDate(first))}–${fullDayFormat.format(asDate(last))}`;
+		return `Uke ${weekNumber(monday)}, ${dates}${days < 7 ? ` (${days} av 7 dager)` : ''}`;
+	};
+	const unit = weekly ? 'uke' : 'dag';
+	$('trend-summary').textContent =
+		(byShare ? `Hver kategoris andel av sidevisningene utenfra, per ${unit}.` : `Sidevisninger fra hver kategori, per ${unit}.`) +
+		(weekly ? ' Perioder over to måneder vises per uke, fra mandag til søndag, fordi det er mye mer trafikk på hverdager.' : '');
+	const weeks = [];
+	if (weekly) for (let w = weekStart(state.from); w <= state.to; w = addDays(w, 7)) weeks.push(w);
+	lineChart($('trend-chart'), {
+		from: state.from,
+		to: state.to,
+		...(weekly ? { dates: weeks, xLabel: (w) => `uke ${weekNumber(w)}`, tipLabel: weekName } : {}),
+		rows: points,
+		series,
+		format,
+		label: `${byShare ? 'Andel' : 'Antall'} sidevisninger utenfra per ${unit} for ${series.map((s) => s.name).join(', ')}. Tallene står i tabellen under.`,
+	});
+	$('trend-approx-note').hidden = !points.some((p) => p.approximate);
+	$('trend-table').replaceChildren(
+		headRow([weekly ? 'Uke' : 'Dato', ...series.map((s) => s.name)], [false, ...series.map(() => true)]),
+		...[...points]
+			.reverse()
+			.map((p) =>
+				bodyRow([
+					[(weekly ? weekName(p.date) : longDayFormat.format(asDate(p.date))) + (p.approximate ? ' (anslag)' : ''), ''],
+					...series.map((s) => [format(s.value(p)), 'num']),
+				]),
+			),
+	);
+}
+
+// ---------- sites ----------
 
 function renderHosts(rows, total) {
 	const names = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.name]));
@@ -176,6 +276,13 @@ async function start() {
 	});
 	if (!started) return;
 	$('category').addEventListener('change', () => setCategory($('category').value));
+	for (const radio of document.querySelectorAll('input[name="measure"]')) {
+		radio.addEventListener('change', () => {
+			state.measure = radio.value;
+			writeUrl();
+			if (lastDaily) renderTrend();
+		});
+	}
 	$('hosts-more').addEventListener('click', () => {
 		state.allHosts = true;
 		render();

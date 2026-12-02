@@ -219,6 +219,36 @@ describe('api', () => {
 		expect(csv).toContain('info.altinn.no;Lenke på nettstedet selv;18;20');
 	});
 
+	it('sums the referrers per day and category', async () => {
+		const body = await (await authed('/api/referrers/daily?from=2026-11-01&to=2026-11-04')).json<{ rows: object[] }>();
+		expect(body.rows).toEqual([
+			{ date: '2026-11-01', approximate: 1, category: 'direct', views: 50, human_views: 10 },
+			{ date: '2026-11-01', approximate: 1, category: 'search', views: 40, human_views: 39 },
+			{ date: '2026-11-02', approximate: 0, category: 'ai', views: 3, human_views: 3 },
+			{ date: '2026-11-02', approximate: 0, category: 'altinn', views: 9, human_views: 9 },
+			{ date: '2026-11-02', approximate: 0, category: 'search', views: 60, human_views: 58 },
+		]);
+		await env.DB.prepare(
+			`INSERT INTO referrer_views VALUES ('2026-11-02', 'www.brreg.no', 4, 4), ('2026-11-02', 'info.altinn.no', 20, 18)`,
+		).run();
+		const moreResponse = await authed('/api/referrers/daily?from=2026-11-02&to=2026-11-02');
+		const more = await moreResponse.json<{ rows: { category: string; views: number }[] }>();
+		expect(more.rows.map((r) => [r.category, r.views])).toEqual([
+			['ai', 3],
+			['altinn', 9],
+			['internal', 20],
+			['other', 4],
+			['search', 60],
+		]);
+		const csv = await (await authed('/api/referrers/daily?from=2026-11-01&to=2026-11-02&category=search&format=csv')).text();
+		expect(csv.trim().split('\r\n')).toEqual([
+			'Dato;Kategori;Sidevisninger uten roboter;Sidevisninger alle;Anslått',
+			'2026-11-01;Søkemotor;39;40;ja',
+			'2026-11-02;Søkemotor;58;60;nei',
+		]);
+		expect((await authed('/api/referrers/daily?from=2026-11-01&to=2026-11-02&category=x')).status).toBe(400);
+	});
+
 	it('gives the referrers of one category, and refuses an unknown one', async () => {
 		const searchResponse = await authed('/api/referrers?from=2026-11-01&to=2026-11-02&category=search');
 		const search = await searchResponse.json<{ rows: { host: string }[] }>();

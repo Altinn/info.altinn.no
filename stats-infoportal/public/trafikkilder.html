@@ -44,6 +44,12 @@
 					<span>Til</span>
 					<input type="date" id="to" />
 				</label>
+				<label class="field">
+					<span>Kategori</span>
+					<select id="category">
+						<option value="">Alle kategorier</option>
+					</select>
+				</label>
 				<label class="toggle">
 					<input type="checkbox" id="bots" />
 					<span>Tell med roboter</span>
@@ -61,21 +67,45 @@
 				<div id="referrer-bar"></div>
 			</section>
 
+			<section class="card" id="trend-card">
+				<div class="card-head">
+					<h2>Utvikling over tid</h2>
+					<a class="download" id="trend-csv" href="#">Last ned CSV</a>
+				</div>
+				<fieldset class="field measure">
+					<legend>Vis</legend>
+					<div class="segments">
+						<label><input type="radio" name="measure" value="andel" checked /><span>Andel</span></label>
+						<label><input type="radio" name="measure" value="antall" /><span>Antall</span></label>
+					</div>
+				</fieldset>
+				<p class="muted" id="trend-summary"></p>
+				<p class="muted">
+					Se etter utviklingen over flere uker, ikke forskjellen fra én dag eller uke til den neste: små tall er usikre. KI-assistenter
+					er trolig undertalt, fordi mange av appene deres ikke sender med hvor brukeren kom fra.
+				</p>
+				<div class="chart" id="trend-chart"></div>
+				<p class="note" id="trend-approx-note" hidden>
+					<span class="approx-key" aria-hidden="true"></span>
+					Grå bakgrunn: anslag. Cloudflare hadde tynnet ut dataene for disse dagene før de ble hentet, så små tall er
+					grove.
+				</p>
+				<details>
+					<summary>Vis som tabell</summary>
+					<div class="table-wrap"><table id="trend-table"></table></div>
+				</details>
+			</section>
+
 			<section class="card" id="hosts-card">
 				<div class="card-head">
 					<h2>Nettsteder</h2>
 					<a class="download" id="referrers-csv" href="#">Last ned CSV</a>
 				</div>
-				<label class="field category">
-					<span>Kategori</span>
-					<select id="category">
-						<option value="">Alle kategorier</option>
-					</select>
-				</label>
 				<p class="muted" id="hosts-summary"></p>
 				<div class="table-wrap"><table id="referrers-table" class="numbers"></table></div>
 				<button type="button" class="more" id="hosts-more" hidden>Vis alle</button>
 			</section>
 		</main>
+		<div class="tooltip" id="tooltip" role="status" hidden></div>
 	</body>
 </html>

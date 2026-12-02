@@ -1,5 +1,5 @@
 import { LANGUAGES, type Language } from './cms';
-import { referrerCategory } from './referrers';
+import { type ReferrerCategory, referrerCategory } from './referrers';
 
 // Days Cloudflare had already thinned out when they were collected (about 1 in 13 against about 1.5 for fresh days).
 const APPROXIMATE_SAMPLE_INTERVAL = 5;
@@ -43,11 +43,20 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 			}
 			case '/api/referrers': {
 				const { from, to } = period(url);
-				const category = url.searchParams.get('category');
-				if (category !== null && !Object.hasOwn(CATEGORY_NAMES, category)) throw new BadRequest('Ukjent kategori');
+				const category = referrerCategoryParam(url);
 				const rows = (await referrers(env.DB, from, to, env.ANALYTICS_HOST)).filter((r) => category === null || r.category === category);
 				return csv
 					? csvResponse(`henvisninger_${from}_${to}${category === null ? '' : `_${category}`}.csv`, REFERRER_COLUMNS, rows)
+					: json({ from, to, rows });
+			}
+			case '/api/referrers/daily': {
+				const { from, to } = period(url);
+				const category = referrerCategoryParam(url);
+				const rows = (await referrersDaily(env.DB, from, to, env.ANALYTICS_HOST)).filter(
+					(r) => category === null || r.category === category,
+				);
+				return csv
+					? csvResponse(`henvisninger-per-dag_${from}_${to}${category === null ? '' : `_${category}`}.csv`, REFERRER_DAILY_COLUMNS, rows)
 					: json({ from, to, rows });
 			}
 			default:
@@ -238,6 +247,12 @@ async function sections(db: D1Database, from: string, to: string, lang: Language
 	return results;
 }
 
+function referrerCategoryParam(url: URL): ReferrerCategory | null {
+	const category = url.searchParams.get('category');
+	if (category !== null && !Object.hasOwn(CATEGORY_NAMES, category)) throw new BadRequest('Ukjent kategori');
+	return category as ReferrerCategory | null;
+}
+
 async function referrers(db: D1Database, from: string, to: string, site: string) {
 	const { results } = await db
 		.prepare(
@@ -248,6 +263,41 @@ async function referrers(db: D1Database, from: string, to: string, site: string)
 		.bind(from, to)
 		.all<{ host: string; views: number; human_views: number }>();
 	return results.map((r) => ({ ...r, category: referrerCategory(r.host, site) }));
+}
+
+const KNOWN_CATEGORIES = ['internal', 'direct', 'search', 'ai', 'altinn'] as const satisfies readonly ReferrerCategory[];
+
+interface ReferrerDailyRow {
+	date: string;
+	approximate: number;
+	category: ReferrerCategory;
+	views: number;
+	human_views: number;
+}
+
+// The categories are decided in TypeScript, so the sites in the period are put in categories first, and SQLite is
+// given those that are not 'other' to sum by. A year has a few thousand sites, of which a few hundred are not 'other'.
+async function referrersDaily(db: D1Database, from: string, to: string, site: string): Promise<ReferrerDailyRow[]> {
+	const { results: hosts } = await db
+		.prepare('SELECT DISTINCT referrer_host AS host FROM referrer_views WHERE date BETWEEN ? AND ?')
+		.bind(from, to)
+		.all<{ host: string }>();
+	const known = hosts.map((h) => [h.host, referrerCategory(h.host, site)]).filter(([, category]) => category !== 'other');
+	// An IN list per category lets SQLite look each host up in an index it builds once, where a join on json_each
+	// would scan the list for every row: about three times faster over a year.
+	const which = KNOWN_CATEGORIES.map((c) => `WHEN r.referrer_host IN (SELECT host FROM m WHERE category = '${c}') THEN '${c}'`).join(' ');
+	const { results } = await db
+		.prepare(
+			`WITH m(host, category) AS (SELECT value ->> 0, value ->> 1 FROM json_each(?3))
+			SELECT c.date, c.sample_interval > ?4 AS approximate, CASE ${which} ELSE 'other' END AS category,
+				SUM(r.views) AS views, SUM(r.human_views) AS human_views
+			FROM collected_days c JOIN referrer_views r ON r.date = c.date
+			WHERE c.date BETWEEN ?1 AND ?2
+			GROUP BY c.date, 3 ORDER BY c.date, 3`,
+		)
+		.bind(from, to, JSON.stringify(known), APPROXIMATE_SAMPLE_INTERVAL)
+		.all<ReferrerDailyRow>();
+	return results;
 }
 
 function json(body: unknown): Response {
@@ -290,6 +340,13 @@ const REFERRER_COLUMNS: Column<{ host: string; category: keyof typeof CATEGORY_N
 	['Kategori', (r) => CATEGORY_NAMES[r.category]],
 	['Sidevisninger uten roboter', (r) => r.human_views],
 	['Sidevisninger alle', (r) => r.views],
+];
+const REFERRER_DAILY_COLUMNS: Column<ReferrerDailyRow>[] = [
+	['Dato', (r) => r.date],
+	['Kategori', (r) => CATEGORY_NAMES[r.category]],
+	['Sidevisninger uten roboter', (r) => r.human_views],
+	['Sidevisninger alle', (r) => r.views],
+	['Anslått', (r) => (r.approximate ? 'ja' : 'nei')],
 ];
 
 // Semicolons and a byte order mark, so Excel with Norwegian settings opens the file in columns and reads æøå right.

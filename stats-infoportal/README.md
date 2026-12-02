@@ -95,9 +95,9 @@ which open as a section, with a link to that language's own pages. The search fi
 counted under it, so `/en/help` finds the bokmål page its English version belongs to. With one language, only
 addresses starting with `/nn/`, `/en/` or neither count, without merging.
 
-**Trafikkilder** (`/trafikkilder`) shows, for a period, with or without bots, where the page views came from: grouped
-as search engines, AI assistants, Altinn and ID-porten, direct, and others, and the sites in each, which a category
-filter narrows down. The referrers are stored without the page they led to, so this part has no language filter.
+**Trafikkilder** (`/trafikkilder`) shows, for a period, with or without bots and for all categories or one, where the
+page views came from: grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others; each
+category's share or number per day over time, or per week for periods over two months; and the sites in each. The referrers are stored without the page they led to, so this part has no language filter.
 Links from one page on info.altinn.no to another are no way in, so they are left out and given as a number of their
 own. The CSV has them in a category of their own.
 
@@ -107,8 +107,9 @@ Every chart has a table under it, and every list can be downloaded as CSV with s
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
 
 The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. `common.js` has what the parts share. The data comes from `/api/coverage`,
-`/api/daily`, `/api/sections`, `/api/pages` and `/api/referrers` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
-`format=csv` for the download. `/api/referrers` also takes `category`.
+`/api/daily`, `/api/sections`, `/api/pages`, `/api/referrers` and `/api/referrers/daily` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
+`format=csv` for the download. `/api/referrers` and `/api/referrers/daily`, its sums per day and category, also take
+`category`.
 
 ### Who gets in
 
