@@ -192,6 +192,15 @@ describe('api', () => {
 		]);
 	});
 
+	it('puts links from the site itself in a category of their own', async () => {
+		await env.DB.prepare(`INSERT INTO referrer_views VALUES ('2026-11-02', 'info.altinn.no', 20, 18)`).run();
+		const response = await authed('/api/referrers?from=2026-11-02&to=2026-11-02');
+		const body = await response.json<{ rows: { host: string; category: string }[] }>();
+		expect(body.rows.find((r) => r.host === 'info.altinn.no')?.category).toBe('internal');
+		const csv = await (await authed('/api/referrers?from=2026-11-02&to=2026-11-02&format=csv')).text();
+		expect(csv).toContain('info.altinn.no;Lenke på nettstedet selv;18;20');
+	});
+
 	describe('sections', () => {
 		beforeEach(async () => {
 			await env.DB.prepare(
@@ -402,11 +411,12 @@ describe('referrerCategory', () => {
 		['www.perplexity.ai', 'ai'],
 		['login.idporten.no', 'altinn'],
 		['af.altinn.no', 'altinn'],
-		['info.altinn.no', 'altinn'],
+		['info.altinn.no', 'internal'],
+		['altinn.no', 'altinn'],
 		['www.brreg.no', 'other'],
 		['notgoogle.com', 'other'],
 		['google.com.evil.example', 'other'],
 	])('%s is %s', (host, category) => {
-		expect(referrerCategory(host)).toBe(category);
+		expect(referrerCategory(host, 'info.altinn.no')).toBe(category);
 	});
 });

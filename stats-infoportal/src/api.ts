@@ -43,7 +43,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 			}
 			case '/api/referrers': {
 				const { from, to } = period(url);
-				const rows = await referrers(env.DB, from, to);
+				const rows = await referrers(env.DB, from, to, env.ANALYTICS_HOST);
 				return csv ? csvResponse(`henvisninger_${from}_${to}.csv`, REFERRER_COLUMNS, rows) : json({ from, to, rows });
 			}
 			default:
@@ -234,7 +234,7 @@ async function sections(db: D1Database, from: string, to: string, lang: Language
 	return results;
 }
 
-async function referrers(db: D1Database, from: string, to: string) {
+async function referrers(db: D1Database, from: string, to: string, site: string) {
 	const { results } = await db
 		.prepare(
 			`SELECT referrer_host AS host, SUM(views) AS views, SUM(human_views) AS human_views
@@ -243,7 +243,7 @@ async function referrers(db: D1Database, from: string, to: string) {
 		)
 		.bind(from, to)
 		.all<{ host: string; views: number; human_views: number }>();
-	return results.map((r) => ({ ...r, category: referrerCategory(r.host) }));
+	return results.map((r) => ({ ...r, category: referrerCategory(r.host, site) }));
 }
 
 function json(body: unknown): Response {
@@ -273,7 +273,14 @@ const SECTION_COLUMNS: Column<SectionRow>[] = [
 	['Antall sider', (r) => r.pages],
 	...PAGE_COLUMNS.slice(1),
 ];
-const CATEGORY_NAMES = { direct: 'Direkte eller ukjent', search: 'Søkemotor', ai: 'KI-assistent', altinn: 'Altinn og ID-porten', other: 'Andre' };
+const CATEGORY_NAMES = {
+	internal: 'Lenke på nettstedet selv',
+	direct: 'Direkte eller ukjent',
+	search: 'Søkemotor',
+	ai: 'KI-assistent',
+	altinn: 'Altinn og ID-porten',
+	other: 'Andre',
+};
 const REFERRER_COLUMNS: Column<{ host: string; category: keyof typeof CATEGORY_NAMES; views: number; human_views: number }>[] = [
 	['Henvisende nettsted', (r) => r.host || '(ingen)'],
 	['Kategori', (r) => CATEGORY_NAMES[r.category]],

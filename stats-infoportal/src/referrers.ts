@@ -1,4 +1,4 @@
-export type ReferrerCategory = 'direct' | 'search' | 'ai' | 'altinn' | 'other';
+export type ReferrerCategory = 'internal' | 'direct' | 'search' | 'ai' | 'altinn' | 'other';
 
 const AI_ASSISTANTS = [
 	'chatgpt.com',
@@ -19,8 +19,10 @@ function matches(host: string, domain: string): boolean {
 	return host === domain || host.endsWith(`.${domain}`);
 }
 
-export function referrerCategory(host: string): ReferrerCategory {
+// `site` is the site's own host: a link from one of its pages to another is no way in from outside.
+export function referrerCategory(host: string, site: string): ReferrerCategory {
 	if (host === '') return 'direct';
+	if (host === site) return 'internal';
 	// gemini.google.com is an assistant, so assistants are matched before Google search.
 	if (AI_ASSISTANTS.some((d) => matches(host, d))) return 'ai';
 	if (/^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host) || /(^|\.)search\.yahoo\.com$/.test(host)) return 'search';

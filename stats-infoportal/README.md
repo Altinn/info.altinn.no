@@ -85,6 +85,8 @@ The page shows, for a period, with or without bots, and for one language or all 
   up, and choosing a section or a page shows its development per day, in the same place, with a trail back up;
 - the pages, the most viewed first, with a search; choosing one shows it among the sections;
 - where the page views came from, grouped as search engines, AI assistants, Altinn and ID-porten, direct, and others.
+  Links from one page on info.altinn.no to another are no way in, so they are left out of the chart and given as a
+  number of their own. The CSV has them in a category of their own.
 
 With all languages, a page's nynorsk and English versions are counted under its bokmål address, by `page_addresses`,
 and the sections follow the bokmål structure. Addresses the CMS does not know, such as old, mistyped or search

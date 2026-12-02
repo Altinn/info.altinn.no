@@ -635,10 +635,17 @@ function setLanguage(lang) {
 	loadAll();
 }
 
-function renderReferrers(rows) {
+// Links from one page on the site to another are not a way in, so they are counted apart from the rest.
+function renderReferrers(allRows) {
 	$('referrers-language').hidden = state.lang === 'alle';
 	const value = (r) => (state.bots ? r.views : r.human_views);
+	const rows = allRows.filter((r) => r.category !== 'internal');
+	const internal = allRows.filter((r) => r.category === 'internal').reduce((t, r) => t + value(r), 0);
 	const total = rows.reduce((t, r) => t + value(r), 0);
+	$('referrers-internal').hidden = internal === 0;
+	const share = percentFormat.format(internal / (total + internal || 1));
+	$('referrers-internal').textContent =
+		`I tillegg kom ${numberFormat.format(internal)} sidevisninger (${share} av alle) fra lenker på info.altinn.no selv. De er ikke med under.`;
 	const byCategory = CATEGORIES.map((c) => ({ ...c, value: rows.filter((r) => r.category === c.key).reduce((t, r) => t + value(r), 0) }));
 
 	const container = $('referrer-bar');
@@ -648,7 +655,7 @@ function renderReferrers(rows) {
 		bar.setAttribute('role', 'img');
 		bar.setAttribute(
 			'aria-label',
-			`Fordeling av sidevisninger etter hvor de kom fra: ${byCategory.map((c) => `${c.name} ${percentFormat.format(c.value / total)}`).join(', ')}`,
+			`Fordeling av sidevisninger utenfra etter hvor de kom fra: ${byCategory.map((c) => `${c.name} ${percentFormat.format(c.value / total)}`).join(', ')}`,
 		);
 		container.append(bar);
 		const barWidth = container.clientWidth || 600;
