@@ -48,13 +48,19 @@ export async function fetchPages(config: CmsConfig): Promise<CmsPage[]> {
 	const items = [...start.items];
 	const root = start.items[0].id;
 	for (let skip = 0; ; skip += PAGE_SIZE) {
-		const page = await get({ fetch: `descendants:${root}`, take: String(PAGE_SIZE), skip: String(skip) });
+		// Without an order, the CMS's index decides, and the order can change between requests. Creation dates don't
+		// change when a page is edited or moved, and new pages come last, so the pages already read stay put.
+		const page = await get({ fetch: `descendants:${root}`, sort: 'createDate:asc', take: String(PAGE_SIZE), skip: String(skip) });
 		items.push(...page.items);
 		// A page can hold fewer items than asked for, when the CMS leaves some out, so only the total says when to stop.
 		if (page.items.length === 0 || skip + PAGE_SIZE >= page.total) break;
 	}
 
+	// If a page is unpublished during the sync, the ones after it move up, and one of them can come twice.
+	const seen = new Set<string>();
 	return items.flatMap((item) => {
+		if (seen.has(item.id)) return [];
+		seen.add(item.id);
 		const paths: CmsPage['paths'] = {};
 		for (const language of LANGUAGES) {
 			const path = item.cultures?.[language]?.path;

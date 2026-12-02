@@ -56,6 +56,7 @@ describe('fetchPages', () => {
 			{ id: 'only-nb', contentType: 'schemaPage', paths: { nb: '/skjemaoversikt/a/' } },
 		]);
 		expect(requests.map((r) => r.url.pathname)).toEqual(['/umbraco/delivery/api/v2/content', '/umbraco/delivery/api/v2/content']);
+		expect(requests[1].url.searchParams.get('sort')).toBe('createDate:asc');
 		for (const { url, headers } of requests) {
 			expect(url.searchParams.get('fields')).toBe('');
 			expect(headers.get('User-Agent')).toBe('stats-infoportal');
@@ -83,6 +84,20 @@ describe('fetchPages', () => {
 		// The start page, and all but the two items the CMS left out, the last of each full page.
 		expect(await fetchPages(config)).toHaveLength(1 + 1200 - 2);
 		expect(requests.map((r) => r.url.searchParams.get('skip'))).toEqual([null, '0', '500', '1000']);
+	});
+
+	it('keeps one of a page the CMS lists twice, as when a page before it is unpublished during the sync', async () => {
+		descendants = Array.from({ length: 600 }, (_, i) => item(`p${i}`, 'schemaPage', { nb: `/s/${i}/` }));
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = new URL(String(input));
+			if (url.searchParams.get('filter')) return Response.json({ total: 1, items: startPages });
+			const skip = Number(url.searchParams.get('skip'));
+			// p499 ends the first page and starts the second, as if one page before it had gone in between.
+			return Response.json({ total: 600, items: skip === 0 ? descendants.slice(0, 500) : descendants.slice(499, 599) });
+		});
+		const pages = await fetchPages(config);
+		expect(pages.filter((p) => p.id === 'p499')).toHaveLength(1);
+		expect(pages).toHaveLength(1 + 599);
 	});
 
 	it('stops at a limit on requests, however many pages the CMS says it has', async () => {
