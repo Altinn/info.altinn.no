@@ -89,8 +89,10 @@ to the next.
 - the most viewed pages, with a search; choosing one shows it among the sections.
 
 With all languages, a page's nynorsk and English versions are counted under its bokmål address, by `page_addresses`,
-and the sections follow the bokmål structure. Addresses the CMS does not know, such as old, mistyped or search
-addresses, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
+and the sections follow the bokmål structure. A page that is not published in nynorsk or English is still served
+under `/nn/` or `/en/` followed by its bokmål address, with the bokmål text, since the frontend drops the prefix for an
+address the CMS does not know. Those addresses count under the bokmål page too, unless the CMS gives the address to a
+page of its own. Other addresses the CMS does not know, such as old, mistyped or search addresses, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
 which open as a section, with a link to that language's own pages. The search finds a page by any of the addresses
 counted under it, so `/en/help` finds the bokmål page its English version belongs to. With one language, only
 addresses starting with `/nn/`, `/en/` or neither count, without merging.

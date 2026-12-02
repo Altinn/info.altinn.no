@@ -401,6 +401,67 @@ describe('api', () => {
 			expect((await daily('path=%2Fhjelp%2Fgammel-innlogging%2F')).every(([, views]) => views === 0)).toBe(true);
 		});
 
+		describe('a page only in bokmål, served under /nn/ and /en/', () => {
+			beforeEach(async () => {
+				await env.DB.batch([
+					env.DB.prepare(
+						`INSERT INTO pages VALUES ('form', 'schemaPage', '/hjelp/skjema/', NULL, NULL), ('news', 'newsArticlePage', '/news/x/', NULL, NULL)`,
+					),
+					env.DB.prepare(
+						`INSERT INTO page_addresses VALUES ('/hjelp/skjema/', 'form', 'nb', 'x'), ('/skjema-gammel/', 'form', 'nb', 'x'), ('/news/x/', 'news', 'nb', 'x')`,
+					),
+					env.DB.prepare(
+						`INSERT INTO page_views VALUES
+						('2026-11-01', '/nn/skjema-gammel/', 2, 2, 2, 2),
+						('2026-11-02', '/hjelp/skjema/', 1, 1, 1, 1),
+						('2026-11-02', '/nn/hjelp/skjema/', 3, 3, 3, 3),
+						('2026-11-04', '/en/hjelp/skjema/', 5, 5, 5, 5),
+						('2026-11-04', '/en/hjelp/gammel-innlogging/', 7, 7, 7, 7),
+						('2026-11-04', '/nn/en/help/log-in/', 8, 8, 8, 8)`,
+					),
+				]);
+			});
+
+			it('counts those addresses under the bokmål page, unless the CMS gives them to a page of their own', async () => {
+				expect(await paths('')).toEqual([
+					['/hjelp/logg-inn/', 22 + 7],
+					['/hjelp/', 17],
+					['/hjelp/skjema/', 11],
+					['/nn/en/help/log-in/', 8],
+					['/nn/hjelp/ukjend/', 2],
+					['/en/news/x/', 1],
+				]);
+				expect(await paths('q=%2Fen%2Fhjelp%2Fskjema')).toEqual([['/hjelp/skjema/', 11]]);
+			});
+
+			it('charts the page and its section with them, and leaves them out of what is not linked', async () => {
+				const daily = async (query: string) =>
+					(await (await authed(`/api/daily?from=2026-11-01&to=2026-11-04&${query}`)).json<{ rows: { human_views: number }[] }>()).rows.map(
+						(r) => r.human_views,
+					);
+				expect(await daily('path=%2Fhjelp%2Fskjema%2F')).toEqual([2, 4, 5]);
+				expect(await daily('path=%2Fhjelp%2Flogg-inn%2F')).toEqual([6, 14, 2 + 7]);
+				// The page moved into the section from an address outside it.
+				expect(await daily('section=%2Fhjelp%2F')).toEqual([16 + 2, 18, 9 + 5 + 7]);
+				expect(await daily('section=%2Fen%2F')).toEqual([0, 1, 0]);
+				expect(await daily('section=%2Fnn%2F')).toEqual([0, 2, 8]);
+				const top = await (await authed('/api/sections?from=2026-11-01&to=2026-11-04')).json<{ rows: { path: string; human_views: number }[] }>();
+				expect(top.rows.filter((r) => ['/nn/', '/en/'].includes(r.path)).map((r) => [r.path, r.human_views])).toEqual([
+					['/nn/', 10],
+					['/en/', 1],
+				]);
+			});
+
+			it('still counts them as nynorsk or English when one language is chosen', async () => {
+				expect(await paths('lang=en')).toEqual([
+					['/en/hjelp/gammel-innlogging/', 7],
+					['/en/hjelp/skjema/', 5],
+					['/en/help/log-in/', 2],
+					['/en/news/x/', 1],
+				]);
+			});
+		});
+
 		it('shows one language by the start of the address, without merging', async () => {
 			expect(await paths('lang=nn')).toEqual([
 				['/nn/hjelp/logg-inn/', 4],

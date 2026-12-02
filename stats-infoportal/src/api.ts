@@ -112,10 +112,22 @@ function within(column: string, range: PathRange): string {
 }
 
 // All languages together count each address under its page's bokmål address, from the CMS, so a page's language
-// versions add up; addresses the CMS does not link to a bokmål address keep their own.
-const LINKED = 'SELECT a.path FROM page_addresses a JOIN pages g ON g.page_id = a.page_id WHERE g.nb_path IS NOT NULL';
+// versions add up; addresses the CMS does not link to a bokmål address keep their own. A page that is not published
+// in nynorsk or English is still served under /nn/ or /en/ followed by its bokmål address, with the bokmål text: the
+// frontend drops the prefix for an address the CMS does not know. Those addresses count under the bokmål page too.
+const PREFIXES = ['/nn', '/en'];
+const PREFIX_ROWS = PREFIXES.map((p) => `SELECT '${p}' AS prefix`).join(' UNION ALL ');
+const linked = (where: string) =>
+	`SELECT a.path AS address, g.nb_path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id WHERE ${where}
+	UNION ALL
+	SELECT l.prefix || a.path, g.nb_path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id AND a.language = 'nb'
+		CROSS JOIN (${PREFIX_ROWS}) l
+		WHERE ${where} AND l.prefix || a.path NOT IN (SELECT path FROM page_addresses)`;
+const LINKED = `SELECT address FROM (${linked('g.nb_path IS NOT NULL')})`;
 const linkedInto = (range: PathRange) =>
 	`SELECT a.path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id WHERE ${within('g.nb_path', range)}`;
+const bokmålIn = (range: PathRange) =>
+	`SELECT a.path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id AND a.language = 'nb' WHERE ${within('g.nb_path', range)}`;
 
 // The page views in the period (?1 to ?2) that count toward the range, as the given columns grouped by `group`.
 // A page or section is read one collected day at a time, so SQLite looks its addresses up by the primary key
@@ -128,7 +140,21 @@ function viewsTo(lang: LanguageChoice, range: PathRange | null, columns: string,
 	const part = range === null || range.prefix === '/' ? null : range;
 	if (lang === 'alle') {
 		if (part === null) return period('');
-		return `${byDay(`p.path IN (${linkedInto(part)})`)} UNION ALL ${byDay(`${within('p.path', part)} AND p.path NOT IN (${LINKED})`)}`;
+		// Looking up /nn/ and /en/ before every bokmål address in a large section would take thousands of lookups a day
+		// for addresses that are hardly ever visited, so the same range under each prefix is read instead. Only the
+		// earlier addresses of pages that have moved into the range are looked up one by one.
+		const fallback = (where: string) =>
+			byDay(`${where} AND p.path NOT IN (SELECT path FROM page_addresses) AND substr(p.path, 4) IN (${bokmålIn(part)})`);
+		const shifted = PREFIXES.map((prefix) =>
+			fallback(part.prefix === undefined ? `p.path = '${prefix}' || ?3` : `p.path >= '${prefix}' || ?3 AND p.path < '${prefix}' || ?4`),
+		);
+		const movedIn = `SELECT l.prefix || a.path FROM (${bokmålIn(part)}) a CROSS JOIN (${PREFIX_ROWS}) l WHERE NOT (${within('a.path', part)})`;
+		return [
+			byDay(`p.path IN (${linkedInto(part)})`),
+			...shifted,
+			fallback(`p.path IN (${movedIn})`),
+			byDay(`${within('p.path', part)} AND p.path NOT IN (${LINKED})`),
+		].join(' UNION ALL ');
 	}
 	// Bokmål is everything outside /nn/ and /en/, which is no range to look up.
 	if (part === null) return lang === 'nb' ? period(onlyLanguage(lang)) : byDay(onlyLanguage(lang));
@@ -140,8 +166,8 @@ function viewsTo(lang: LanguageChoice, range: PathRange | null, columns: string,
 function viewsByAddress(lang: LanguageChoice, range: PathRange | null): string {
 	const perAddress = viewsTo(lang, range, `path, ${SUMS}`, 'path');
 	if (lang !== 'alle') return `SELECT path, path AS address, views, visits, human_views, human_visits FROM (${perAddress})`;
-	return `SELECT COALESCE(g.nb_path, s.path) AS path, s.path AS address, s.views, s.visits, s.human_views, s.human_visits
-		FROM (${perAddress}) s LEFT JOIN page_addresses a ON a.path = s.path LEFT JOIN pages g ON g.page_id = a.page_id`;
+	return `SELECT COALESCE(l.nb_path, s.path) AS path, s.path AS address, s.views, s.visits, s.human_views, s.human_visits
+		FROM (${perAddress}) s LEFT JOIN (${linked('g.nb_path IS NOT NULL')}) l ON l.address = s.path`;
 }
 
 interface PathRange {
