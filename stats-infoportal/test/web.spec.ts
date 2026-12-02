@@ -79,10 +79,12 @@ describe('access', () => {
 	});
 
 	it('refuses tokens that are forged, for another application or expired', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const otherKeys = await generateKeyPair('RS256');
 		const forged = await new SignJWT({}).setProtectedHeader({ alg: 'RS256', kid: 'test-key' }).setIssuer(TEAM).setAudience(AUD).setExpirationTime('5m').sign(otherKeys.privateKey);
 		expect((await get('/', { jwt: forged })).status).toBe(403);
 		expect((await get('/', { jwt: await token({ aud: 'another-app' }) })).status).toBe(403);
+		expect(warn).toHaveBeenLastCalledWith('Refused an Access token: ERR_JWT_CLAIM_VALIDATION_FAILED (aud)');
 		expect((await get('/', { jwt: await token({ iss: 'https://other.cloudflareaccess.com' }) })).status).toBe(403);
 		expect((await get('/', { jwt: await token({ exp: '-1m' }) })).status).toBe(403);
 		expect((await get('/', { jwt: 'not-a-jwt' })).status).toBe(403);

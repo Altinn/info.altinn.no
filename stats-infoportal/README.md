@@ -174,7 +174,9 @@ method. Cloudflare moves these menus now and then, so the names may differ a lit
 1. **Check the Entra login:** Integrations → Identity providers → Microsoft Entra ID → **Test**. It should say "Your
    connection works!" and show the email address you logged in with, which is the form the policy below needs.
 2. **Add the application:** Access controls → Applications → **Create new application** → **Self-hosted and
-   private**.
+   private**. If `Besøksstatistikk` is already there, from when the page was at `stats.altinn.info`, edit its public
+   hostname to `statistikk.altinn.no` instead. It keeps its AUD tag, which is the one `wrangler.jsonc` has. A new
+   application gets a new AUD tag, and the page refuses everyone with 403 until `ACCESS_AUD` has it.
    - Name, if asked: `Besøksstatistikk`.
    - **Add public hostname**: subdomain `statistikk`, domain `altinn.no`, path empty.
    - Access policies: create a new one, `Utvalgte personer`, with action **Allow** and an **Include** rule on
@@ -195,7 +197,9 @@ method. Cloudflare moves these menus now and then, so the names may differ a lit
 
    The deploy connects `statistikk.altinn.no` to the Worker, as a custom domain in the altinn.no zone, and creates its DNS record.
 5. **Check it:** open https://statistikk.altinn.no in a private window. It goes to Microsoft's login, and then to the
-   page. Someone not on the list is stopped by Cloudflare after logging in.
+   page. Someone not on the list is stopped by Cloudflare after logging in. If you get 403 after logging in, the
+   Worker's logs say why, such as `Refused an Access token: ERR_JWT_CLAIM_VALIDATION_FAILED (aud)` for an AUD tag
+   that is not the application's.
 
 If Digdir's Entra setup only lets assigned users through ("Assignment required"), a colleague may be stopped at
 Microsoft's login instead. IT then gives them access to the Cloudflare app in Entra.

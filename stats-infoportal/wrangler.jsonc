@@ -21,7 +21,8 @@
 		// The altinn.info zone, where Cloudflare logs the traffic to info.altinn.no.
 		"ANALYTICS_ZONE_ID": "3cef290a437273486cd9b2bec2c118bf",
 		"ANALYTICS_HOST": "info.altinn.no",
-		// From the Access application for statistikk.altinn.no. If either is empty, the page answers 503 to everyone.
+		// From the Access application Besøksstatistikk, first made for stats.altinn.info, with its hostname changed to
+		// statistikk.altinn.no. If either is empty, the page answers 503 to everyone.
 		"ACCESS_TEAM_DOMAIN": "https://shiny-mouse-1e5c.cloudflareaccess.com",
 		"ACCESS_AUD": "4f1227bb7cfcf6a59a893593094230e335f593f77e631b7229a896af6ef8c167",
 		// The CMS's Delivery API, the same one the frontend reads, for the language versions of each page.

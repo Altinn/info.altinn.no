@@ -28,7 +28,10 @@ export async function checkAccess(request: Request, env: Env): Promise<AccessRes
 	try {
 		const { payload } = await jwtVerify(token, keys, { issuer: team, audience: env.ACCESS_AUD });
 		return { ok: true, email: typeof payload.email === 'string' ? payload.email : '' };
-	} catch {
+	} catch (error) {
+		// Says which check failed, such as an `aud` that is not ACCESS_AUD, without logging the token.
+		const { code, claim } = error as { code?: string; claim?: string };
+		console.warn(`Refused an Access token: ${code ?? 'unknown error'}${claim ? ` (${claim})` : ''}`);
 		return { ok: false, status: 403, reason: 'Innloggingen fra Cloudflare Access er ikke gyldig.' };
 	}
 }
