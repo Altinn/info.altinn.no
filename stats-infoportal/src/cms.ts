@@ -1,3 +1,5 @@
+import { chunks, ROWS_PER_STATEMENT } from './store';
+
 // Reads which addresses belong to the same page from the CMS's Delivery API, so the page views of a page's
 // language versions can be counted together.
 
@@ -5,7 +7,6 @@ const PAGE_SIZE = 500;
 // About 7,000 pages today take 15 requests; this stops a mistake from turning into a flood.
 const MAX_REQUESTS = 50;
 const PAUSE_MS = 500;
-const ROWS_PER_STATEMENT = 500;
 export const LANGUAGES = ['nb', 'nn', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
@@ -123,8 +124,3 @@ export async function syncPages(db: D1Database, config: CmsConfig, now: Date): P
 	return savePages(db, pages, now);
 }
 
-function chunks<T>(items: T[], size: number): T[][] {
-	const result: T[][] = [];
-	for (let i = 0; i < items.length; i += size) result.push(items.slice(i, i + size));
-	return result;
-}
