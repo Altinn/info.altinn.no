@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="nb">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Sider – Besøksstatistikk for info.altinn.no</title>
+		<link rel="stylesheet" href="/app.css" />
+		<script type="module" src="/app.js"></script>
+	</head>
+	<body>
+		<header class="page-header">
+			<div class="masthead">
+				<p class="site-name">Besøksstatistikk for info.altinn.no</p>
+				<nav class="menu" aria-label="Statistikken">
+					<a href="/" aria-current="page">Sider</a>
+					<a href="/trafikkilder">Trafikkilder</a>
+					<a href="/om-tallene">Om tallene</a>
+				</nav>
+			</div>
+			<h1>Sider</h1>
+			<p class="muted" id="coverage">Henter data …</p>
+		</header>
+
+		<main>
+			<form class="filters" id="filters" aria-label="Utvalg">
+				<label class="field">
+					<span>Periode</span>
+					<select id="preset">
+						<option value="7">Siste 7 dager</option>
+						<option value="30" selected>Siste 30 dager</option>
+						<option value="90">Siste 90 dager</option>
+						<option value="365">Siste 12 måneder</option>
+						<option value="ytd">Hittil i år</option>
+						<option value="all">Alt vi har</option>
+						<option value="custom">Velg datoer …</option>
+					</select>
+				</label>
+				<label class="field" id="from-field" hidden>
+					<span>Fra</span>
+					<input type="date" id="from" />
+				</label>
+				<label class="field" id="to-field" hidden>
+					<span>Til</span>
+					<input type="date" id="to" />
+				</label>
+				<fieldset class="field languages">
+					<legend>Språk</legend>
+					<div class="segments">
+						<label><input type="radio" name="lang" value="alle" checked /><span>Alle</span></label>
+						<label><input type="radio" name="lang" value="nb" /><span>Bokmål</span></label>
+						<label><input type="radio" name="lang" value="nn" /><span>Nynorsk</span></label>
+						<label><input type="radio" name="lang" value="en" /><span>Engelsk</span></label>
+					</div>
+				</fieldset>
+				<label class="toggle">
+					<input type="checkbox" id="bots" />
+					<span>Tell med roboter</span>
+				</label>
+			</form>
+
+			<p class="error" id="error" role="alert" hidden></p>
+
+			<section class="tiles" id="tiles" aria-live="polite"></section>
+
+			<section class="card" id="daily-card">
+				<div class="card-head">
+					<h2>Sidevisninger og besøk per dag</h2>
+					<a class="download" id="daily-csv" href="#">Last ned CSV</a>
+				</div>
+				<div class="chart" id="daily-chart"></div>
+				<p class="note" id="approx-note" hidden>
+					<span class="approx-key" aria-hidden="true"></span>
+					Grå bakgrunn: anslag. Cloudflare hadde tynnet ut dataene for disse dagene før de ble hentet, så tallene per side er
+					grove og sider med få besøk mangler. Totalene er gode anslag.
+				</p>
+				<details>
+					<summary>Vis som tabell</summary>
+					<div class="table-wrap"><table id="daily-table"></table></div>
+				</details>
+			</section>
+
+			<section class="card" id="explorer-card">
+				<div class="card-head">
+					<h2>Seksjoner og sider</h2>
+					<a class="download" id="explorer-csv" href="#">Last ned CSV</a>
+				</div>
+				<p class="muted">
+					Velg en seksjon for å se delene av den, eller en side for å se utviklingen for den. Tallene for en seksjon er alle
+					sidene i den lagt sammen.
+				</p>
+				<nav class="crumbs" aria-label="Hva som vises"><ol id="explorer-crumbs"></ol></nav>
+				<div class="chart" id="explorer-chart" hidden></div>
+				<details id="explorer-details" hidden>
+					<summary>Vis som tabell</summary>
+					<div class="table-wrap"><table id="explorer-daily-table"></table></div>
+				</details>
+				<p class="muted explorer-summary" id="explorer-summary"></p>
+				<button type="button" class="link-button" id="explorer-parts" hidden>▸ Vis delene av seksjonen</button>
+				<button type="button" class="link-button" id="explorer-language" hidden></button>
+				<div class="table-wrap"><table id="sections-table" class="numbers"></table></div>
+				<button type="button" class="more" id="sections-more" hidden>Vis alle</button>
+			</section>
+
+			<section class="card">
+				<div class="card-head">
+					<h2>Mest besøkte sider</h2>
+					<a class="download" id="pages-csv" href="#">Last ned CSV</a>
+				</div>
+				<label class="field search">
+					<span>Søk i adresser</span>
+					<input type="search" id="search" placeholder="for eksempel skjemaoversikt" autocomplete="off" />
+				</label>
+				<p class="muted" id="pages-summary"></p>
+				<div class="table-wrap"><table id="pages-table" class="numbers"></table></div>
+				<button type="button" class="more" id="pages-more" hidden>Vis flere</button>
+			</section>
+		</main>
+		<div class="tooltip" id="tooltip" role="status" hidden></div>
+	</body>
+</html>

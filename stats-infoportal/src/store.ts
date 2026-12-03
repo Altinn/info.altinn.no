@@ -1,7 +1,7 @@
 import type { DayCounts } from './analytics';
 
 // Rows go in as one JSON parameter per statement, since D1 allows only 100 bound parameters per query.
-const ROWS_PER_STATEMENT = 500;
+export const ROWS_PER_STATEMENT = 500;
 
 export async function collectedDays(db: D1Database, from: string): Promise<Set<string>> {
 	const { results } = await db
@@ -65,7 +65,7 @@ export function pagePath(path: string): string {
 	return last === '' || last.includes('.') ? path : `${path}/`;
 }
 
-function chunks<T>(items: T[], size: number): T[][] {
+export function chunks<T>(items: T[], size: number): T[][] {
 	const result: T[][] = [];
 	for (let i = 0; i < items.length; i += size) result.push(items.slice(i, i + size));
 	return result;
