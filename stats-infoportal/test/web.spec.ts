@@ -72,6 +72,11 @@ describe('access', () => {
 		expect(await response.text()).toContain('ikke satt opp');
 	});
 
+	it('takes the team domain with a trailing slash, and treats one that is not a URL as not configured', async () => {
+		expect((await get('/', { env: { ...accessEnv(), ACCESS_TEAM_DOMAIN: `${TEAM}/` }, jwt: await token() })).status).toBe(200);
+		expect((await get('/', { env: { ...accessEnv(), ACCESS_TEAM_DOMAIN: 'shiny-mouse' }, jwt: await token() })).status).toBe(503);
+	});
+
 	it('refuses requests that did not come through Cloudflare Access', async () => {
 		expect((await get('/')).status).toBe(401);
 		expect((await get('/api/coverage')).status).toBe(401);

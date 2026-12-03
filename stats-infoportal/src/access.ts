@@ -12,7 +12,7 @@ export async function checkAccess(request: Request, env: Env): Promise<AccessRes
 		return { ok: true, email: 'local-dev' };
 	}
 
-	const team = env.ACCESS_TEAM_DOMAIN.replace(/\/+$/, '');
+	const team = URL.canParse(env.ACCESS_TEAM_DOMAIN) ? new URL(env.ACCESS_TEAM_DOMAIN).origin : '';
 	if (!team || !env.ACCESS_AUD) {
 		return { ok: false, status: 503, reason: 'Cloudflare Access er ikke satt opp for denne siden ennå.' };
 	}
