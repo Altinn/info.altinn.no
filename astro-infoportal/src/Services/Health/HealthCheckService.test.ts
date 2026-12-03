@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runHealthCheck } from "./HealthCheckService";
 
 const ELASTICSEARCH_URL = "https://search.example.test";
 
@@ -8,17 +9,15 @@ function isElasticsearch(request: Request) {
 
 const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
 
-async function runHealthCheck() {
-  vi.resetModules();
-  const { env } = await import("cloudflare:workers");
-  env.UMBRACO_API_URL = "https://cms.example.test/";
-  env.ELASTICSEARCH_URL = ELASTICSEARCH_URL;
-  env.ELASTICSEARCH_API_KEY = "test-key";
-  const { GET } = await import("./health");
-  const response = await GET({
-    url: new URL("https://info.example.test/health"),
-  } as any);
-  return response.json();
+function checkHealth() {
+  return runHealthCheck("https://info.example.test", {
+    umbracoApiUrl: "https://cms.example.test/",
+    elasticsearch: {
+      url: ELASTICSEARCH_URL,
+      indexPrefix: "infoportal",
+      apiKey: "test-key",
+    },
+  });
 }
 
 function elasticsearchRequests() {
@@ -41,7 +40,7 @@ afterEach(() => {
 
 describe("health elasticsearch probe", () => {
   it("asks the cluster info endpoint with the API key instead of searching", async () => {
-    await runHealthCheck();
+    await checkHealth();
 
     const requests = elasticsearchRequests();
     expect(requests.map((request) => request.url)).toEqual([
@@ -64,7 +63,7 @@ describe("health elasticsearch probe", () => {
         : new Response("", { status: 503 }),
     );
 
-    const health = await runHealthCheck();
+    const health = await checkHealth();
 
     expect(health.entries.elasticsearch.status).toBe("Healthy");
   });
@@ -78,7 +77,7 @@ describe("health elasticsearch probe", () => {
         : new Response("", { status: 503 }),
     );
 
-    const health = await runHealthCheck();
+    const health = await checkHealth();
 
     expect(health.entries.elasticsearch.status).toBe("Unhealthy");
   });

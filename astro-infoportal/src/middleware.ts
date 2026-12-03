@@ -1,5 +1,6 @@
 import {defineMiddleware} from 'astro:middleware';
 import {CSP_POLICY, isPreviewPath, PREVIEW_CSP_POLICY} from '@utils/csp';
+import {logServerErrors} from '@utils/requestLog';
 
 /**
  * Adds defense-in-depth security headers to every response.
@@ -131,7 +132,7 @@ function applySecurityHeaders(response: Response, pathname: string): void {
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
-	const response = await next();
+	const response = await logServerErrors(context.request, next);
 	const pathname = context.url.pathname;
 
 	try {
