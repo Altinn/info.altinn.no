@@ -127,7 +127,7 @@ const linked = (where: string) =>
 	SELECT l.prefix || a.path, g.nb_path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id AND a.language = 'nb'
 		CROSS JOIN (${PREFIX_ROWS}) l
 		WHERE ${where} AND l.prefix || a.path NOT IN (SELECT path FROM page_addresses)`;
-const LINKED = `SELECT address FROM (${linked('g.nb_path IS NOT NULL')})`;
+export const LINKED_ADDRESSES = `SELECT address FROM (${linked('g.nb_path IS NOT NULL')})`;
 const linkedInto = (range: PathRange) =>
 	`SELECT a.path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id WHERE ${within('g.nb_path', range)}`;
 const bokmålIn = (range: PathRange) =>
@@ -158,7 +158,7 @@ function viewsTo(lang: LanguageChoice, range: PathRange | null, columns: string,
 			byDay(`p.path IN (${linkedInto(part)})`),
 			...shifted,
 			fallback(`p.path IN (${movedIn})`),
-			byDay(`${within('p.path', part)} AND p.path NOT IN (${LINKED})`),
+			byDay(`${within('p.path', part)} AND p.path NOT IN (${LINKED_ADDRESSES})`),
 		].join(' UNION ALL ');
 	}
 	// Bokmål is everything outside /nn/ and /en/, which is no range to look up.

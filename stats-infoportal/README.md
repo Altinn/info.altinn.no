@@ -31,6 +31,9 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
 - **`pages` and `page_addresses`** say which addresses are the same page in bokmål, nynorsk and English, from the
   CMS's Delivery API, so the page can count a page's language versions together. An address is kept after its page
   moves, so earlier page views still find the page.
+- **`redirect_lookups`** holds the addresses with page views that no page had, and what the CMS's redirect endpoint
+  answered for them. An answer that leads to a page also adds the address to `page_addresses`, as an earlier address
+  of that page.
 - **`sample_interval`** says how thinly Cloudflare had sampled the day when it was collected. It keeps 1 in about
   1.5 requests for recent days, and thins this to about 1 in 13 after about three weeks. Days collected that late, as
   the first run does for the oldest days, have reliable totals but rough per-page numbers, and pages with few views
@@ -50,10 +53,20 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
   To run the sync at another time, for example to watch it, add a cron trigger in the dashboard (Workers & Pages →
   `stats-infoportal` → Settings → Trigger events). Any schedule but the hourly one runs the sync, and the next deploy
   removes the extra trigger again.
+- **Looking up old addresses:** after the sync, it asks the CMS where the addresses with page views in the last 40
+  days that no page has lead now, as the frontend does before serving a page (`/api/redirect` at `CMS_API_URL`). This
+  catches pages that moved or were replaced before the sync first saw them: the CMS knows where their old addresses
+  lead from Skybrud Redirects, "Enkel adresse" and Umbraco's own record of moved pages. If the answer is an address of
+  a page, the old address counts under that page from then on, for every day. It asks about at most 100 addresses a
+  night, the most viewed first, one after the other with a pause between them: the first nights after a deploy catch
+  up on a few hundred, and after that a handful are new each night. An address is asked about again each week until
+  four weeks after it was first answered, or first asked if it never was, so a redirect that is added late or
+  corrected is picked up; after that, the answer stands. If the CMS gives the address to a page itself, the CMS
+  decides.
 - **Retrying:** if a day fails, the run reports an error in the Worker's logs and the next run tries again. Nothing
   is lost unless it keeps failing until Cloudflare drops the day, after 32 days.
 - **Never deleting:** the Worker never deletes rows. It only changes `pages` and the page an address points to, when
-  the CMS has changed.
+  the CMS has changed or a redirect is corrected within its four weeks.
 
 ### Looking at the data
 
@@ -92,7 +105,9 @@ With all languages, a page's nynorsk and English versions are counted under its 
 and the sections follow the bokmål structure. A page that is not published in nynorsk or English is still served
 under `/nn/` or `/en/` followed by its bokmål address, with the bokmål text, since the frontend drops the prefix for an
 address the CMS does not know. Those addresses count under the bokmål page too, unless the CMS gives the address to a
-page of its own. Other addresses the CMS does not know, such as old, mistyped or search addresses, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
+page of its own. An old address the CMS redirects to a page counts under that page, as described under "Looking up old
+addresses". Other addresses the CMS does not know, such as mistyped addresses or contact forms that are pages in the
+frontend only, stay under their own; at the top level, the ones under `/nn/` and `/en/` are shown as two rows of their own,
 which open as a section, with a link to that language's own pages. The search finds a page by any of the addresses
 counted under it, so `/en/help` finds the bokmål page its English version belongs to. With one language, only
 addresses starting with `/nn/`, `/en/` or neither count, without merging.
