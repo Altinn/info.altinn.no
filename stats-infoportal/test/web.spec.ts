@@ -452,6 +452,33 @@ describe('api', () => {
 				]);
 			});
 
+			it('tells whether a section has more than its own page, as the sections list does', async () => {
+				// Only views under /nn/ in front of the bokmål address give /news/ a part.
+				await env.DB.prepare(`INSERT INTO page_views VALUES ('2026-11-02', '/nn/news/x/', 1, 1, 1, 1)`).run();
+				const prefixes = ['/', '/hjelp/', '/hjelp/logg-inn/', '/hjelp/skjema/', '/news/', '/nn/', '/nn/hjelp/', '/en/', '/en/hjelp/', '/skjema-gammel/'];
+				const checked = [];
+				for (const lang of ['alle', 'nb', 'nn', 'en']) {
+					for (const [from, to] of [['2026-11-01', '2026-11-04'], ['2026-11-01', '2026-11-01'], ['2026-11-03', '2026-11-03']]) {
+						for (const prefix of prefixes) {
+							const query = `from=${from}&to=${to}&lang=${lang}&prefix=${encodeURIComponent(prefix)}`;
+							const { rows } = await (await authed(`/api/sections?${query}`)).json<{ rows: { path: string }[] }>();
+							const { hasParts } = await (await authed(`/api/has-parts?${query}`)).json<{ hasParts: boolean }>();
+							expect([lang, from, to, prefix, hasParts]).toEqual([lang, from, to, prefix, rows.some((r) => r.path !== prefix)]);
+							checked.push(hasParts);
+						}
+					}
+				}
+				expect(checked).toContain(true);
+				expect(checked).toContain(false);
+				const has = async (lang: string, prefix: string) =>
+					(await (await authed(`/api/has-parts?from=2026-11-01&to=2026-11-04&lang=${lang}&prefix=${encodeURIComponent(prefix)}`)).json<{ hasParts: boolean }>())
+						.hasParts;
+				expect(await has('alle', '/news/')).toBe(true);
+				expect(await has('alle', '/hjelp/logg-inn/')).toBe(false);
+				expect(await has('alle', '/')).toBe(true);
+				expect((await authed('/api/has-parts?from=2026-11-01&to=2026-11-04&prefix=hjelp')).status).toBe(400);
+			});
+
 			it('still counts them as nynorsk or English when one language is chosen', async () => {
 				expect(await paths('lang=en')).toEqual([
 					['/en/hjelp/gammel-innlogging/', 7],
@@ -525,6 +552,11 @@ describe('referrerCategory', () => {
 		['www.google.no', 'search'],
 		['no.search.yahoo.com', 'search'],
 		['www.bing.com', 'search'],
+		['com.google.android.googlequicksearchbox', 'search'],
+		['search.brave.com', 'search'],
+		['yandex.com', 'search'],
+		['www.yandex.no', 'search'],
+		['com.google.android.gm', 'other'],
 		['chatgpt.com', 'ai'],
 		['gemini.google.com', 'ai'],
 		['www.perplexity.ai', 'ai'],

@@ -35,8 +35,8 @@ const shareFormat = new Intl.NumberFormat('nb-NO', { style: 'percent', maximumSi
 
 const state = { coverage: null, from: '', to: '', bots: false, category: '', measure: 'andel', allHosts: false };
 let loadToken = 0;
-let lastRows = null;
-let lastDaily = null;
+// The answers keep the period they were asked for, so drawing them again cannot mix them with a newer choice.
+let last = null;
 
 const value = (r) => (state.bots ? r.views : r.human_views);
 // AI assistants are a small share for now, and "0 %" would read as none at all.
@@ -66,6 +66,8 @@ async function load() {
 	writeUrl();
 	setError('');
 	if (!state.from || !state.to || state.from > state.to) {
+		// The token drops an answer still on its way, so it will not end the loading itself.
+		for (const card of document.querySelectorAll('.card')) card.classList.remove('loading');
 		setError('Velg en fra-dato som er før til-datoen.');
 		return;
 	}
@@ -74,8 +76,7 @@ async function load() {
 		const period = { from: state.from, to: state.to };
 		const [hosts, daily] = await Promise.all([getJson('/api/referrers', period), getJson('/api/referrers/daily', period)]);
 		if (token !== loadToken) return;
-		lastRows = hosts.rows;
-		lastDaily = daily.rows;
+		last = { ...period, rows: hosts.rows, daily: daily.rows };
 		render();
 	} catch (error) {
 		if (token === loadToken) setError(`Kunne ikke hente tallene. ${error.message}`);
@@ -86,13 +87,13 @@ async function load() {
 
 function render() {
 	// Links from one page on the site to another are not a way in, so they are counted apart from the rest.
-	const rows = lastRows.filter((r) => r.category !== 'internal');
-	const internal = lastRows.filter((r) => r.category === 'internal').reduce((t, r) => t + value(r), 0);
+	const rows = last.rows.filter((r) => r.category !== 'internal');
+	const internal = last.rows.filter((r) => r.category === 'internal').reduce((t, r) => t + value(r), 0);
 	const total = rows.reduce((t, r) => t + value(r), 0);
 	renderCategories(rows, total, internal);
 	renderTrend();
 	renderHosts(rows, total);
-	const csv = { from: state.from, to: state.to, format: 'csv' };
+	const csv = { from: last.from, to: last.to, format: 'csv' };
 	if (state.category) csv.category = state.category;
 	$('referrers-csv').href = `/api/referrers?${new URLSearchParams(csv)}`;
 	$('trend-csv').href = `/api/referrers/daily?${new URLSearchParams(csv)}`;
@@ -161,7 +162,7 @@ function weekNumber(date) {
 // One point per day, or per week from Monday for long periods, with each category's page views from outside.
 function trendPoints(weekly) {
 	const points = new Map();
-	for (const r of lastDaily) {
+	for (const r of last.daily) {
 		if (r.category === 'internal') continue;
 		const key = weekly ? weekStart(r.date) : r.date;
 		let point = points.get(key);
@@ -178,8 +179,10 @@ function trendPoints(weekly) {
 }
 
 function renderTrend() {
-	const weekly = daysBetween(state.from, state.to) > WEEKS_AFTER_DAYS;
+	const { from, to } = last;
+	const weekly = daysBetween(from, to) > WEEKS_AFTER_DAYS;
 	const points = trendPoints(weekly);
+	const daysWithNumbers = new Map(points.map((p) => [p.date, p.days.size]));
 	const byShare = state.measure === 'andel';
 	const series = shownCategories().map((c) => ({
 		name: c.name,
@@ -187,26 +190,23 @@ function renderTrend() {
 		value: (p) => (byShare ? (p.total ? (p[c.key] ?? 0) / p.total : 0) : (p[c.key] ?? 0)),
 	}));
 	const format = byShare ? shareFormat.format : numberFormat.format;
-	const range = (monday) => {
-		const first = monday < state.from ? state.from : monday;
-		const last = addDays(monday, 6) > state.to ? state.to : addDays(monday, 6);
-		return { first, last, days: daysBetween(first, last) };
-	};
 	const weekName = (monday) => {
-		const { first, last, days } = range(monday);
-		const dates =
-			first === last ? fullDayFormat.format(asDate(last)) : `${dayFormat.format(asDate(first))}–${fullDayFormat.format(asDate(last))}`;
-		return `Uke ${weekNumber(monday)}, ${dates}${days < 7 ? ` (${days} av 7 dager)` : ''}`;
+		const first = monday < from ? from : monday;
+		const end = addDays(monday, 6) > to ? to : addDays(monday, 6);
+		const dates = first === end ? fullDayFormat.format(asDate(end)) : `${dayFormat.format(asDate(first))}–${fullDayFormat.format(asDate(end))}`;
+		// A week cut short by the period, or with days not collected, would otherwise read as a drop in traffic.
+		const days = daysWithNumbers.get(monday) ?? 0;
+		return `Uke ${weekNumber(monday)}, ${dates}${days > 0 && days < 7 ? ` (${days} av 7 dager har tall)` : ''}`;
 	};
 	const unit = weekly ? 'uke' : 'dag';
 	$('trend-summary').textContent =
 		(byShare ? `Hver kategoris andel av sidevisningene utenfra, per ${unit}.` : `Sidevisninger fra hver kategori, per ${unit}.`) +
 		(weekly ? ' Perioder over to måneder vises per uke, fra mandag til søndag, fordi det er mye mer trafikk på hverdager.' : '');
 	const weeks = [];
-	if (weekly) for (let w = weekStart(state.from); w <= state.to; w = addDays(w, 7)) weeks.push(w);
+	if (weekly) for (let w = weekStart(from); w <= to; w = addDays(w, 7)) weeks.push(w);
 	lineChart($('trend-chart'), {
-		from: state.from,
-		to: state.to,
+		from,
+		to,
 		...(weekly ? { dates: weeks, xLabel: (w) => `uke ${weekNumber(w)}`, tipLabel: weekName } : {}),
 		rows: points,
 		series,
@@ -260,7 +260,7 @@ function setCategory(category) {
 	state.allHosts = false;
 	$('category').value = category;
 	writeUrl();
-	if (lastRows) render();
+	if (last) render();
 }
 
 async function start() {
@@ -270,17 +270,25 @@ async function start() {
 		$('category').append(option);
 	}
 	readUrl();
-	const started = await startPeriod(state, () => {
-		state.allHosts = false;
-		load();
-	});
+	const started = await startPeriod(
+		state,
+		() => {
+			state.allHosts = false;
+			load();
+		},
+		// The answers have the numbers with and without bots, so changing it needs no new ones.
+		() => {
+			writeUrl();
+			if (last) render();
+		},
+	);
 	if (!started) return;
 	$('category').addEventListener('change', () => setCategory($('category').value));
 	for (const radio of document.querySelectorAll('input[name="measure"]')) {
 		radio.addEventListener('change', () => {
 			state.measure = radio.value;
 			writeUrl();
-			if (lastDaily) renderTrend();
+			if (last) renderTrend();
 		});
 	}
 	$('hosts-more').addEventListener('click', () => {
@@ -290,7 +298,7 @@ async function start() {
 	let resizeTimer;
 	window.addEventListener('resize', () => {
 		clearTimeout(resizeTimer);
-		resizeTimer = setTimeout(() => lastRows && render(), 150);
+		resizeTimer = setTimeout(() => last && render(), 150);
 	});
 	await load();
 }

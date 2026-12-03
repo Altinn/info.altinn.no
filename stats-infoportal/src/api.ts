@@ -41,6 +41,11 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 					? csvResponse(`seksjoner_${from}_${to}.csv`, SECTION_COLUMNS, rows)
 					: json({ from, to, prefix, rows });
 			}
+			case '/api/has-parts': {
+				const { from, to } = period(url);
+				const prefix = url.searchParams.get('prefix') ?? '/';
+				return json({ from, to, prefix, hasParts: await hasParts(env.DB, from, to, language(url), prefix) });
+			}
 			case '/api/referrers': {
 				const { from, to } = period(url);
 				const category = referrerCategoryParam(url);
@@ -108,13 +113,12 @@ function onlyLanguage(lang: Language): string {
 
 // Paths in the range ?3 to ?4: one path, or a section.
 function within(column: string, range: PathRange): string {
-	return range.prefix === undefined ? `${column} = ?3` : `${column} >= ?3 AND ${column} < ?4`;
+	if (range.prefix === undefined) return `${column} = ?3`;
+	return `${column} ${range.belowPrefix ? '>' : '>='} ?3 AND ${column} < ?4`;
 }
 
-// All languages together count each address under its page's bokmål address, from the CMS, so a page's language
-// versions add up; addresses the CMS does not link to a bokmål address keep their own. A page that is not published
-// in nynorsk or English is still served under /nn/ or /en/ followed by its bokmål address, with the bokmål text: the
-// frontend drops the prefix for an address the CMS does not know. Those addresses count under the bokmål page too.
+// The frontend serves a page missing in nynorsk or English under /nn/ or /en/ plus its bokmål address, with the
+// bokmål text, so all languages together count those addresses under the bokmål page.
 const PREFIXES = ['/nn', '/en'];
 const PREFIX_ROWS = PREFIXES.map((p) => `SELECT '${p}' AS prefix`).join(' UNION ALL ');
 const linked = (where: string) =>
@@ -129,15 +133,16 @@ const linkedInto = (range: PathRange) =>
 const bokmålIn = (range: PathRange) =>
 	`SELECT a.path FROM pages g JOIN page_addresses a ON a.page_id = g.page_id AND a.language = 'nb' WHERE ${within('g.nb_path', range)}`;
 
-// The page views in the period (?1 to ?2) that count toward the range, as the given columns grouped by `group`.
+// The page views in the period (?1 to ?2) that count toward the range, as the given columns grouped by `group`, or
+// ungrouped without it.
 // A page or section is read one collected day at a time, so SQLite looks its addresses up by the primary key
 // (date, path) instead of reading every address in the period; CROSS JOIN keeps the days as the outer loop.
-function viewsTo(lang: LanguageChoice, range: PathRange | null, columns: string, group: string): string {
-	const period = (where: string) =>
-		`SELECT ${columns} FROM page_views WHERE date BETWEEN ?1 AND ?2${where && ` AND ${where}`} GROUP BY ${group}`;
+function viewsTo(lang: LanguageChoice, range: PathRange | null, columns: string, group?: string): string {
+	const groupBy = group ? ` GROUP BY ${group}` : '';
+	const period = (where: string) => `SELECT ${columns} FROM page_views WHERE date BETWEEN ?1 AND ?2${where && ` AND ${where}`}${groupBy}`;
 	const byDay = (where: string) =>
-		`SELECT ${columns} FROM (SELECT p.* FROM collected_days d CROSS JOIN page_views p ON p.date = d.date AND ${where} WHERE d.date BETWEEN ?1 AND ?2) GROUP BY ${group}`;
-	const part = range === null || range.prefix === '/' ? null : range;
+		`SELECT ${columns} FROM (SELECT p.* FROM collected_days d CROSS JOIN page_views p ON p.date = d.date AND ${where} WHERE d.date BETWEEN ?1 AND ?2)${groupBy}`;
+	const part = range === null || (range.prefix === '/' && !range.belowPrefix) ? null : range;
 	if (lang === 'alle') {
 		if (part === null) return period('');
 		// Looking up /nn/ and /en/ before every bokmål address in a large section would take thousands of lookups a day
@@ -175,6 +180,7 @@ interface PathRange {
 	to: string;
 	// Set for a section: the part of the path before what is grouped.
 	prefix?: string;
+	belowPrefix?: boolean;
 }
 
 // A section is every path that starts with its prefix. Paths end in '/', so ending the range just below the next
@@ -230,17 +236,18 @@ interface PageRow {
 	human_visits: number;
 }
 
+const order = (withBots: boolean) => (withBots ? 'views DESC, human_views DESC' : 'human_views DESC, views DESC');
+
 // The search matches the address a page is counted under and, for all languages together, the addresses counted
 // under it, so a nynorsk or English address is found by its own address too.
 async function pages(db: D1Database, from: string, to: string, lang: LanguageChoice, search: string, withBots: boolean, limit?: number) {
-	const order = withBots ? 'views DESC, human_views DESC' : 'human_views DESC, views DESC';
 	const { results } = await db
 		.prepare(
 			`SELECT path, ${SUMS}, COUNT(*) OVER () AS total
 			FROM (${viewsByAddress(lang, null)})
 			GROUP BY path
 			HAVING ?5 = '' OR instr(lower(path), lower(?5)) > 0 OR MAX(instr(lower(address), lower(?5))) > 0
-			ORDER BY ${order}, path ${limit === undefined ? '' : 'LIMIT ?6'}`,
+			ORDER BY ${order(withBots)}, path ${limit === undefined ? '' : 'LIMIT ?6'}`,
 		)
 		.bind(from, to, null, null, search, ...(limit === undefined ? [] : [limit]))
 		.all<PageRow & { total: number }>();
@@ -255,7 +262,6 @@ interface SectionRow extends PageRow {
 // One row per part of the section one level down: a subsection with all its pages, a single page, or the
 // section's own page, which has the prefix as its path.
 async function sections(db: D1Database, from: string, to: string, lang: LanguageChoice, range: PathRange, withBots: boolean): Promise<SectionRow[]> {
-	const order = withBots ? 'views DESC, human_views DESC' : 'human_views DESC, views DESC';
 	const { results } = await db
 		.prepare(
 			`WITH p AS (
@@ -264,13 +270,23 @@ async function sections(db: D1Database, from: string, to: string, lang: Language
 				GROUP BY path
 			)
 			SELECT substr(?3, 1, ?5 - 1) || CASE instr(rest, '/') WHEN 0 THEN rest ELSE substr(rest, 1, instr(rest, '/')) END AS path,
-				SUM(views) AS views, SUM(visits) AS visits, SUM(human_views) AS human_views, SUM(human_visits) AS human_visits,
-				COUNT(*) AS pages, MAX(instr(rest, '/') BETWEEN 1 AND length(rest) - 1) AS section
-			FROM p GROUP BY 1 ORDER BY ${order}, path`,
+				${SUMS}, COUNT(*) AS pages, MAX(instr(rest, '/') BETWEEN 1 AND length(rest) - 1) AS section
+			FROM p GROUP BY 1 ORDER BY ${order(withBots)}, path`,
 		)
 		.bind(from, to, range.from, range.to, (range.prefix ?? range.from).length + 1)
 		.all<SectionRow>();
 	return results;
+}
+
+// Whether sections() would give more than the prefix's own page. Nothing is grouped, so SQLite stops at the first
+// page view below the prefix instead of summing the whole section.
+async function hasParts(db: D1Database, from: string, to: string, lang: LanguageChoice, prefix: string): Promise<boolean> {
+	const range = { ...sectionRange(prefix), belowPrefix: true };
+	const row = await db
+		.prepare(`SELECT EXISTS (${viewsTo(lang, range, '1')}) AS found`)
+		.bind(from, to, range.from, range.to)
+		.first<{ found: number }>();
+	return Boolean(row?.found);
 }
 
 function referrerCategoryParam(url: URL): ReferrerCategory | null {

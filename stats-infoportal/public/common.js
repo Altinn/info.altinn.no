@@ -96,9 +96,9 @@ export function replaceUrl(params) {
 	updateMenu();
 }
 
-// Reads which days there are numbers for and sets up the period and bots filters, which call onChange. Answers false
-// when there are no numbers to show.
-export async function startPeriod(state, onChange) {
+// Reads which days there are numbers for and sets up the period and bots filters, which call onChange, or onBots for
+// the bots filter when given. Answers false when there are no numbers to show.
+export async function startPeriod(state, onChange, onBots = onChange) {
 	try {
 		state.coverage = await getJson('/api/coverage', {});
 	} catch (error) {
@@ -125,7 +125,7 @@ export async function startPeriod(state, onChange) {
 	for (const input of [$('preset'), $('from'), $('to')]) input.addEventListener('change', changed);
 	$('bots').addEventListener('change', () => {
 		state.bots = $('bots').checked;
-		onChange();
+		onBots();
 	});
 	$('filters').addEventListener('submit', (event) => event.preventDefault());
 	return true;

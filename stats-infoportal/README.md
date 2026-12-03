@@ -109,8 +109,8 @@ Every chart has a table under it, and every list can be downloaded as CSV with s
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
 
 The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. `common.js` has what the parts share. The data comes from `/api/coverage`,
-`/api/daily`, `/api/sections`, `/api/pages`, `/api/referrers` and `/api/referrers/daily` (see `src/api.ts`), which take `from` and `to` as `YYYY-MM-DD`, and
-`format=csv` for the download. `/api/referrers` and `/api/referrers/daily`, its sums per day and category, also take
+`/api/daily`, `/api/sections`, `/api/has-parts`, `/api/pages`, `/api/referrers` and `/api/referrers/daily` (see `src/api.ts`), which take `from` and `to` as
+`YYYY-MM-DD`, and `format=csv` for the download. `/api/has-parts` tells whether a section has anything but its own page, without summing it. `/api/referrers` and `/api/referrers/daily`, its sums per day and category, also take
 `category`.
 
 ### Who gets in

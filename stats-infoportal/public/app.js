@@ -39,7 +39,10 @@ const state = { coverage: null, from: '', to: '', bots: false, lang: 'alle', sea
 let loadToken = 0;
 let explorerToken = 0;
 let pagesToken = 0;
-let lastDaily = [];
+// The site's numbers per day and the pages list keep the period and language they were asked for, so the list's shares
+// are only drawn against the site total of the same period.
+let lastDaily = null;
+let lastPages = null;
 let lastExplorer = null;
 
 // ---------- data ----------
@@ -82,6 +85,8 @@ async function loadAll() {
 	writeUrl();
 	setError('');
 	if (!state.from || !state.to || state.from > state.to) {
+		// The tokens drop the answers still on their way, so they will not end the loading themselves.
+		for (const el of document.querySelectorAll('.loading')) el.classList.remove('loading');
 		setError('Velg en fra-dato som er før til-datoen.');
 		return;
 	}
@@ -93,13 +98,15 @@ async function loadAll() {
 		const [daily, prev, pages, explorer] = await Promise.all([
 			getJson('/api/daily', period),
 			previous.from >= state.coverage.first ? getJson('/api/daily', previous) : null,
-			getJson('/api/pages', pageParams()),
+			pagesData(),
 			explorerData(currentView()),
 		]);
 		if (token !== loadToken) return;
 		renderTiles(daily.rows, prev && prev.rows.length === length ? prev.rows : null, length);
-		renderDaily(daily.rows);
+		renderDaily({ ...daily, lang: period.lang });
+		// A newer search may have drawn the list before this period's site total was here to share it out by.
 		if (pagesAt === pagesToken) renderPages(pages);
+		else if (lastPages) renderPages(lastPages);
 		if (explorerAt === explorerToken) renderExplorer(explorer);
 		setDownloads();
 	} catch (error) {
@@ -118,11 +125,18 @@ function pageParams(extra = {}) {
 	return { from: state.from, to: state.to, lang: state.lang, q: state.search, sort: state.bots ? 'all' : 'human', limit: state.limit, ...extra };
 }
 
+async function pagesData() {
+	const params = pageParams();
+	return { ...(await getJson('/api/pages', params)), lang: params.lang };
+}
+
+const samePeriod = (a, b) => a.from === b.from && a.to === b.to && a.lang === b.lang;
+
 async function loadPages(failure) {
 	const token = ++pagesToken;
 	writeUrl();
 	try {
-		const pages = await getJson('/api/pages', pageParams());
+		const pages = await pagesData();
 		if (token !== pagesToken) return;
 		renderPages(pages);
 		setDownloads();
@@ -153,9 +167,9 @@ async function explorerData(view) {
 	if (page) {
 		const [daily, parts] = await Promise.all([
 			getJson('/api/daily', { from, to, lang, path: page }),
-			page.endsWith('/') ? getJson('/api/sections', { from, to, lang, prefix: page }) : null,
+			page.endsWith('/') ? getJson('/api/has-parts', { from, to, lang, prefix: page }) : null,
 		]);
-		return { view, daily: daily.rows, list: null, hasParts: Boolean(parts?.rows.some((r) => r.path !== page)) };
+		return { view, daily: daily.rows, list: null, hasParts: Boolean(parts?.hasParts) };
 	}
 	const [list, daily] = await Promise.all([
 		getJson('/api/sections', { from, to, lang, prefix: section, sort: bots ? 'all' : 'human' }),
@@ -236,14 +250,15 @@ const lineSeries = () => [
 	{ name: 'Besøk', color: 'var(--series-2)', value: visits },
 ];
 
-function renderDaily(rows) {
-	lastDaily = rows;
+function renderDaily(daily) {
+	lastDaily = daily;
+	const { from, to, rows } = daily;
 	lineChart($('daily-chart'), {
-		from: state.from,
-		to: state.to,
+		from,
+		to,
 		rows,
 		series: lineSeries(),
-		label: `Sidevisninger og besøk per dag fra ${fullDayFormat.format(asDate(state.from))} til ${fullDayFormat.format(asDate(state.to))}. Tallene står i tabellen under.`,
+		label: `Sidevisninger og besøk per dag fra ${fullDayFormat.format(asDate(from))} til ${fullDayFormat.format(asDate(to))}. Tallene står i tabellen under.`,
 	});
 	$('approx-note').hidden = !rows.some((r) => r.approximate);
 	dailyTable($('daily-table'), rows);
@@ -262,8 +277,10 @@ function dailyTable(table, rows) {
 	);
 }
 
-function renderPages({ rows, total }) {
-	const all = lastDaily.reduce((t, r) => t + views(r), 0);
+function renderPages(pages) {
+	lastPages = pages;
+	const { rows, total } = pages;
+	const all = lastDaily && samePeriod(lastDaily, pages) ? lastDaily.rows.reduce((t, r) => t + views(r), 0) : 0;
 	$('pages-summary').textContent =
 		total === 0
 			? state.search
@@ -451,7 +468,7 @@ async function start() {
 	window.addEventListener('resize', () => {
 		clearTimeout(resizeTimer);
 		resizeTimer = setTimeout(() => {
-			renderDaily(lastDaily);
+			if (lastDaily) renderDaily(lastDaily);
 			if (lastExplorer) renderExplorer(lastExplorer);
 		}, 150);
 	});
