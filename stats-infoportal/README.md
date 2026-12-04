@@ -123,7 +123,14 @@ own. The CSV has them in a category of their own.
 Every chart has a table under it, and every list can be downloaded as CSV with semicolons, which Excel with Norwegian
 settings opens in columns. The filters are kept in the address, so a link shows the same view.
 
-The files are in `public/`: plain HTML, CSS and JavaScript, with no build step. `common.js` has what the parts share. The data comes from `/api/coverage`,
+The files are in `public/`: plain HTML, CSS and JavaScript. `common.js` has what the parts share. The page uses
+[Designsystemet](https://designsystemet.no), with its default theme, like the frontend: its components are its CSS
+classes on plain HTML, and its script adds their behaviour, such as linking a label to its field.
+`scripts/copy-designsystemet.mjs` copies its CSS, theme and script from `node_modules` into `public/designsystemet/`,
+which Git ignores. Wrangler runs it before `wrangler dev` and `wrangler deploy` (`build` in `wrangler.jsonc`), so
+`pnpm install` is all that is needed first. The font, Inter, comes from Altinn's CDN, which the Content Security Policy
+allows for that alone. `app.css` lays out the page with Designsystemet's tokens, and has the charts' own colours, since
+the theme has too few that are not for status. The data comes from `/api/coverage`,
 `/api/daily`, `/api/sections`, `/api/has-parts`, `/api/pages`, `/api/referrers` and `/api/referrers/daily` (see `src/api.ts`), which take `from` and `to` as
 `YYYY-MM-DD`, and `format=csv` for the download. `/api/has-parts` tells whether a section has anything but its own page, without summing it. `/api/referrers` and `/api/referrers/daily`, its sums per day and category, also take
 `category`.

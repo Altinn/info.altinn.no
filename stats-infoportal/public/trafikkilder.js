@@ -133,18 +133,25 @@ function renderCategories(rows, total, internal) {
 		bar.append(block);
 	}
 	// Choosing a category in the legend chooses it for the whole page; choosing it again shows them all.
-	const legend = el('ul', 'legend');
+	const legend = el('div', 'chips');
+	legend.setAttribute('role', 'group');
+	legend.setAttribute('aria-label', 'Velg kategori');
 	for (const c of byCategory) {
-		const item = el('li');
+		const chip = el('label', 'ds-chip');
+		const input = el('input', 'ds-input');
+		input.type = 'checkbox';
+		input.value = c.key;
+		input.checked = state.category === c.key;
+		input.addEventListener('change', () => {
+			setCategory(input.checked ? c.key : '');
+			// The legend is drawn anew, so focus goes to the same chip in the new one.
+			container.querySelector(`input[value="${c.key}"]`)?.focus();
+		});
 		const key = el('span', 'key-box');
 		key.style.background = c.color;
-		const button = el('button', 'link-button', `${c.name}: ${numberFormat.format(c.value)}`);
-		button.type = 'button';
-		button.setAttribute('aria-pressed', String(state.category === c.key));
-		button.title = state.category === c.key ? 'Vis alle kategoriene' : `Vis bare ${c.name}`;
-		button.addEventListener('click', () => setCategory(state.category === c.key ? '' : c.key));
-		item.append(key, button);
-		legend.append(item);
+		key.setAttribute('aria-hidden', 'true');
+		chip.append(input, key, `${c.name}: ${numberFormat.format(c.value)}`);
+		legend.append(chip);
 	}
 	container.append(legend);
 }

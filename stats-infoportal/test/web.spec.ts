@@ -104,9 +104,9 @@ describe('access', () => {
 
 	it('serves each part of the page at its address in the menu, only with a valid token', async () => {
 		for (const [path, heading] of [
-			['/', '<h1>Sider</h1>'],
-			['/trafikkilder', '<h1>Trafikkilder</h1>'],
-			['/om-tallene', '<h1>Om tallene</h1>'],
+			['/', '<h1 class="ds-heading" data-size="lg">Sider</h1>'],
+			['/trafikkilder', '<h1 class="ds-heading" data-size="lg">Trafikkilder</h1>'],
+			['/om-tallene', '<h1 class="ds-heading" data-size="lg">Om tallene</h1>'],
 		]) {
 			const page = await authed(path);
 			expect(page.status).toBe(200);
@@ -114,6 +114,9 @@ describe('access', () => {
 			const html = await page.text();
 			expect(html).toContain(heading);
 			expect(html).toContain(`<a href="${path}" aria-current="page">`);
+			for (const file of ['/designsystemet/designsystemet.css', '/designsystemet/theme.css', '/designsystemet/designsystemet.js']) {
+				expect(html).toContain(`"${file}"`);
+			}
 			expect((await get(path)).status).toBe(401);
 		}
 		expect((await authed('/common.js')).status).toBe(200);

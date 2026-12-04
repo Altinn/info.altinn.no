@@ -66,14 +66,43 @@ function readUrl() {
 	state.search = $('search').value.trim();
 }
 
-function writeUrl() {
+function urlParams(section = state.section, page = state.page) {
 	const params = new URLSearchParams();
 	writePeriod(params, state);
 	if (state.lang !== 'alle') params.set('sprak', state.lang);
 	if (state.search) params.set('sok', state.search);
-	if (state.page) params.set('side', state.page);
-	else if (state.section !== ROOTS[state.lang]) params.set('seksjon', state.section);
-	replaceUrl(params);
+	if (page) params.set('side', page);
+	else if (section !== ROOTS[state.lang]) params.set('seksjon', section);
+	return params;
+}
+
+function writeUrl() {
+	replaceUrl(urlParams());
+}
+
+function viewHref(section, page) {
+	const query = urlParams(section, page).toString();
+	return query ? `?${query}` : location.pathname;
+}
+
+// A real link, so a section or page can be opened in a new tab, that opens it in place on an ordinary click.
+function viewLink(content, section, page, title) {
+	const link = el('a', 'ds-link');
+	link.append(content);
+	if (title) link.title = title;
+	// The filters may have changed since the link was drawn, so the address is filled in when it is about to be used.
+	const update = () => {
+		link.href = viewHref(section, page);
+	};
+	update();
+	link.addEventListener('pointerdown', update);
+	link.addEventListener('focus', update);
+	link.addEventListener('click', (event) => {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		select(section, page);
+	});
+	return link;
 }
 
 // ---------- loading ----------
@@ -200,7 +229,7 @@ async function select(section, page) {
 	}
 }
 const openSection = (prefix) => select(prefix, null);
-const openPage = (path) => select(parentSection(path), path);
+const pageLink = (content, path, title) => viewLink(content, parentSection(path), path, title);
 
 function setDownloads() {
 	const params = (extra = {}) => new URLSearchParams({ from: state.from, to: state.to, lang: state.lang, format: 'csv', ...extra });
@@ -229,15 +258,20 @@ function renderTiles(rows, previousRows, length) {
 	const container = $('tiles');
 	container.replaceChildren(
 		...tiles.map((t) => {
-			const tile = el('div', 'tile');
-			tile.append(el('div', 'tile-label', t.label), el('div', 'tile-value', numberFormat.format(t.value)));
+			const tile = el('div', 'ds-card tile');
+			tile.dataset.color = 'neutral';
+			tile.append(el('p', 'tile-label', t.label), el('p', 'tile-value', numberFormat.format(t.value)));
 			let delta = '';
+			let direction = '';
 			if (collected < length) delta = `${collected} av ${length} dager har tall`;
 			else if (t.previous) {
 				const change = (t.value - t.previous) / t.previous;
+				direction = change >= 0 ? 'up' : 'down';
 				delta = `${change >= 0 ? '+' : '−'}${percentFormat.format(Math.abs(change))} mot de ${length} dagene før`;
 			} else delta = 'Ingen tall for perioden før å sammenligne med';
-			tile.append(el('div', 'tile-delta', delta));
+			const deltaLine = el('p', 'tile-delta', delta);
+			if (direction) deltaLine.dataset.direction = direction;
+			tile.append(deltaLine);
 			return tile;
 		}),
 	);
@@ -293,12 +327,7 @@ function renderPages(pages) {
 		...rows.map((r, i) => {
 			const tr = document.createElement('tr');
 			const pathCell = el('td', 'path');
-			const button = el('button', 'link-button');
-			button.append(breakablePath(r.path));
-			button.type = 'button';
-			button.title = 'Vis utviklingen for denne siden';
-			button.addEventListener('click', () => openPage(r.path));
-			pathCell.append(button);
+			pathCell.append(pageLink(breakablePath(r.path), r.path, 'Vis utviklingen for denne siden'));
 			tr.append(
 				el('td', 'rank num', String(i + 1)),
 				pathCell,
@@ -331,15 +360,13 @@ function renderExplorer(data) {
 		...steps.map((step, i) => {
 			const item = el('li');
 			if (i < steps.length - 1) {
-				const button = el('button', 'link-button', step.name);
-				button.type = 'button';
-				button.addEventListener('click', () => openSection(step.section));
-				item.append(button);
+				item.append(viewLink(step.name, step.section, null));
 			} else {
-				const name = el('span', 'crumb-current', step.name);
-				name.setAttribute('aria-current', 'location');
-				item.append(name);
-				if (page) item.append(el('span', 'crumb-kind', 'side'));
+				const link = el('a', 'ds-link', step.name);
+				link.href = viewHref(view.section, page);
+				link.setAttribute('aria-current', 'page');
+				item.append(link);
+				if (page) item.append(el('span', 'ds-tag crumb-kind', 'side'));
 			}
 			return item;
 		}),
@@ -364,7 +391,7 @@ function renderExplorer(data) {
 		$('explorer-language').textContent = unlinked.all;
 		$('explorer-language').onclick = () => setLanguage(unlinked.lang);
 	}
-	$('explorer-parts').textContent = page === root ? '▸ Vis hele nettstedet' : '▸ Vis delene av seksjonen';
+	$('explorer-parts').textContent = page === root ? 'Vis hele nettstedet' : 'Vis delene av seksjonen';
 
 	const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
 	if (page) {
@@ -391,25 +418,19 @@ function renderExplorer(data) {
 		...shown.map((r) => {
 			const tr = document.createElement('tr');
 			const nameCell = el('td', 'path');
-			const button = el('button', 'link-button');
-			button.type = 'button';
 			if (r.unlinked) {
 				tr.className = 'unlinked';
-				button.append(r.unlinked.name);
-				button.title = 'Vis adressene som ikke er koblet til en bokmålsside';
-				button.addEventListener('click', () => openSection(r.unlinked.path));
+				nameCell.append(viewLink(r.unlinked.name, r.unlinked.path, null, 'Vis adressene som ikke er koblet til en bokmålsside'));
 			} else if (r.section) {
 				const chevron = el('span', 'chevron', '›');
 				chevron.setAttribute('aria-hidden', 'true');
-				button.append(breakablePath(r.path.slice(current.length)), chevron);
-				button.title = `Vis delene av ${r.path}`;
-				button.addEventListener('click', () => openSection(r.path));
+				const name = document.createDocumentFragment();
+				name.append(breakablePath(r.path.slice(current.length)), chevron);
+				nameCell.append(viewLink(name, r.path, null, `Vis delene av ${r.path}`));
 			} else {
-				button.append(r.path === current ? (current === root ? 'Forsiden' : 'Seksjonens egen side') : breakablePath(r.path.slice(current.length) || r.path));
-				button.title = `Vis utviklingen for ${r.path}`;
-				button.addEventListener('click', () => openPage(r.path));
+				const name = r.path === current ? (current === root ? 'Forsiden' : 'Seksjonens egen side') : breakablePath(r.path.slice(current.length) || r.path);
+				nameCell.append(pageLink(name, r.path, `Vis utviklingen for ${r.path}`));
 			}
-			nameCell.append(button);
 			tr.append(
 				nameCell,
 				labelled(el('td', 'num', numberFormat.format(views(r))), 'Sidevisninger'),
