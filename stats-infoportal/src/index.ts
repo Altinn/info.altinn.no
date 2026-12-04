@@ -20,7 +20,9 @@ const MAX_DAYS_PER_RUN = 5;
 const COLLECT_CRON = '30 * * * *';
 
 const SECURITY_HEADERS = {
-	'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+	// Altinn's CDN serves Inter, the font of Designsystemet's theme.
+	'Content-Security-Policy':
+		"default-src 'self'; style-src 'self' https://altinncdn.no; font-src https://altinncdn.no; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'no-referrer',
 };

@@ -165,3 +165,6 @@ dist
 .env*
 !.env.example
 .wrangler/
+
+# Copied from node_modules by scripts/copy-designsystemet.mjs
+public/designsystemet/

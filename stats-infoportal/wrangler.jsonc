@@ -30,6 +30,10 @@
 		// Set to "true" in .dev.vars to skip the Access check, and then only on localhost.
 		"LOCAL_DEV": "false"
 	},
+	// Copies Designsystemet from node_modules into public/, before `wrangler dev` and `wrangler deploy`.
+	"build": {
+		"command": "node scripts/copy-designsystemet.mjs"
+	},
 	"assets": {
 		"directory": "./public",
 		"binding": "ASSETS",
