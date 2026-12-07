@@ -20,7 +20,7 @@ export class SiteimproveApi {
         return response.json();
     }
 
-    version() { return this.request("version"); }
+    settings() { return this.request("settings"); }
     pageUrl(id, culture, signal) {
         const query = culture ? "?culture=" + encodeURIComponent(culture) : "";
         return this.request("document/" + encodeURIComponent(id) + "/url" + query, signal);

@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Infoportal.Cms.Hosting.Services;
 using Infoportal.Cms.Siteimprove.Models;
 using Infoportal.Cms.Siteimprove.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -22,22 +23,27 @@ public class SiteimproveController : ManagementApiControllerBase
     private readonly SiteimprovePageUrlService _pageUrlService;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly IAuthorizationService _authorizationService;
+    private readonly EnvironmentResolver _environmentResolver;
 
     public SiteimproveController(
         SiteimprovePageUrlService pageUrlService,
         IUmbracoVersion umbracoVersion,
-        IAuthorizationService authorizationService)
+        IAuthorizationService authorizationService,
+        EnvironmentResolver environmentResolver)
     {
         _pageUrlService = pageUrlService;
         _umbracoVersion = umbracoVersion;
         _authorizationService = authorizationService;
+        _environmentResolver = environmentResolver;
     }
 
-    [HttpGet("version")]
+    [HttpGet("settings")]
     [MapToApiVersion("1.0")]
-    [ProducesResponseType(typeof(SiteimproveUmbracoVersion), StatusCodes.Status200OK)]
-    [EndpointSummary("The Umbraco version, which the Siteimprove Content Assistant reports as its platform.")]
-    public IActionResult Version() => Ok(new SiteimproveUmbracoVersion(_umbracoVersion.Version.ToString()));
+    [ProducesResponseType(typeof(SiteimproveSettings), StatusCodes.Status200OK)]
+    [EndpointSummary("What the Siteimprove Content Assistant needs to start, and where its findings come from.")]
+    public IActionResult Settings() => Ok(new SiteimproveSettings(
+        _umbracoVersion.Version.ToString(),
+        _pageUrlService.SourceHost(_environmentResolver.EnvironmentName)));
 
     [HttpGet("document/{id:guid}/url")]
     [MapToApiVersion("1.0")]

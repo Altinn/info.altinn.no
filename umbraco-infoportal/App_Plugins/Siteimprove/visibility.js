@@ -26,3 +26,20 @@ export function setWorkspaceModalVisibility(modals) {
     document.documentElement.toggleAttribute(MODAL_ATTRIBUTE,
         !!workspace && workspace.data?.entityType !== "document");
 }
+
+// Outside prod, the findings are about the public site's page at the same path, not this environment's. The
+// launcher is Siteimprove's markup in this document, so it can be marked, while the panel is their cross-origin iframe.
+export function setSourceLabel(host) {
+    document.querySelector("style[data-siteimprove-source]")?.remove();
+    if (!host) return;
+    const style = document.createElement("style");
+    style.dataset.siteimproveSource = "";
+    style.textContent = `html .si-toggle-container .si-smallbox { box-shadow: 0 0 0 3px #d97706, 0 1px 3px #00000080; }
+        html .si-toggle-container::after {
+            content: ${JSON.stringify("Fra " + host)};
+            position: absolute; top: 100%; right: 0; margin-top: 6px; padding: 1px 6px; white-space: nowrap;
+            font: 600 11px/16px Helvetica Neue, Helvetica, Arial, sans-serif; color: #7c2d12;
+            background: #fff7ed; border: 1px solid #d97706; border-radius: 8px; pointer-events: none;
+        }`;
+    document.head.appendChild(style);
+}
