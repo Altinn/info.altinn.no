@@ -36,6 +36,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `PropertyConversions/` | Turns stored property values (rich text, block lists) into the JSON Astro gets |
 | `ContentFilters/`      | Delivery API filters, e.g. `?filter=industry:...`                            |
 | `Preview/`             | Preview URLs to the Astro frontend, shown in an iframe in the backoffice     |
+| `Siteimprove/`         | Siteimprove Content Assistant in the document editor, adapted from Siteimprove's plugin |
 | `Redirects/`           | `/api/redirect`, used by Astro to resolve redirects and moved pages          |
 | `ContactForm/`         | `/api/contactform`, sends contact forms by email, rate limited               |
 | `MaintenanceBanner/`   | Maintenance message shown in the backoffice header                           |

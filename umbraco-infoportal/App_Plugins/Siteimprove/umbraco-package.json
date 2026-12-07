@@ -1,0 +1,23 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Infoportal.Siteimprove",
+  "alias": "Infoportal.Siteimprove",
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "type": "backofficeEntryPoint",
+      "alias": "Infoportal.Siteimprove.EntryPoint",
+      "name": "Siteimprove Content Assistant",
+      "js": "/App_Plugins/Siteimprove/entrypoint.js"
+    },
+    {
+      "type": "workspaceContext",
+      "alias": "Infoportal.Siteimprove.DocumentContext",
+      "name": "Siteimprove document URL",
+      "api": "/App_Plugins/Siteimprove/document-context.js",
+      "conditions": [
+        { "alias": "Umb.Condition.WorkspaceAlias", "match": "Umb.Workspace.Document" }
+      ]
+    }
+  ]
+}
