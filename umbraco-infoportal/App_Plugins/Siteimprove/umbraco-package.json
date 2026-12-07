@@ -16,8 +16,53 @@
       "name": "Siteimprove document URL",
       "api": "/App_Plugins/Siteimprove/document-context.js",
       "conditions": [
-        { "alias": "Umb.Condition.WorkspaceAlias", "match": "Umb.Workspace.Document" }
+        {
+          "alias": "Umb.Condition.WorkspaceAlias",
+          "match": "Umb.Workspace.Document"
+        }
       ]
+    },
+    {
+      "type": "entityUserPermission",
+      "alias": "Infoportal.Siteimprove.EntityUserPermission.Document.ContentAssistant",
+      "name": "Siteimprove Content Assistant user permission",
+      "forEntityTypes": [
+        "document"
+      ],
+      "meta": {
+        "verbs": [
+          "Infoportal.Siteimprove.ContentAssistant"
+        ],
+        "label": "Content Assistant",
+        "description": "Vis Siteimprove Content Assistant når gruppen redigerer sider",
+        "group": "siteimprove"
+      }
+    },
+    {
+      "type": "localization",
+      "alias": "Infoportal.Siteimprove.Localization.En",
+      "name": "Siteimprove English",
+      "meta": {
+        "culture": "en",
+        "localizations": {
+          "actionCategories": {
+            "siteimprove": "Siteimprove"
+          }
+        }
+      }
+    },
+    {
+      "type": "localization",
+      "alias": "Infoportal.Siteimprove.Localization.Nb",
+      "name": "Siteimprove Norwegian",
+      "meta": {
+        "culture": "nb",
+        "localizations": {
+          "actionCategories": {
+            "siteimprove": "Siteimprove"
+          }
+        }
+      }
     }
   ]
 }

@@ -3,19 +3,22 @@ import { UmbContextBase } from "@umbraco-cms/backoffice/class-api";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
 import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
 import { SiteimproveApi } from "./api.js";
 import { assistant } from "./assistant.js";
+import { allowsContentAssistant } from "./permission.js";
 
 export class SiteimproveDocumentContext extends UmbContextBase {
     #api;
     #auth;
     #workspace;
+    #allowed = false;
     #owner = Symbol("SiteimproveDocument");
     #destroyed = false;
     #observationSequence = 0;
     constructor(host) {
         super(host, "Siteimprove.DocumentContext");
-        assistant.register(this.#owner, () => !this.#destroyed && !!this.#api
+        assistant.register(this.#owner, () => !this.#destroyed && !!this.#api && this.#allowed
             && !!this.#workspace && this.#auth?.getIsAuthorized() === true);
         this.consumeContext(UMB_AUTH_CONTEXT, auth => {
             if (this.#destroyed) return;
@@ -28,6 +31,16 @@ export class SiteimproveDocumentContext extends UmbContextBase {
                 this.#observeDocument();
             }, "siteimprove-authorization");
         });
+        this.consumeContext(UMB_CURRENT_USER_CONTEXT, currentUser => {
+            if (this.#destroyed) return;
+            this.#allowed = false;
+            this.#observeDocument();
+            if (currentUser) this.observe(currentUser.fallbackPermissions, permissions => {
+                if (this.#destroyed) return;
+                this.#allowed = allowsContentAssistant(permissions);
+                this.#observeDocument();
+            }, "siteimprove-permission");
+        });
         this.consumeContext(UMB_DOCUMENT_WORKSPACE_CONTEXT, workspace => {
             this.#workspace = workspace;
             this.#observeDocument();
@@ -36,7 +49,7 @@ export class SiteimproveDocumentContext extends UmbContextBase {
     #observeDocument() {
         if (this.#destroyed) return;
         const sequence = ++this.#observationSequence;
-        if (!this.#api || !this.#workspace) {
+        if (!this.#api || !this.#workspace || !this.#allowed) {
             assistant.suspend(this.#owner);
             return;
         }
