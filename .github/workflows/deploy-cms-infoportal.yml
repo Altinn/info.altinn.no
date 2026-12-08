@@ -1,0 +1,26 @@
+name: Deploy cms-infoportal
+
+# Pick the branch under "Use workflow from". tt02 and prod are only deployed from main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        default: at22
+        options:
+          - at22
+          - at23
+          - tt02
+          - prod
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-worker.yml
+    with:
+      worker: cms-infoportal
+      environment: ${{ inputs.environment }}
