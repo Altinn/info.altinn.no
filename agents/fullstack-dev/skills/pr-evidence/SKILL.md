@@ -18,8 +18,7 @@ A reviewer knows only the pull request and its issue, and should see what change
     see it too, through `agentctl port-forward`, which reaches IPv4 only. Before you start it, run
     `pnpm exec astro preferences disable devToolbar` there once, which keeps Astro's toolbar off the page. It is saved
     in `.astro/`, which Git ignores. Dismiss the consent banner the page opens with, unless the change is to it.
-  - A component: the page that shows it. The repository has a `storybook` script, but no Storybook configuration or
-    stories, so it does not start.
+  - A component: the page that shows it.
   - Umbraco: the backoffice of a local Umbraco, as the `local-umbraco` skill describes.
 - **A recording** only when the change is a flow that a screenshot cannot show, such as a menu or a form. Make it as
   the `recording` skill describes.
