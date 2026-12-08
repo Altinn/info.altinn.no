@@ -19,13 +19,13 @@
   },
   "dependencies": {
     "@altinn/altinn-components": "^0.76.6",
-    "@astrojs/cloudflare": "^14.4.7",
-    "@astrojs/react": "^7.1.8",
+    "@astrojs/cloudflare": "^14.4.10",
+    "@astrojs/react": "^7.1.9",
     "@digdir/designsystemet-css": "^1.23.0",
     "@digdir/designsystemet-react": "^1.23.0",
     "@digdir/designsystemet-theme": "^1.11.0",
     "@navikt/aksel-icons": "^8.16.2",
-    "astro": "^7.4.11",
+    "astro": "^7.4.14",
     "classnames": "^2.5.1",
     "lodash.debounce": "^4.0.8",
     "message-channel": "^2.0.0",
@@ -51,7 +51,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.0.5",
-    "wrangler": "^4.160.1"
+    "wrangler": "^4.171.0"
   },
   "packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a"
 }
