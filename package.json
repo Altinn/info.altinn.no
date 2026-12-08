@@ -13,7 +13,6 @@
     "dev": "pnpm --filter astro-infoportal dev",
     "build": "pnpm --filter astro-infoportal build",
     "preview": "pnpm --filter astro-infoportal preview",
-    "storybook": "pnpm --filter astro-infoportal storybook",
     "test": "pnpm --filter astro-infoportal test",
     "frontend:deploy:at22": "pnpm --filter astro-infoportal run deploy:at22",
     "frontend:deploy:at23": "pnpm --filter astro-infoportal run deploy:at23",
