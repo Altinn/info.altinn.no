@@ -1,5 +1,4 @@
 using Asp.Versioning;
-using Infoportal.Cms.Hosting.Services;
 using Infoportal.Cms.Siteimprove.Models;
 using Infoportal.Cms.Siteimprove.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -25,38 +24,33 @@ public class SiteimproveController : ManagementApiControllerBase
     private readonly SiteimprovePageUrlService _pageUrlService;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly IAuthorizationService _authorizationService;
-    private readonly EnvironmentResolver _environmentResolver;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public SiteimproveController(
         SiteimprovePageUrlService pageUrlService,
         IUmbracoVersion umbracoVersion,
         IAuthorizationService authorizationService,
-        EnvironmentResolver environmentResolver,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _pageUrlService = pageUrlService;
         _umbracoVersion = umbracoVersion;
         _authorizationService = authorizationService;
-        _environmentResolver = environmentResolver;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
-    [HttpGet("settings")]
+    [HttpGet("version")]
     [MapToApiVersion("1.0")]
-    [ProducesResponseType(typeof(SiteimproveSettings), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SiteimproveUmbracoVersion), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [EndpointSummary("What the Siteimprove Content Assistant needs to start, and where its findings come from.")]
-    public IActionResult Settings()
+    [EndpointSummary("The Umbraco version, which the Siteimprove Content Assistant reports as its platform.")]
+    public IActionResult Version()
     {
         if (!AllowsContentAssistant())
         {
             return Forbid();
         }
 
-        return Ok(new SiteimproveSettings(
-            _umbracoVersion.Version.ToString(),
-            _pageUrlService.SourceHost(_environmentResolver.EnvironmentName)));
+        return Ok(new SiteimproveUmbracoVersion(_umbracoVersion.Version.ToString()));
     }
 
     [HttpGet("document/{id:guid}/url")]

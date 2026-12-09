@@ -38,15 +38,4 @@ public class SiteimprovePageUrlServiceTests
     [InlineData("ftp://info.altinn.no")]
     public void Unusable_public_url_gives_no_url(string publicUrl)
         => Assert.Null(SiteimprovePageUrlService.ToPublicUrl(publicUrl, "/starte-og-drive/"));
-
-    [Theory]
-    [InlineData("at22")]
-    [InlineData("tt02")]
-    [InlineData("")]
-    public void Outside_prod_the_findings_are_marked_as_from_the_public_site(string environmentName)
-        => Assert.Equal("info.altinn.no", SiteimprovePageUrlService.SourceHostOutsideProd(Site, environmentName));
-
-    [Fact]
-    public void In_prod_the_findings_are_not_marked()
-        => Assert.Null(SiteimprovePageUrlService.SourceHostOutsideProd(Site, "prod"));
 }

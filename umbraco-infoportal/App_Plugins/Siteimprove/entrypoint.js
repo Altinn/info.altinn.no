@@ -5,7 +5,7 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
 import { SiteimproveApi } from "./api.js";
 import { assistant, loadOverlay } from "./assistant.js";
-import { initializeVisibility, setSourceLabel, setWorkspaceModalVisibility } from "./visibility.js";
+import { initializeVisibility, setWorkspaceModalVisibility } from "./visibility.js";
 import { allowsContentAssistant } from "./permission.js";
 
 let controller;
@@ -35,10 +35,9 @@ export function onInit(host) {
         const current = ++sequence;
         if (!activeAuth || !authorized || !allowed) { assistant.clear(); return; }
         try {
-            const { umbracoVersion, sourceHost } = await new SiteimproveApi(activeAuth).settings();
+            const { version } = await new SiteimproveApi(activeAuth).version();
             if (controller !== activeController || current !== sequence) return;
-            setSourceLabel(sourceHost);
-            await loadOverlay(umbracoVersion);
+            await loadOverlay(version);
         } catch (error) {
             if (controller === activeController && current === sequence)
                 console.warn("Siteimprove: " + error.message);
