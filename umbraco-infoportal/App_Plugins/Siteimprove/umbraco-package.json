@@ -34,7 +34,7 @@
           "Infoportal.Siteimprove.ContentAssistant"
         ],
         "label": "Content Assistant",
-        "description": "Vis Siteimprove Content Assistant når gruppen redigerer sider",
+        "description": "Vis Siteimprove Content Assistant når gruppen redigerer sider. Gjelder alle sider: settes i gruppens standardrettigheter, ikke på enkeltsider",
         "group": "siteimprove"
       }
     },

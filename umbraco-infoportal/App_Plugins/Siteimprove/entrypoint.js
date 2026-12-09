@@ -31,11 +31,12 @@ export function onInit(host) {
     let authorized = false;
     let allowed = false;
     let sequence = 0;
+    let version;
     const update = async () => {
         const current = ++sequence;
         if (!activeAuth || !authorized || !allowed) { assistant.clear(); return; }
         try {
-            const { version } = await new SiteimproveApi(activeAuth).version();
+            version ??= (await new SiteimproveApi(activeAuth).version()).version;
             if (controller !== activeController || current !== sequence) return;
             await loadOverlay(version);
         } catch (error) {

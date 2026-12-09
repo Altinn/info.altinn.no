@@ -33,12 +33,8 @@ export function loadOverlay(version) {
 // Workspaces retain their nesting order while the shared assistant follows the
 // newest eligible workspace. A sequence number rejects responses after a switch.
 //
-// While the editor is signed out of Siteimprove, each request the overlay makes is answered with a sign-in
-// redirect that leaves two cookies for /signin-oidc on Siteimprove's domain. They live for 15 minutes, and once
-// enough have piled up, the sign-in popup fails with nginx's "Request Header Or Cookie Too Large". So page changes
-// are held back until Siteimprove's capabilities, which it starts empty and empties on sign-out, show the editor is
-// signed in, and then the current page is shown. The overlay's own first request, for the session, already shows
-// the sign-in button.
+// Each overlay request made while signed out of Siteimprove leaves sign-in cookies that pile up until its sign-in
+// fails with a 400, so page changes wait until Siteimprove's capabilities show the editor is signed in.
 export class SiteimproveAssistant {
     #workspaces = new Map();
     #owner;

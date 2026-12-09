@@ -13,9 +13,8 @@ public class SiteimproveComposer : IComposer
         builder.Services.Configure<SiteimproveOptions>(builder.Config.GetSection(SiteimproveOptions.SectionName));
         builder.Services.AddTransient<SiteimprovePageUrlService>();
 
-        // App_Plugins is served without Cache-Control, so browsers keep using a cached script for hours after a
-        // deploy, judging by its age alone. These scripts must be revalidated, as an old one can break the
-        // Siteimprove sign-in.
+        // App_Plugins is served without Cache-Control, so browsers keep an old script for hours after a deploy, and an
+        // old one can break the Siteimprove sign-in.
         builder.Services.Configure<UmbracoPipelineOptions>(options =>
         {
             options.AddFilter(new UmbracoPipelineFilter("SiteimproveScripts")
