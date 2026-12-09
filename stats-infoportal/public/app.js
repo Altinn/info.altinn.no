@@ -248,7 +248,7 @@ function renderTiles(rows, previousRows, length) {
 	const collected = rows.length;
 	const tiles = [
 		{ label: 'Sidevisninger', value: sum(rows, views), previous: previousRows && sum(previousRows, views) },
-		{ label: 'Besøk', value: sum(rows, visits), previous: previousRows && sum(previousRows, visits) },
+		{ label: 'Innganger', value: sum(rows, visits), previous: previousRows && sum(previousRows, visits) },
 		{
 			label: 'Sidevisninger per dag i snitt',
 			value: collected ? Math.round(sum(rows, views) / collected) : 0,
@@ -281,7 +281,7 @@ function renderTiles(rows, previousRows, length) {
 
 const lineSeries = () => [
 	{ name: 'Sidevisninger', color: 'var(--series-1)', value: views },
-	{ name: 'Besøk', color: 'var(--series-2)', value: visits },
+	{ name: 'Innganger', color: 'var(--series-2)', value: visits },
 ];
 
 function renderDaily(daily) {
@@ -292,7 +292,7 @@ function renderDaily(daily) {
 		to,
 		rows,
 		series: lineSeries(),
-		label: `Sidevisninger og besøk per dag fra ${fullDayFormat.format(asDate(from))} til ${fullDayFormat.format(asDate(to))}. Tallene står i tabellen under.`,
+		label: `Sidevisninger og innganger per dag fra ${fullDayFormat.format(asDate(from))} til ${fullDayFormat.format(asDate(to))}. Tallene står i tabellen under.`,
 	});
 	$('approx-note').hidden = !rows.some((r) => r.approximate);
 	dailyTable($('daily-table'), rows);
@@ -300,7 +300,7 @@ function renderDaily(daily) {
 
 function dailyTable(table, rows) {
 	table.replaceChildren(
-		headRow(['Dato', 'Sidevisninger', 'Besøk'], [false, true, true]),
+		headRow(['Dato', 'Sidevisninger', 'Innganger'], [false, true, true]),
 		...[...rows].reverse().map((r) =>
 			bodyRow([
 				[longDayFormat.format(asDate(r.date)) + (r.approximate ? ' (anslag)' : ''), ''],
@@ -323,7 +323,7 @@ function renderPages(pages) {
 			: `Viser ${numberFormat.format(rows.length)} av ${numberFormat.format(total)} sider${state.search ? ' som passer søket' : ''}, de mest besøkte først.`;
 	const table = $('pages-table');
 	table.replaceChildren(
-		headRow(['', 'Side', 'Sidevisninger', 'Besøk', 'Andel'], [false, false, true, true, true]),
+		headRow(['', 'Side', 'Sidevisninger', 'Innganger', 'Andel'], [false, false, true, true, true]),
 		...rows.map((r, i) => {
 			const tr = document.createElement('tr');
 			const pathCell = el('td', 'path');
@@ -332,7 +332,7 @@ function renderPages(pages) {
 				el('td', 'rank num', String(i + 1)),
 				pathCell,
 				labelled(el('td', 'num', numberFormat.format(views(r))), 'Sidevisninger'),
-				labelled(el('td', 'num', numberFormat.format(visits(r))), 'Besøk'),
+				labelled(el('td', 'num', numberFormat.format(visits(r))), 'Innganger'),
 				labelled(el('td', 'num', all ? percentFormat.format(views(r) / all) : ''), 'Andel'),
 			);
 			return tr;
@@ -381,7 +381,7 @@ function renderExplorer(data) {
 			to: view.to,
 			rows: daily,
 			series: lineSeries(),
-			label: `Sidevisninger og besøk per dag for ${page ? `siden ${page}` : `alle sidene i ${current}`}. Tallene står i tabellen under.`,
+			label: `Sidevisninger og innganger per dag for ${page ? `siden ${page}` : `alle sidene i ${current}`}. Tallene står i tabellen under.`,
 		});
 		dailyTable($('explorer-daily-table'), daily);
 	}
@@ -395,13 +395,13 @@ function renderExplorer(data) {
 
 	const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
 	if (page) {
-		$('explorer-summary').textContent = `${page === root ? 'Forsiden' : page} har ${numberFormat.format(sum(daily, views))} sidevisninger og ${numberFormat.format(sum(daily, visits))} besøk i perioden.`;
+		$('explorer-summary').textContent = `${page === root ? 'Forsiden' : page} har ${numberFormat.format(sum(daily, views))} sidevisninger og ${numberFormat.format(sum(daily, visits))} innganger i perioden.`;
 	} else {
 		const pageCount = sum(list, (r) => r.pages);
 		$('explorer-summary').textContent =
 			list.length === 0
 				? 'Ingen sider i denne seksjonen har tall i perioden.'
-				: `${current === root ? `Hele nettstedet${LANGUAGE_NAMES[lang]}` : unlinked && current === unlinked.path ? unlinked.name : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} besøk, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
+				: `${current === root ? `Hele nettstedet${LANGUAGE_NAMES[lang]}` : unlinked && current === unlinked.path ? unlinked.name : current} har ${numberFormat.format(sum(list, views))} sidevisninger og ${numberFormat.format(sum(list, visits))} innganger, fordelt på ${numberFormat.format(pageCount)} ${pageCount === 1 ? 'side' : 'sider'}.`;
 	}
 
 	const table = $('sections-table');
@@ -414,7 +414,7 @@ function renderExplorer(data) {
 	const ordinary = list.filter((r) => !unlinkedRows.some((u) => u.path === r.path));
 	const shown = [...(state.allSections ? ordinary : ordinary.slice(0, SECTION_LIMIT)), ...unlinkedRows];
 	table.replaceChildren(
-		headRow(['Seksjon eller side', 'Sidevisninger', 'Besøk', 'Andel', 'Sider'], [false, true, true, true, true]),
+		headRow(['Seksjon eller side', 'Sidevisninger', 'Innganger', 'Andel', 'Sider'], [false, true, true, true, true]),
 		...shown.map((r) => {
 			const tr = document.createElement('tr');
 			const nameCell = el('td', 'path');
@@ -434,7 +434,7 @@ function renderExplorer(data) {
 			tr.append(
 				nameCell,
 				labelled(el('td', 'num', numberFormat.format(views(r))), 'Sidevisninger'),
-				labelled(el('td', 'num', numberFormat.format(visits(r))), 'Besøk'),
+				labelled(el('td', 'num', numberFormat.format(visits(r))), 'Innganger'),
 				labelled(el('td', 'num', total ? percentFormat.format(views(r) / total) : ''), 'Andel'),
 				labelled(el('td', 'num', numberFormat.format(r.pages)), 'Sider'),
 			);

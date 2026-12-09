@@ -20,7 +20,8 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
 - **Days** are UTC calendar days.
 - **A page view** is a successful (200) HTML response to a GET request from a client, as Cloudflare counts them.
 - **A visit** is a page view whose referrer is another site, or none. This is Cloudflare's own definition, and the
-  closest it has to a number of visits.
+  closest it has to a number of visits. The page calls it *innganger* (entrances), since for a page or a section it is
+  how many came into the site there, not how many looked at it.
 - **`human_` columns** leave out what Cloudflare classes as bots (verified bots and its heuristics) and user agents
   that say they are bots, such as our own uptime monitoring (`Blackbox-Exporter`). The zone has no bot score, which
   needs Cloudflare's Enterprise Bot Management, so bots that pass for browsers still count. See `HUMAN_FILTER` in
