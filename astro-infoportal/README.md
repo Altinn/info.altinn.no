@@ -70,11 +70,3 @@ To check that the new version is running, request a page with a cache buster and
 ```bash
 curl -s "https://info.altinn.no/?cb=$RANDOM" | grep -o "something-you-know-is-new"
 ```
-
-## Storybook
-
-The project also includes Storybook for component development:
-
-```bash
-pnpm storybook
-```
