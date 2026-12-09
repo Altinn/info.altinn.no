@@ -3,16 +3,6 @@ import { setDocumentVisibility } from "./visibility.js";
 
 const OVERLAY_URL = "https://cdn.siteimprove.net/cms/overlay-latest.js";
 
-// randomUUID requires HTTPS; getRandomValues also works on HTTP backoffices.
-function newResultSession() {
-    if (crypto.randomUUID) return crypto.randomUUID();
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 function send(command) {
     (window._si = window._si || []).push(command);
 }
@@ -42,25 +32,41 @@ export function loadOverlay(version) {
 
 // Workspaces retain their nesting order while the shared assistant follows the
 // newest eligible workspace. A sequence number rejects responses after a switch.
+//
+// While the editor is signed out of Siteimprove, each request the overlay makes is answered with a sign-in
+// redirect that leaves two cookies for /signin-oidc on Siteimprove's domain. They live for 15 minutes, and once
+// enough have piled up, the sign-in popup fails with nginx's "Request Header Or Cookie Too Large". So page changes
+// are held back until Siteimprove's capabilities, which it starts empty and empties on sign-out, show the editor is
+// signed in, and then the current page is shown. The overlay's own first request, for the session, already shows
+// the sign-in button.
 export class SiteimproveAssistant {
     #workspaces = new Map();
     #owner;
     #sequence = 0;
     #abort;
-    #session = newResultSession();
-    #plugin = "Umbraco";
+    #signedIn = false;
+    #page = "";
     constructor(push = send, warn = message => console.warn(message), visibility = setDocumentVisibility) {
         this.push = push;
         this.warn = warn;
         this.visibility = visibility;
     }
     initialize(version) {
-        this.#plugin = "Umbraco " + version;
-        this.#setSession(this.#session);
+        // A single session: Siteimprove's plugin starts a new one per page only to keep pre-publish checks apart,
+        // which this one leaves out, and every change of session makes the overlay request again.
+        this.push(["setSession", null, null, "Umbraco " + version]);
+        this.push(["onCapabilitesChanged", capabilities => this.#capabilitiesChanged(capabilities)]);
     }
-    #setSession(id) {
-        this.#session = id;
-        this.push(["setSession", id, null, this.#plugin]);
+    #capabilitiesChanged(capabilities) {
+        const signedIn = !!capabilities && Object.keys(capabilities).length > 0;
+        const wasSignedIn = this.#signedIn;
+        this.#signedIn = signedIn;
+        if (signedIn && !wasSignedIn) this.#show(this.#page);
+    }
+    #show(page) {
+        this.#page = page;
+        if (!this.#signedIn) return;
+        this.push(page ? ["input", page, ""] : ["clear", ""]);
     }
     register(owner, isEligible = () => true) {
         if (!this.#workspaces.has(owner)) this.#workspaces.set(owner, { isEligible });
@@ -83,16 +89,12 @@ export class SiteimproveAssistant {
         const sequence = ++this.#sequence;
         this.#abort?.abort();
         this.#abort = new AbortController();
-        // Isolate drafts before the URL request can complete or fail.
-        this.#setSession(newResultSession());
-        this.push(["clear", ""]);
+        // Clear the previous page before the URL request can complete or fail.
+        this.#show("");
         if (!id || isNew !== false) return;
         try {
             const { url } = await api.pageUrl(id, culture, this.#abort.signal);
-            if (sequence === this.#sequence && this.#owner === owner && url) {
-                this.#setSession(null);
-                this.push(["input", url, ""]);
-            }
+            if (sequence === this.#sequence && this.#owner === owner && url) this.#show(url);
         } catch (error) {
             if (sequence === this.#sequence && error.name !== "AbortError")
                 this.warn("Siteimprove: " + error.message);
@@ -121,8 +123,7 @@ export class SiteimproveAssistant {
         this.visibility(false);
         ++this.#sequence;
         this.#abort?.abort();
-        this.#setSession(newResultSession());
-        this.push(["clear", ""]);
+        this.#show("");
     }
 }
 export const assistant = new SiteimproveAssistant();
