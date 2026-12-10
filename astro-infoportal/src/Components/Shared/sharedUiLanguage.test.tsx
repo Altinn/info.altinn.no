@@ -55,7 +55,7 @@ describe("MunicipalityCountySearch", () => {
   it("tags the heading asking which municipality to search for", () => {
     const markup = inEnglishChannel(
       <MunicipalityCountySearch
-        apiSourceUrl="/api/municipalities"
+        items={[]}
         whatText="Which municipality does this concern?"
         searchPlaceholder="Search"
         noHitText="No hits"
@@ -102,7 +102,7 @@ describe("MunicipalityCountySearch search field", () => {
   it("marks the language of the search placeholder", () => {
     const markup = inEnglishChannel(
       <MunicipalityCountySearch
-        apiSourceUrl="/api/municipalities"
+        items={[]}
         whatText="Which municipality does this concern?"
         searchPlaceholder="Search for a municipality"
         noHitText="No hits"
