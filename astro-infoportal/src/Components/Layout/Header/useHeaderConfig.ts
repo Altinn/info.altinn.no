@@ -69,11 +69,15 @@ const useHeaderConfig = (
     menuText,
     searchPageUrl,
     searchTextPlaceholder,
+    searchMenuText,
     menuLanguageList,
     chooseLanguageText,
     backButtonText,
     logOutPage,
     profilePage,
+    partiesPage,
+    notificationsPage,
+    savedSearchesPage,
     loggedInAsText,
     startPage,
     // useSearchSuggestions: useSuggestionsEnabled,
@@ -150,6 +154,9 @@ const useHeaderConfig = (
 
   // Determine if user is logged in based on presence of authorized parties
   const isLoggedIn = authorizedParties.length > 0;
+  // As in Arbeidsflate: only yourself to act for means no actors or
+  // notification addresses in the menu.
+  const hasOnlySelfParty = authorizedParties.length <= 1;
 
   // Extract menu pages
   const pages: MenuPages = {
@@ -160,8 +167,12 @@ const useHeaderConfig = (
     inboxPage,
     schemaOverviewPage,
     profilePage,
+    partiesPage,
+    notificationsPage,
+    savedSearchesPage,
     searchPageUrl,
     searchTextPlaceholder,
+    searchMenuText,
     chooseLanguageText,
     menuLanguageList,
   };
@@ -191,6 +202,7 @@ const useHeaderConfig = (
         currentUser?.name || "",
         userType,
         currentPath,
+        hasOnlySelfParty,
       ),
     [
       pages,
@@ -199,6 +211,7 @@ const useHeaderConfig = (
       currentUser?.name,
       userType,
       currentPath,
+      hasOnlySelfParty,
     ],
   );
 
