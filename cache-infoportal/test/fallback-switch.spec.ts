@@ -63,11 +63,11 @@ describe("fallback switch", () => {
 		expect(snapshot).toHaveBeenCalledTimes(1);
 	});
 
-	it("uses the snapshot instead of a cached 404 in fallback mode", async () => {
+	it("does not cache a 404, so fallback mode serves the snapshot for it", async () => {
 		const astro = vi.fn(async () => new Response("not found", { status: 404, headers: { "Cache-Control": "public, max-age=60" } }));
 		const { snapshot, env } = createEnv();
 		const url = uniqueUrl();
-		await call(url, { ...env, ASTRO_INFOPORTAL: { fetch: astro } }); // caches the 404
+		await call(url, { ...env, ASTRO_INFOPORTAL: { fetch: astro } }); // a 404 is not cached
 
 		await bindings.FALLBACK_KV.put("fallback:mode", "on");
 		resetFallbackSwitch();

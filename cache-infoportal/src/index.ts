@@ -11,26 +11,35 @@ const astroOnlyPathNames = ["/api/", "/ui/", "/health"];
 // fallback mode (the snapshot stores them). Keep in sync with SNAPSHOT_API_PREFIXES in snapshot-infoportal/src/keys.ts.
 const cachedApiPathNames = ["/api/subsidies/", "/api/schema/municipalities"];
 
+// With these, origin may answer 304, 206 or 412 instead of the full page the cache is filled with.
+const conditionalHeaderNames = ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range", "range"];
+
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		const cacheable = shouldCache(request);
 
 		if (cacheable) {
+			// Cached pages are served also in fallback mode: they are at least as fresh as the snapshot.
 			const cached = await getFromCache(request);
-			// Cached pages are served also in fallback mode: they are at least as fresh as the snapshot. A cached 4xx,
-			// such as a 404 from an Umbraco timeout, gives way to the snapshot.
-			if (cached && (cached.status < 400 || !(await useSnapshot(request, env)))) {
+			if (cached) {
 				return cached;
 			}
 		}
 
-		const response = (await useSnapshot(request, env)) ? await getFromSnapshot(request, env) : await getFromAstro(request, env);
+		const originRequest = cacheable ? withoutConditionalHeaders(request) : request;
+		const response = (await useSnapshot(request, env))
+			? await getFromSnapshot(originRequest, env)
+			: await getFromAstro(originRequest, env);
 
-		// Server errors are not cached, so a short outage does not leave error pages in the cache after origin has
-		// recovered. Snapshot responses are cached too: when fallback mode is turned off, the cache must be purged
+		// Anything else, such as an error page with cacheable headers, would be served to every client. Snapshot
+		// responses are cached too: when fallback mode is turned off, the cache must be purged
 		// (see snapshot-infoportal/FALLBACK.md).
-		if (cacheable && response.status < 500) {
-			ctx.waitUntil(caches.default.put(cacheKey(request), response.clone()));
+		if (cacheable && response.status === 200) {
+			ctx.waitUntil(
+				caches.default.put(cacheKey(request), response.clone()).catch((error) => {
+					console.error(`Failed to put response in cache: ${error}`);
+				}),
+			);
 		}
 
 		return response;
@@ -53,6 +62,14 @@ async function useSnapshot(request: Request, env: WorkerEnv): Promise<boolean> {
 
 function cacheKey(request: Request): Request {
 	return new Request(request.url, { headers: request.headers, method: "GET" });
+}
+
+function withoutConditionalHeaders(request: Request): Request {
+	const headers = new Headers(request.headers);
+	for (const name of conditionalHeaderNames) {
+		headers.delete(name);
+	}
+	return new Request(request, { headers });
 }
 
 async function getFromCache(request: Request): Promise<Response | undefined> {
