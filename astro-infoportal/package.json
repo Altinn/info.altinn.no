@@ -18,7 +18,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@altinn/altinn-components": "^0.76.6",
+    "@altinn/altinn-components": "^0.82.1",
     "@astrojs/cloudflare": "^14.4.10",
     "@astrojs/react": "^7.1.9",
     "@digdir/designsystemet-css": "^1.23.0",
