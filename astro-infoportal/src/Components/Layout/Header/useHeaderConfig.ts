@@ -83,10 +83,7 @@ const useHeaderConfig = (
     // useSearchSuggestions: useSuggestionsEnabled,
   }: any,
   languageCode: "nb" | "nn" | "en" = "nb",
-): {
-  headerProps: GlobalHeaderProps;
-  color: "person" | "company" | "neutral";
-} => {
+): { headerProps: GlobalHeaderProps; color: "person" | "company" | "neutral" } => {
   // State management for user session data
   const [currentAccountUuid, setCurrentAccountUuid] = useState<
     string | undefined
