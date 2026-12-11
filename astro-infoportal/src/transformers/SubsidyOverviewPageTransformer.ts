@@ -1,6 +1,7 @@
 import type { IJSONTransformer } from "./IJSONTransformer";
 import type { SubsidyOverviewPageProps } from "@components/Pages/SubsidyOverviewPage/SubsidyOverviewPage.types";
 import { fetchUmbracoAncestors } from "@api/umbraco/client";
+import { fetchSubsidyOverview } from "@api/umbraco/subsidyOverview";
 import { BreadcrumbsTransformer } from "./BreadcrumbsTransformer";
 import { t, type Locale } from "@i18n/index";
 
@@ -8,7 +9,10 @@ export class SubsidyOverviewPageTransformer implements IJSONTransformer {
   public async Transform(cmsPageData: any, globalData?: any): Promise<SubsidyOverviewPageProps> {
     const locale: Locale = globalData?.locale || "nb";
     const contentLocale: Locale = globalData?.contentLocale || locale;
-    const ancestors = await fetchUmbracoAncestors(cmsPageData.id, contentLocale);
+    const [ancestors, subsidyOverview] = await Promise.all([
+      fetchUmbracoAncestors(cmsPageData.id, contentLocale),
+      fetchSubsidyOverview(locale),
+    ]);
     const breadcrumb = BreadcrumbsTransformer.Transform(ancestors, cmsPageData);
 
     return {
@@ -17,7 +21,7 @@ export class SubsidyOverviewPageTransformer implements IJSONTransformer {
       pageName: cmsPageData.name,
       mainIntro: cmsPageData.properties.mainIntro || undefined,
       maxItems: cmsPageData.properties.maxItems || 0,
-      subsidyApiUrl: `/api/subsidies/${locale}`,
+      subsidyOverview,
       breadcrumb,
       translations: {
         purposeHeader: t("subsidy.purposeHeader", locale),

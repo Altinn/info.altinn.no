@@ -7,7 +7,6 @@
  * R2 (bucket infoportal-snapshots-{env}):
  *   snapshots/{id}/p{pathname}        one object per page or static asset (index.html appended for paths ending in "/")
  *   snapshots/{id}/p/media/...?{q}    a resized Umbraco image, exactly as pages ask for it (see storagePath)
- *   snapshots/{id}/p/api/...          static API data used by pages, see SNAPSHOT_API_PREFIXES (query in the key, see storagePath)
  *   snapshots/{id}/manifest.json      summary of the snapshot (see SnapshotManifest)
  *   snapshots/{id}/redirects.json     { "/old/path/": "/new/path/" } for 3xx responses seen during the run.
  *                                     Same-site targets are paths (with query string); other sites keep the full URL.
@@ -98,13 +97,6 @@ export function objectKey(id: string, path: string): string {
 }
 
 /**
- * /api/ endpoints with static Umbraco data that pages load in the browser. The snapshot stores them (their URLs are
- * found in the page HTML), and cache-infoportal sends them through the cache and to the snapshot like pages.
- * Keep in sync with cachedApiPathNames in cache-infoportal/src/index.ts.
- */
-export const SNAPSHOT_API_PREFIXES = ['/api/subsidies/', '/api/schema/municipalities'];
-
-/**
  * Query parameters that change the response, per path prefix. Anything else (cache busters like ?t=123) is
  * ignored, so it does not hide a stored file. Parameter names are compared without case.
  */
@@ -117,7 +109,6 @@ const STORED_QUERY_PARAMS: [prefix: string, params: ReadonlySet<string>][] = [
 			'format', 'quality', 'bgcolor', 'crop', 'cc', 'mode', 'anchor', 'v', 'hmac',
 		]),
 	],
-	['/api/schema/municipalities', new Set(['path', 'locale'])],
 ];
 
 /**

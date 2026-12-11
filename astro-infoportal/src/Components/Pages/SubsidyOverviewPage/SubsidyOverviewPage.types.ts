@@ -1,8 +1,10 @@
+import type { SubsidyOverview } from "../../../Models/Local/SubsidyOverview";
+
 export interface SubsidyOverviewPageProps {
   componentName?: string;
   pageName?: string;
   mainIntro?: string;
-  subsidyApiUrl?: string;
+  subsidyOverview?: SubsidyOverview;
   breadcrumb?: any;
   translations?: any;
 }

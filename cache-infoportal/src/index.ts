@@ -7,10 +7,6 @@ interface WorkerEnv extends FallbackSwitchEnv {
 // API, UI and health checks always go to Astro, also in fallback mode, so /health reports the real state.
 const astroOnlyPathNames = ["/api/", "/ui/", "/health"];
 
-// Exception: GET to /api/ endpoints with static Umbraco data goes through the cache like pages, so they work in
-// fallback mode (the snapshot stores them). Keep in sync with SNAPSHOT_API_PREFIXES in snapshot-infoportal/src/keys.ts.
-const cachedApiPathNames = ["/api/subsidies/", "/api/schema/municipalities"];
-
 // With these, origin may answer 304, 206 or 412 instead of the full page the cache is filled with.
 const conditionalHeaderNames = ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range", "range"];
 
@@ -48,8 +44,7 @@ export default {
 
 function isAstroOnly(request: Request): boolean {
 	const { pathname } = new URL(request.url);
-	const isCachedApi = request.method === "GET" && cachedApiPathNames.some((pathName) => pathname.startsWith(pathName));
-	return !isCachedApi && astroOnlyPathNames.some((pathName) => pathname.startsWith(pathName));
+	return astroOnlyPathNames.some((pathName) => pathname.startsWith(pathName));
 }
 
 function shouldCache(request: Request): boolean {

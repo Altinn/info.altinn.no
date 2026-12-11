@@ -1,8 +1,5 @@
-import { useEffect, useState } from "react";
-import type {
-  MunicipalityItem,
-  MunicipalityItems,
-} from "/Models/Local/MunicipalityItem";
+import { useState } from "react";
+import type { MunicipalityItem } from "/Models/Local/MunicipalityItem";
 import "./MunicipalityCountySearch.scss";
 import {
   Divider,
@@ -14,14 +11,14 @@ import {
 } from "@altinn/altinn-components";
 import { UiText, useUiLanguage } from "../UiLanguage/UiLanguage";
 export interface MunicipalityCountySearchProps {
-  apiSourceUrl: string;
+  items: MunicipalityItem[];
   whatText: string;
   searchPlaceholder: string;
   noHitText: string;
 }
 
 const MunicipalityCountySearch = ({
-  apiSourceUrl,
+  items,
   whatText,
   searchPlaceholder,
   noHitText,
@@ -29,46 +26,13 @@ const MunicipalityCountySearch = ({
   // Both the heading and the no-hits line are interface text sitting inside the
   // content region, which is marked with the content's language (issue #713).
   const uiLang = useUiLanguage();
-  const [items, setItems] = useState<MunicipalityItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const response = await fetch(apiSourceUrl);
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data: MunicipalityItems = await response.json();
-        setItems(data.items || []);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to fetch data");
-        console.error("Failed to fetch municipality/county data:", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [apiSourceUrl]);
 
   const filteredItems = items.filter(
     (item: any) =>
       item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.parent.toLowerCase().includes(searchTerm.toLowerCase()),
   );
-
-  if (error) {
-    return (
-      <div className="municipality-county-search__error" role="alert">
-        {error}
-      </div>
-    );
-  }
 
   return (
     <div className="municipality-county-search">
@@ -93,15 +57,7 @@ const MunicipalityCountySearch = ({
         />
       </div>
 
-      {isLoading ? (
-        <div
-          className="municipality-county-search__loading"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          ...
-        </div>
-      ) : searchTerm ? (
+      {searchTerm ? (
         <>
           <Section margin="section">
             <List>
@@ -114,7 +70,7 @@ const MunicipalityCountySearch = ({
             </List>
           </Section>
 
-          {filteredItems.length === 0 && !isLoading && (
+          {filteredItems.length === 0 && (
             <p
               className="municipality-county-search__no-results"
               aria-live="polite"

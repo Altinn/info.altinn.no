@@ -35,6 +35,9 @@ public class ContentTypeRule
 
 public class AffectedUrlResolver
 {
+    private static readonly string[] SubsidyOverviewUrls =
+        ["/starte-og-drive/stotteordninger/", "/nn/starte-og-drive/stotteordningar/", "/en/start-and-run-business/support-schemes/"];
+
     // CrossPagePurgeOnDirtyProperties lists the properties OTHER pages render about this type
     // (see astro-infoportal transformers). OrdinalIgnoreCase matches RuleMapAliasValidator.
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
@@ -143,12 +146,37 @@ public class AffectedUrlResolver
         ["aboutPage"] = new ContentTypeRule
         {
             IncludeTreeParent = true,
-            CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro"],
+            CrossPagePurgeOnDirtyProperties = ["Name"],
         },
+        // The parent subsidyOverviewPage lists the schemes with the purposes and industries they are filtered by.
         ["subsidyPage"] = new ContentTypeRule
         {
             IncludeTreeParent = true,
-            CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro"],
+            CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro", "purposes", "industries", "showInNavigation"],
+        },
+        // Purposes and industries are the filter options on subsidyOverviewPage, which is not their ancestor.
+        ["purposePage"] = new ContentTypeRule
+        {
+            StaticUrls = SubsidyOverviewUrls,
+            CrossPagePurgeOnDirtyProperties = ["Name", "showInNavigation"],
+        },
+        ["industryPage"] = new ContentTypeRule
+        {
+            StaticUrls = SubsidyOverviewUrls,
+            CrossPagePurgeOnDirtyProperties = ["Name", "showInNavigation"],
+        },
+
+        // The schemaPage above lists its counties and municipalities in its search, and shows the search only when
+        // it has some.
+        ["schemaCountyPage"] = new ContentTypeRule
+        {
+            IncludeNearestAncestorOfType = "schemaPage",
+            CrossPagePurgeOnDirtyProperties = ["Name", "externalUrl"],
+        },
+        ["schemaMunicipalityPage"] = new ContentTypeRule
+        {
+            IncludeNearestAncestorOfType = "schemaPage",
+            CrossPagePurgeOnDirtyProperties = ["Name", "externalUrl"],
         },
         ["helpLandingPage"] = new ContentTypeRule
         {
