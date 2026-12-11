@@ -100,12 +100,11 @@
   }
 }
 
-// Global top banner (#571): thin wrapper around the @altinn/altinn-components
-// Banner ("Strong Company": variant="strong" inside data-color="company" →
-// dark-navy surface, white text, native info icon — matching the logged-in
-// banner). The library owns colors/icon/close button; this wrapper provides the
-// company color context and styles the RichText/Badge injected into the title
-// slot, and hides the banner behind the mobile menu.
+// Global top banner: thin wrapper around the @altinn/altinn-components Banner
+// (variant="strong" inside the editor-chosen data-color, company navy by
+// default — matching the logged-in banner). The library owns colors/icon/close
+// button; this wrapper provides the color context and styles the RichText/Badge
+// injected into the title slot, and hides the banner behind the mobile menu.
 .banner-block-strong {
   // The Banner lays out its leading icon inline. RichText renders a block
   // <div class="rich-text"><p>…</p></div>, which would otherwise wrap onto the
