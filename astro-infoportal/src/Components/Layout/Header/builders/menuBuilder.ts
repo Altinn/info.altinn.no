@@ -112,9 +112,17 @@ export const buildMenuItems = (
         ? []
         : [
             { id: "parties", page: pages.partiesPage, icon: HeartIcon },
-            { id: "notifications", page: pages.notificationsPage, icon: BellIcon },
+            {
+              id: "notifications",
+              page: pages.notificationsPage,
+              icon: BellIcon,
+            },
           ]),
-      { id: "saved-searches", page: pages.savedSearchesPage, icon: BookmarkIcon },
+      {
+        id: "saved-searches",
+        page: pages.savedSearchesPage,
+        icon: BookmarkIcon,
+      },
     ];
     for (const { id, page, icon } of profileItems) {
       if (!page?.url || !page?.text) continue;
@@ -169,30 +177,35 @@ export const buildDesktopMenu = (
   currentPath: string,
   hasOnlySelfParty = false,
 ): MenuProps => {
-  const menuItems = buildMenuItems(pages, isLoggedIn, currentPath, hasOnlySelfParty);
+  const menuItems = buildMenuItems(
+    pages,
+    isLoggedIn,
+    currentPath,
+    hasOnlySelfParty,
+  );
 
   return {
     items: menuItems,
     groups: isLoggedIn
       ? {
-        apps: {
-          divider: true,
-        },
-        loggedin: {
-          divider: false,
-          title: `${loggedInAsText} ${formatDisplayName({ fullName: fullName, type: type, reverseNameOrder: false })}`,
-        },
-        shortcuts: {
-          divider: true,
-        },
-      }
-      : {
-        apps: {
-          divider: true,
-        },
-        shortcuts: {
-          divider: true,
+          apps: {
+            divider: true,
+          },
+          loggedin: {
+            divider: false,
+            title: `${loggedInAsText} ${formatDisplayName({ fullName: fullName, type: type, reverseNameOrder: false })}`,
+          },
+          shortcuts: {
+            divider: true,
+          },
         }
-      },
+      : {
+          apps: {
+            divider: true,
+          },
+          shortcuts: {
+            divider: false,
+          },
+        },
   } as MenuProps;
 };
