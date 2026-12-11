@@ -154,6 +154,76 @@ describe("cache-infoportal worker", () => {
 		});
 	});
 
+	describe("responses the cache cannot reuse", () => {
+		const staticAssetHeaders = { "Cache-Control": "public, max-age=0, must-revalidate", ETag: '"a1"' };
+
+		function createStaticOrigin(headers: Record<string, string> = staticAssetHeaders) {
+			const fetch = vi.fn(async (_request: Request) => new Response("static file", { headers }));
+			return { fetch, env: { ASTRO_INFOPORTAL: { fetch } } };
+		}
+
+		it.each(['"a1"', 'W/"a1"', '"old", "a1"', "*"])(
+			"answers a revalidation with If-None-Match %s with 304",
+			async (ifNoneMatch) => {
+				const origin = createStaticOrigin();
+
+				const response = await callWorker(
+					new IncomingRequest(uniqueUrl("/vendor.js"), { headers: { "If-None-Match": ifNoneMatch } }),
+					origin.env,
+				);
+
+				expect(response.status).toBe(304);
+				expect(response.body).toBeNull();
+				expect(response.headers.get("ETag")).toBe('"a1"');
+				expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
+			},
+		);
+
+		it.each([[{}], [{ "If-None-Match": '"old"' }]])("sends the whole file when the client has no matching copy (%o)", async (headers) => {
+			const origin = createStaticOrigin();
+
+			const response = await callWorker(new IncomingRequest(uniqueUrl("/vendor.js"), { headers }), origin.env);
+
+			expect(response.status).toBe(200);
+			expect(await response.text()).toBe("static file");
+		});
+
+		it.each([
+			"public, max-age=0, must-revalidate",
+			"max-age=0",
+			"no-store",
+			"no-cache",
+			"private, max-age=600",
+			"public, max-age=600, s-maxage=0",
+		])("does not put %s in the cache", async (cacheControl) => {
+			const origin = createStaticOrigin({ "Cache-Control": cacheControl, ETag: '"a1"' });
+			const put = vi.spyOn(caches.default, "put");
+
+			try {
+				const response = await callWorker(new IncomingRequest(uniqueUrl("/vendor.js")), origin.env);
+
+				expect(await response.text()).toBe("static file");
+				expect(put).not.toHaveBeenCalled();
+			} finally {
+				put.mockRestore();
+			}
+		});
+
+		it.each(["public, max-age=14400, s-maxage=86400, stale-while-revalidate=86400", "public, max-age=0, s-maxage=86400"])(
+			"still caches %s",
+			async (cacheControl) => {
+				const origin = createStaticOrigin({ "Cache-Control": cacheControl, ETag: '"a1"' });
+				const url = uniqueUrl();
+
+				await callWorker(new IncomingRequest(url), origin.env);
+				const second = await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"a1"' } }), origin.env);
+
+				expect(second.status).toBe(304);
+				expect(origin.fetch).toHaveBeenCalledTimes(1);
+			},
+		);
+	});
+
 	it("logs a failed cache put and still returns the response", async () => {
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 		const fetch = vi.fn(
