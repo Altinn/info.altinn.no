@@ -76,6 +76,33 @@ describes. In short:
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`, and run with Vitest.
 - Keep test files out of `src/pages`: Astro treats every file there as a route, and the Worker then fails to deploy.
 
+### Frontend UI
+
+- **Use `@altinn/altinn-components` as much as you can.** It builds on Designsystemet and gives pages the look of the
+  rest of Altinn. Don't use components it tags `@experimental` or `@deprecated`.
+- **When it has no fitting component, use Designsystemet:** its `Ds*` re-export in altinn-components, which is adapted
+  to Altinn, or else `@digdir/designsystemet-react`.
+- **Follow a Designsystemet pattern when one fits the task,** such as for error messages, required fields or button
+  placement. Don't make up a UI pattern: when neither library documents one that fits, ask before you build it.
+- **Style custom components and basic UI with Designsystemet's CSS:**
+  - unnamed color variables, such as `--ds-color-text-default` or `--ds-color-surface-hover`, which follow the nearest
+    `data-color`, rather than named ones, such as `--ds-color-neutral-text-default`, or colors of your own;
+  - `data-color` to change a color, rather than other variables;
+  - its CSS classes and helpers, such as `ds-sr-only` and `ds-focus`, rather than your own.
+- **Keep accessibility in mind.** Read a component's Accessibility page before you use it, and keep semantic HTML,
+  keyboard use, labels and focus working.
+
+Where to look things up:
+
+- **altinn-components:** the [Storybook](https://altinn.github.io/altinn-components) shows each component and its
+  variants. It is built from the library's `main`, so it can be ahead of the version in `package.json`. The props of
+  the installed version are in `node_modules/@altinn/altinn-components/dist/types/lib/components/<Name>/`, and its
+  stories in the [repository](https://github.com/Altinn/altinn-components) at the tag `v<version>`, under
+  `lib/components/<Name>/`.
+- **Designsystemet:** [designsystemet.no/llms.txt](https://designsystemet.no/llms.txt) links to its components,
+  patterns, colors and accessibility guidance. Add `.md` to a page's URL to read it without a browser. The site
+  describes the latest release, so check the installed version against its changelog.
+
 ## Commits and pull requests
 
 - Branch from the current `origin/main`. Pull requests are squash merged.
