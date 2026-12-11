@@ -109,6 +109,7 @@ Where to look things up:
 - Write the title as a sentence in the imperative that says what changes for the user or the system, such as
   "Hide the old Altinn roles on schema pages behind HIDE_ALTINN_ROLES". The title becomes the commit message.
 - Say in the description why the change is needed, what you ran, and what it gave.
+- Write GitHub issues in Norwegian bokmål, and pull requests and commit messages in English.
 
 ## Secrets
 
