@@ -183,6 +183,7 @@ settings:
 
 overrides:
   '@babel/plugin-transform-modules-systemjs': ^8.0.1
+  css-what: ^8.1.0
   devalue: ^5.9.2
   esbuild: ^0.28.2
   picomatch: ^4.0.7
