@@ -41,9 +41,27 @@ describe("buildBanner", () => {
     expect(result?.contentHash).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it("does not emit a colorTheme (banner color is fixed to the strong variant)", () => {
-    expect(buildBanner(makeBanner(), "Lukk")).not.toHaveProperty("colorTheme");
+  it.each([
+    ["Blå", "company"],
+    ["Lyseblå", "info"],
+    ["Grønn", "success"],
+    ["Gul", "warning"],
+    ["Rød", "danger"],
+    [" rød ", "danger"],
+  ])("maps the editor's color %j to %j", (label, color) => {
+    expect(
+      buildBanner(makeBanner({colorTheme: label}), "Lukk")?.colorTheme,
+    ).toBe(color);
   });
+
+  it.each([undefined, null, "", "Lilla"])(
+    "falls back to the company color for %j",
+    (label) => {
+      expect(
+        buildBanner(makeBanner({colorTheme: label}), "Lukk")?.colorTheme,
+      ).toBe("company");
+    },
+  );
 
   it("coerces isActive to a boolean and defaults badgeText to empty string", () => {
     const result = buildBanner(

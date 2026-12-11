@@ -5,9 +5,12 @@
 import type { MenuProps } from "@altinn/altinn-components";
 import { formatDisplayName } from "@altinn/altinn-components";
 import {
+  BellIcon,
+  BookmarkIcon,
   Buildings2Icon,
   ChatExclamationmarkIcon,
   GlobeIcon,
+  HeartIcon,
   InboxFillIcon,
   InformationSquareIcon,
   MagnifyingGlassIcon,
@@ -43,7 +46,12 @@ const isCurrentPage = (currentPath: string, itemUrl?: string): boolean => {
   }
 };
 
-export const buildMenuItems = (pages: MenuPages, isLoggedIn: boolean, currentPath: string) => {
+export const buildMenuItems = (
+  pages: MenuPages,
+  isLoggedIn: boolean,
+  currentPath: string,
+  hasOnlySelfParty = false,
+) => {
   const items = [];
 
   if (pages.inboxPage?.url && pages.inboxPage?.text) {
@@ -82,16 +90,44 @@ export const buildMenuItems = (pages: MenuPages, isLoggedIn: boolean, currentPat
     });
   }
 
-  if (pages.searchPageUrl && pages.searchTextPlaceholder) {
+  const searchTitle = pages.searchMenuText || pages.searchTextPlaceholder;
+  if (pages.searchPageUrl && searchTitle) {
     items.push({
       id: "altinn-search",
       groupId: "apps",
-      title: pages.searchTextPlaceholder,
+      title: searchTitle,
       href: pages.searchPageUrl,
       icon: MagnifyingGlassIcon,
       size: "lg" as const,
       selected: isCurrentPage(currentPath, pages.searchPageUrl),
     });
+  }
+
+  // Profile and its shortcuts sit right under the apps, as in the Arbeidsflate menu.
+  if (isLoggedIn) {
+    const profileItems = [
+      { id: "logged-in", page: pages.profilePage, icon: PersonCircleIcon },
+      // As in Arbeidsflate: hidden when you can only act for yourself.
+      ...(hasOnlySelfParty
+        ? []
+        : [
+            { id: "parties", page: pages.partiesPage, icon: HeartIcon },
+            { id: "notifications", page: pages.notificationsPage, icon: BellIcon },
+          ]),
+      { id: "saved-searches", page: pages.savedSearchesPage, icon: BookmarkIcon },
+    ];
+    for (const { id, page, icon } of profileItems) {
+      if (!page?.url || !page?.text) continue;
+      items.push({
+        id,
+        groupId: "loggedin",
+        title: page.text,
+        href: page.url,
+        icon,
+        size: "sm" as const,
+        selected: isCurrentPage(currentPath, page.url),
+      });
+    }
   }
 
   if (pages.startAndRunCompany?.url && pages.startAndRunCompany?.text) {
@@ -121,18 +157,6 @@ export const buildMenuItems = (pages: MenuPages, isLoggedIn: boolean, currentPat
   // Language switching is handled by the LocaleSwitcher component via the
   // `locale` prop on GlobalHeaderProps — not as regular menu items.
 
-  if (isLoggedIn && pages.profilePage?.url && pages.profilePage?.text) {
-    items.push({
-      id: "logged-in",
-      groupId: "loggedin",
-      title: pages.profilePage.text,
-      href: pages.profilePage.url,
-      icon: PersonCircleIcon,
-      size: "sm" as const,
-      selected: isCurrentPage(currentPath, pages.profilePage.url),
-    });
-  }
-
   return items;
 };
 
@@ -143,8 +167,9 @@ export const buildDesktopMenu = (
   fullName: string,
   type: "person" | "company",
   currentPath: string,
+  hasOnlySelfParty = false,
 ): MenuProps => {
-  const menuItems = buildMenuItems(pages, isLoggedIn, currentPath);
+  const menuItems = buildMenuItems(pages, isLoggedIn, currentPath, hasOnlySelfParty);
 
   return {
     items: menuItems,
@@ -153,12 +178,12 @@ export const buildDesktopMenu = (
         apps: {
           divider: true,
         },
+        loggedin: {
+          divider: false,
+          title: `${loggedInAsText} ${formatDisplayName({ fullName: fullName, type: type, reverseNameOrder: false })}`,
+        },
         shortcuts: {
           divider: true,
-        },
-        loggedin: {
-          divider: true,
-          title: `${loggedInAsText} ${formatDisplayName({ fullName: fullName, type: type, reverseNameOrder: false })}`,
         },
       }
       : {
@@ -166,7 +191,7 @@ export const buildDesktopMenu = (
           divider: true,
         },
         shortcuts: {
-          divider: true,
+          divider: false,
         }
       },
   } as MenuProps;
