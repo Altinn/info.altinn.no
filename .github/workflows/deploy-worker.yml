@@ -1,0 +1,127 @@
+name: Deploy Cloudflare Worker
+
+# Called by deploy-<worker>.yml, one per Worker, so each Worker gets its own button in the Actions tab.
+
+on:
+  workflow_call:
+    inputs:
+      worker:
+        description: Folder of the Worker, such as astro-infoportal
+        type: string
+        required: true
+      environment:
+        description: at22, at23, tt02 or prod. Also the name of the GitHub environment that holds the Cloudflare token.
+        type: string
+        required: true
+      build:
+        description: Run `pnpm run build` before deploying
+        type: boolean
+        default: false
+      env-flag:
+        description: Pass --env to Wrangler. Off for Astro, whose build already wrote the environment's config.
+        type: boolean
+        default: true
+      d1-database:
+        description: Apply this D1 database's migrations before deploying
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.worker }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ inputs.worker }} → ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ENV: ${{ inputs.environment }}
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: ${{ inputs.worker }}
+    steps:
+      - name: Check environment and branch
+        working-directory: .
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          case "$ENVIRONMENT" in
+            at22|at23) ;;
+            tt02|prod)
+              if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+                echo "::error::$ENVIRONMENT is only deployed from main, not $GITHUB_REF."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Unknown environment: $ENVIRONMENT"
+              exit 1
+              ;;
+          esac
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::The GitHub environment $ENVIRONMENT needs the secret CLOUDFLARE_API_TOKEN and the variable CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.worker }}/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm exec vitest run
+
+      - name: Build
+        if: inputs.build
+        run: pnpm run build
+
+      - name: Apply D1 migrations
+        if: inputs.d1-database != ''
+        env:
+          D1_DATABASE: ${{ inputs.d1-database }}
+        run: pnpm exec wrangler d1 migrations apply "$D1_DATABASE" --remote
+
+      - name: Deploy
+        env:
+          ENV_FLAG: ${{ inputs.env-flag && format('--env={0}', inputs.environment) || '' }}
+        run: |
+          pnpm exec wrangler deploy ${ENV_FLAG:+"$ENV_FLAG"} \
+            --tag "${GITHUB_SHA::12}" \
+            --message "${GITHUB_REF_NAME}@${GITHUB_SHA::12} by ${GITHUB_ACTOR} (run ${GITHUB_RUN_ID})"
+
+      - name: Summary
+        working-directory: .
+        env:
+          WORKER: ${{ inputs.worker }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          {
+            echo "### Deployed $WORKER to $ENVIRONMENT"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Branch | \`$GITHUB_REF_NAME\` |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| By | $GITHUB_ACTOR |"
+          } >> "$GITHUB_STEP_SUMMARY"
