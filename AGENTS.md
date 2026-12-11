@@ -83,13 +83,6 @@ describes. In short:
   "Hide the old Altinn roles on schema pages behind HIDE_ALTINN_ROLES". The title becomes the commit message.
 - Say in the description why the change is needed, what you ran, and what it gave.
 
-## Deploying and caches
-
-- Deploy the frontend only with the `pnpm run frontend:deploy:<env>` scripts. Don't edit `name` or `vars` at the top of
-  `astro-infoportal/wrangler.jsonc` to pick an environment; the top level is for local development.
-- `tt02` and `prod` deploy only from `main` in sync with `origin/main`.
-- Never purge everything in the Cloudflare cache: every page would then be rebuilt against Umbraco at once.
-
 ## Secrets
 
 Never put a secret of any environment in a file, a commit or a pull request. Local overrides go in git-ignored files,
