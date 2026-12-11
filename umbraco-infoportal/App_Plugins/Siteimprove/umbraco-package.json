@@ -1,0 +1,68 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Infoportal.Siteimprove",
+  "alias": "Infoportal.Siteimprove",
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "type": "backofficeEntryPoint",
+      "alias": "Infoportal.Siteimprove.EntryPoint",
+      "name": "Siteimprove Content Assistant",
+      "js": "/App_Plugins/Siteimprove/entrypoint.js"
+    },
+    {
+      "type": "workspaceContext",
+      "alias": "Infoportal.Siteimprove.DocumentContext",
+      "name": "Siteimprove document URL",
+      "api": "/App_Plugins/Siteimprove/document-context.js",
+      "conditions": [
+        {
+          "alias": "Umb.Condition.WorkspaceAlias",
+          "match": "Umb.Workspace.Document"
+        }
+      ]
+    },
+    {
+      "type": "entityUserPermission",
+      "alias": "Infoportal.Siteimprove.EntityUserPermission.Document.ContentAssistant",
+      "name": "Siteimprove Content Assistant user permission",
+      "forEntityTypes": [
+        "document"
+      ],
+      "meta": {
+        "verbs": [
+          "Infoportal.Siteimprove.ContentAssistant"
+        ],
+        "label": "Content Assistant",
+        "description": "Allow access to the Siteimprove Content Assistant on all pages",
+        "group": "siteimprove"
+      }
+    },
+    {
+      "type": "localization",
+      "alias": "Infoportal.Siteimprove.Localization.En",
+      "name": "Siteimprove English",
+      "meta": {
+        "culture": "en",
+        "localizations": {
+          "actionCategories": {
+            "siteimprove": "Siteimprove"
+          }
+        }
+      }
+    },
+    {
+      "type": "localization",
+      "alias": "Infoportal.Siteimprove.Localization.Nb",
+      "name": "Siteimprove Norwegian",
+      "meta": {
+        "culture": "nb",
+        "localizations": {
+          "actionCategories": {
+            "siteimprove": "Siteimprove"
+          }
+        }
+      }
+    }
+  ]
+}
