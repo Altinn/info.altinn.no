@@ -30,9 +30,9 @@ const isPersonType = (type: number | string | undefined): boolean =>
 const getAccountColor = (
   userType: number | string | undefined,
   isLoggedIn: boolean,
-): "person" | "company" => {
+): "person" | "company" | "neutral" => {
   if (!isLoggedIn) {
-    return "company";
+    return "neutral";
   }
 
   if (isPersonType(userType)) {
@@ -83,7 +83,7 @@ const useHeaderConfig = (
     // useSearchSuggestions: useSuggestionsEnabled,
   }: any,
   languageCode: "nb" | "nn" | "en" = "nb",
-): { headerProps: GlobalHeaderProps; color: "person" | "company" } => {
+): { headerProps: GlobalHeaderProps; color: "person" | "company" | "neutral" } => {
   // State management for user session data
   const [currentAccountUuid, setCurrentAccountUuid] = useState<
     string | undefined

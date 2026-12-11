@@ -191,7 +191,7 @@ export const buildDesktopMenu = (
           divider: true,
         },
         shortcuts: {
-          divider: true,
+          divider: false,
         }
       },
   } as MenuProps;
