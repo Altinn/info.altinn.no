@@ -41,6 +41,16 @@ function hashMessage(html: string): string {
   return h.toString(16).padStart(16, "0");
 }
 
+// "Banner color" dropdown labels → data-color of the strong Banner. "Blå" and an
+// empty choice keep the company navy of the logged-in banner.
+const BANNER_COLOR_BY_LABEL: Record<string, string> = {
+  blå: "company",
+  lyseblå: "info",
+  grønn: "success",
+  gul: "warning",
+  rød: "danger",
+};
+
 // `message` arrives pre-shaped as { items: [...] } from the backend RichText converter.
 export function buildBanner(bannerValue: unknown, closeButtonText: string) {
   const first = Array.isArray(bannerValue) ? bannerValue[0] : bannerValue;
@@ -61,6 +71,10 @@ export function buildBanner(bannerValue: unknown, closeButtonText: string) {
     isActive: Boolean(props.isActive),
     badgeText: (props.badgeText as string) ?? "",
     variant: "strong",
+    colorTheme:
+      BANNER_COLOR_BY_LABEL[
+        ((props.colorTheme as string) ?? "").trim().toLowerCase()
+      ] ?? "company",
     closeButtonText,
     contentHash: hashMessage(html),
     localStoragePrefix: "infoportal-banner-dismissed",

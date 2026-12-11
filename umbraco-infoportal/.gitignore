@@ -470,10 +470,8 @@ umbraco-package-schema.json
 # Temp folder containing Examine indexes, NuCache, MediaCache, etc.
 /umbraco/Data/TEMP/
 
-# SQLite database files
-/umbraco/Data/*.sqlite.db
-/umbraco/Data/*.sqlite.db-shm
-/umbraco/Data/*.sqlite.db-wal
+# SQLite database files, with their -shm/-wal files and any backups or copies of them
+/umbraco/Data/*.sqlite.db*
 
 # Log files
 /umbraco/Logs/
