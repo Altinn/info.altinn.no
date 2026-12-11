@@ -6,6 +6,14 @@ import {IconButton} from '../../Shared/IconButton/IconButton';
 
 import './BannerBlock.scss';
 
+const strongColors = [
+  'company',
+  'info',
+  'success',
+  'warning',
+  'danger',
+] as const;
+
 const BannerBlock = ({
   message,
   isActive,
@@ -47,16 +55,19 @@ const BannerBlock = ({
     return null;
   }
 
-  // Global top banner (#571): the altinn-components "Strong Company" banner —
-  // dark-navy surface + white text + white info icon, matching the logged-in
-  // (AF/Tilgangsstyring) banner. variant="strong" inherits its color from the
-  // parent's data-color context, so the wrapper sets data-color="company" to
-  // resolve the company navy ("company" is not a valid Banner `color` value).
-  // No custom icon — the library renders its native one. `buildBanner` sets
-  // variant="strong"; the inline content-block path never sets it.
+  // Global top banner: the altinn-components Banner. variant="strong" takes its
+  // color from the parent's data-color context, and "company" is not a valid
+  // Banner `color` value, so the wrapper sets data-color instead.
   if (variant === 'strong') {
     return (
-      <div className="banner-block-strong" data-color="company">
+      <div
+        className="banner-block-strong"
+        data-color={
+          strongColors.includes(colorTheme as (typeof strongColors)[number])
+            ? colorTheme
+            : 'company'
+        }
+      >
         <Banner
           variant="strong"
           sticky={false}
