@@ -126,4 +126,5 @@ otherwise:
 
 The guides are read through `/umbraco/management/api/v1/editor-guides`, so users read them whatever their start
 nodes are. They are kept out of the Delivery API (`DeliveryApi:DisallowedContentTypeAliases`), search and Cloudflare
-cache purging.
+cache purging. Umbraco's warning that published content has no URL is skipped for them, as they never have one on the
+site.
