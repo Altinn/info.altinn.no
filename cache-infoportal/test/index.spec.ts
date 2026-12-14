@@ -96,33 +96,53 @@ describe("cache-infoportal worker", () => {
 			return { fetch, env: { ASTRO_INFOPORTAL: { fetch } } };
 		}
 
-		it("fills the cache on a miss without passing conditional or range headers to origin", async () => {
+		it("passes conditional and range headers to origin on a miss and returns its 304 or 206", async () => {
 			const origin = createConditionalOrigin();
 			const url = uniqueUrl();
 
-			const first = await callWorker(new IncomingRequest(url, { headers: conditionalHeaders }), origin.env);
-			expect(first.status).toBe(200);
-			expect(await first.text()).toBe("from origin");
-
-			const sent = origin.fetch.mock.calls[0][0].headers;
-			for (const name of Object.keys(conditionalHeaders)) {
-				expect(sent.has(name), name).toBe(false);
-			}
-
-			const second = await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"v1"' } }), origin.env);
-			expect(second.status).toBe(304);
-			expect(origin.fetch).toHaveBeenCalledTimes(1);
-		});
-
-		it("keeps other request headers when filling the cache", async () => {
-			const origin = createConditionalOrigin();
-
-			await callWorker(
-				new IncomingRequest(uniqueUrl(), { headers: { "If-None-Match": '"v1"', "Accept-Language": "nn" } }),
+			const notModified = await callWorker(
+				new IncomingRequest(url, { headers: { "If-None-Match": '"v1"', "Accept-Language": "nn" } }),
 				origin.env,
 			);
+			expect(notModified.status).toBe(304);
+			const sent = origin.fetch.mock.calls[0][0].headers;
+			expect(sent.get("If-None-Match")).toBe('"v1"');
+			expect(sent.get("Accept-Language")).toBe("nn");
 
-			expect(origin.fetch.mock.calls[0][0].headers.get("Accept-Language")).toBe("nn");
+			const partial = await callWorker(new IncomingRequest(url, { headers: { Range: "bytes=0-1" } }), origin.env);
+			expect(partial.status).toBe(206);
+			expect(origin.fetch.mock.calls[1][0].headers.get("Range")).toBe("bytes=0-1");
+		});
+
+		it("fills the cache from a full request and then answers revalidations from it", async () => {
+			const origin = createConditionalOrigin();
+			const url = uniqueUrl();
+
+			await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"v1"' } }), origin.env);
+			const full = await callWorker(new IncomingRequest(url), origin.env);
+			expect(await full.text()).toBe("from origin");
+
+			const revalidation = await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"v1"' } }), origin.env);
+			expect(revalidation.status).toBe(304);
+			expect(origin.fetch).toHaveBeenCalledTimes(2);
+		});
+
+		it("lets origin answer 304 for a file the cache can't keep", async () => {
+			const fetch = vi.fn(async (request: Request) => {
+				const headers = { "Cache-Control": "public, max-age=0, must-revalidate", ETag: '"vendor"' };
+				return request.headers.get("If-None-Match") === '"vendor"'
+					? new Response(null, { status: 304, headers })
+					: new Response("console.log(1)", { headers });
+			});
+			const env = { ASTRO_INFOPORTAL: { fetch } };
+			const url = uniqueUrl("/vendor.js");
+
+			expect((await callWorker(new IncomingRequest(url), env)).status).toBe(200);
+			for (let i = 0; i < 2; i++) {
+				const response = await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"vendor"' } }), env);
+				expect(response.status).toBe(304);
+			}
+			expect(fetch).toHaveBeenCalledTimes(3);
 		});
 
 		it.each([206, 304, 404, 412, 500, 503])("passes a %i from origin on without caching it", async (status) => {

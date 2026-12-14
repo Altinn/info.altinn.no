@@ -76,6 +76,19 @@ describe("fallback switch", () => {
 		expect(snapshot).toHaveBeenCalledTimes(1);
 	});
 
+	it("passes conditional headers to the snapshot and caches its full answer", async () => {
+		await bindings.FALLBACK_KV.put("fallback:mode", "on");
+		const { snapshot, env } = createEnv();
+		const url = uniqueUrl();
+
+		const response = await call(url, env, { headers: { "If-None-Match": '"old"' } });
+		expect(response.status).toBe(200);
+		expect(snapshot.mock.calls[0][0].headers.get("If-None-Match")).toBe('"old"');
+
+		expect(await (await call(url, env)).text()).toBe("from snapshot");
+		expect(snapshot).toHaveBeenCalledTimes(1);
+	});
+
 	it("caches snapshot responses, so repeat requests in fallback mode come from the edge cache", async () => {
 		await bindings.FALLBACK_KV.put("fallback:mode", "on");
 		const { astro, snapshot, env } = createEnv();

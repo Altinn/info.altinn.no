@@ -7,9 +7,6 @@ interface WorkerEnv extends FallbackSwitchEnv {
 // API, UI and health checks always go to Astro, also in fallback mode, so /health reports the real state.
 const astroOnlyPathNames = ["/api/", "/ui/", "/health"];
 
-// With these, origin may answer 304, 206 or 412 instead of the full page the cache is filled with.
-const conditionalHeaderNames = ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range", "range"];
-
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		const cacheable = shouldCache(request);
@@ -22,13 +19,14 @@ export default {
 			}
 		}
 
-		const originRequest = cacheable ? withoutConditionalHeaders(request) : request;
+		// Conditional and range headers go to origin as sent: a 304 or 206 from origin is the cheapest answer
+		// for a client that has the file, above all for one the cache can't keep (max-age=0).
 		const response = (await useSnapshot(request, env))
-			? await getFromSnapshot(originRequest, env)
-			: await getFromAstro(originRequest, env);
+			? await getFromSnapshot(request, env)
+			: await getFromAstro(request, env);
 
-		// Anything else, such as an error page with cacheable headers, would be served to every client. Snapshot
-		// responses are cached too: when fallback mode is turned off, the cache must be purged
+		// A 304 or 206 can't fill the cache, and an error page with cacheable headers would be served to every client.
+		// Snapshot responses are cached too: when fallback mode is turned off, the cache must be purged
 		// (see snapshot-infoportal/FALLBACK.md).
 		if (cacheable && response.status === 200) {
 			ctx.waitUntil(
@@ -57,14 +55,6 @@ async function useSnapshot(request: Request, env: WorkerEnv): Promise<boolean> {
 
 function cacheKey(request: Request): Request {
 	return new Request(request.url, { headers: request.headers, method: "GET" });
-}
-
-function withoutConditionalHeaders(request: Request): Request {
-	const headers = new Headers(request.headers);
-	for (const name of conditionalHeaderNames) {
-		headers.delete(name);
-	}
-	return new Request(request, { headers });
 }
 
 async function getFromCache(request: Request): Promise<Response | undefined> {
