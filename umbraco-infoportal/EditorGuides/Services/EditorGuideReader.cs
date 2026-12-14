@@ -80,6 +80,16 @@ public class EditorGuideReader
         _ => [],
     };
 
+    /// <summary>Whether a true/false value as stored is switched on, which Umbraco stores as 1 or 0.</summary>
+    public static bool IsSwitchedOn(object? value) => value switch
+    {
+        bool on => on,
+        int number => number == 1,
+        long number => number == 1,
+        string text => text.Trim() is "1" || bool.TryParse(text, out bool on) && on,
+        _ => false,
+    };
+
     private IEnumerable<Guid> GuideKeysInTreeOrder()
     {
         if (!_navigation.TryGetRootKeysOfType(EditorGuideContentTypes.Folder, out IEnumerable<Guid> folderKeys))
@@ -99,8 +109,15 @@ public class EditorGuideReader
     {
         object? audiences = content.GetProperty(EditorGuideContentTypes.AudienceProperty)?.GetSourceValue();
         object? body = content.GetProperty(EditorGuideContentTypes.BodyProperty)?.GetSourceValue();
+        object? tableOfContents = content.GetProperty(EditorGuideContentTypes.TableOfContentsProperty)?.GetSourceValue();
         string html = _markupFilter.FilterMarkup(ExtractMarkup(body)) ?? string.Empty;
 
-        return new EditorGuide(content.Key, content.Name, ParseAudiences(audiences), html, content.UpdateDate);
+        return new EditorGuide(
+            content.Key,
+            content.Name,
+            ParseAudiences(audiences),
+            html,
+            IsSwitchedOn(tableOfContents),
+            content.UpdateDate);
     }
 }

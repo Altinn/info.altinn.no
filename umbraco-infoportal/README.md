@@ -133,8 +133,7 @@ are hidden on them, with the condition `Infoportal.Condition.IsNotEditorGuide`. 
 would warn on every publish that it has none, so `Umbraco:CMS:Content:ShowUnroutableContentWarnings` is off. That
 turns the warning off for all content, including pages whose URL collides with another page's.
 
-A guide can link to a place on the same guide, for example from a table of contents. Mark the place with the anchor
-button in the editor, which inserts `<a id="...">`, and link to it with the link button, under **Manual**, as
-`#...`. Umbraco's link picker does not accept an anchor without a URL. The reader follows such links itself, as the
-guide is in a shadow root and Umbraco's router would otherwise leave the page. `RichTextNormalizer` keeps these
-anchors, though they have no text, as they are targets and not links.
+A guide can show a table of contents, with the toggle "Vis innholdsfortegnelse". The backoffice builds it from the
+guide's H2 and H3 headings, with each H3 under the H2 before it, and gives the headings ids from their text. As the
+guide is in a shadow root and Umbraco's router handles every link click that reaches the window, the reader follows
+the table of contents' links itself.

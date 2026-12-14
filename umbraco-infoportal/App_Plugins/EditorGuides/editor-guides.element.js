@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, unsafeHTML } from "@umbraco-cms/backoff
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { sanitizeHTML } from "@umbraco-cms/backoffice/utils";
 import { fetchEditorGuides } from "./api.js";
+import { withTableOfContents } from "./table-of-contents.js";
 
 const dateFormat = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", dateStyle: "long" });
 
@@ -12,6 +13,8 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     _selectedKey: { state: true },
     _error: { state: true },
   };
+
+  #prepared;
 
   constructor() {
     super();
@@ -110,6 +113,7 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     target.scrollIntoView({ block: "start", behavior: "smooth" });
     target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
+    highlight(target);
   }
 
   #renderPicker(selected) {
@@ -127,13 +131,47 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
   }
 
   #renderArticle(guide) {
+    const { markup, entries } = this.#prepare(guide);
     return html`
-      <article>
+      <article @click=${this.#followLinkOnPage}>
         <h2>${guide.name}</h2>
         <p class="meta">Sist oppdatert ${dateFormat.format(new Date(guide.updateDate))}</p>
-        <div class="body" @click=${this.#followLinkOnPage}>${unsafeHTML(sanitizeHTML(guide.html))}</div>
+        ${entries.length > 0 ? this.#renderTableOfContents(entries) : nothing}
+        <div class="body">${unsafeHTML(markup)}</div>
       </article>
     `;
+  }
+
+  #renderTableOfContents(entries) {
+    return html`
+      <nav class="toc" aria-labelledby="toc-heading">
+        <p id="toc-heading" class="toc-heading">Innhold</p>
+        <ol>
+          ${entries.map((entry) => this.#renderTableOfContentsEntry(entry))}
+        </ol>
+      </nav>
+    `;
+  }
+
+  #renderTableOfContentsEntry(entry) {
+    const children = entry.children ?? [];
+    return html`
+      <li>
+        <a href="#${entry.id}">${entry.text}</a>
+        ${children.length > 0 ? html`<ol>${children.map((child) => this.#renderTableOfContentsEntry(child))}</ol>` : nothing}
+      </li>
+    `;
+  }
+
+  // The markup is prepared once per guide, as the guide is rendered again on every change of state.
+  #prepare(guide) {
+    const source = `${guide.showTableOfContents}:${guide.html}`;
+    if (this.#prepared?.source !== source) {
+      const markup = sanitizeHTML(guide.html);
+      const result = guide.showTableOfContents ? withTableOfContents(markup) : { markup, entries: [] };
+      this.#prepared = { source, result };
+    }
+    return this.#prepared.result;
   }
 
   static styles = css`
@@ -222,8 +260,56 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
       scroll-margin-top: var(--uui-size-space-5);
     }
 
+    .body .followed {
+      animation: followed 1.6s ease-out;
+    }
+
+    @keyframes followed {
+      from {
+        background: var(--uui-color-current);
+      }
+      to {
+        background: transparent;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .body .followed {
+        animation-duration: 0.01s;
+      }
+    }
+
     .body [id]:focus {
       outline: none;
+    }
+
+    .toc {
+      margin-block: var(--uui-size-space-5);
+      padding: var(--uui-size-space-4) var(--uui-size-space-5);
+      border-left: 4px solid var(--uui-color-border-emphasis);
+      background: var(--uui-color-surface-alt);
+    }
+
+    .toc-heading {
+      margin: 0 0 var(--uui-size-space-2);
+      font-weight: 700;
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: var(--uui-size-space-5);
+    }
+
+    .toc li {
+      margin-block: var(--uui-size-space-1);
+    }
+
+    .toc a {
+      color: var(--uui-color-interactive);
+    }
+
+    .toc a:hover {
+      color: var(--uui-color-interactive-emphasis);
     }
 
     .body img {
@@ -264,6 +350,14 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
       border-left: 4px solid var(--uui-color-border-emphasis);
     }
   `;
+}
+
+// Near the end of a guide, the target cannot scroll to the top, so it shows briefly where the link led.
+function highlight(target) {
+  target.classList.remove("followed");
+  void target.offsetWidth;
+  target.classList.add("followed");
+  target.addEventListener("animationend", () => target.classList.remove("followed"), { once: true });
 }
 
 customElements.define("infoportal-editor-guides", EditorGuidesElement);

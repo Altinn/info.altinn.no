@@ -5,4 +5,5 @@ public record EditorGuide(
     string Name,
     IReadOnlyCollection<string> Audiences,
     string Html,
+    bool ShowTableOfContents,
     DateTime UpdateDate);

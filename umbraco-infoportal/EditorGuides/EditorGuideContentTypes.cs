@@ -10,6 +10,7 @@ public static class EditorGuideContentTypes
 
     public const string AudienceProperty = "audience";
     public const string BodyProperty = "mainBody";
+    public const string TableOfContentsProperty = "showTableOfContents";
 
     public static bool Contains(string contentTypeAlias)
         => contentTypeAlias.Equals(Folder, StringComparison.OrdinalIgnoreCase)

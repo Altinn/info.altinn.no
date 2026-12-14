@@ -85,7 +85,7 @@ public static class RichTextNormalizer
     {
         foreach (var anchor in root.QuerySelectorAll("a").ToArray())
         {
-            if (AnchorHasAccessibleName(anchor) || IsLinkTarget(anchor))
+            if (AnchorHasAccessibleName(anchor))
             {
                 continue;
             }
@@ -243,12 +243,7 @@ public static class RichTextNormalizer
         return null;
     }
 
-    private static bool IsAnchor(INode node) => node is IElement { TagName: "A" } anchor && !IsLinkTarget(anchor);
-
-    // The editor's anchor button inserts <a id="..."></a> for links to "#...". It is not a link, so it needs no name.
-    private static bool IsLinkTarget(IElement anchor)
-        => !anchor.HasAttribute("href")
-           && (!string.IsNullOrWhiteSpace(anchor.Id) || !string.IsNullOrWhiteSpace(anchor.GetAttribute("name")));
+    private static bool IsAnchor(INode node) => node is IElement { TagName: "A" };
 
     private static bool IsBreak(INode node) => node is IElement { TagName: "BR" };
 

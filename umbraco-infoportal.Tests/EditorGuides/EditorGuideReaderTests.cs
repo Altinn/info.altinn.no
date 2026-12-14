@@ -30,4 +30,21 @@ public class EditorGuideReaderTests
     [Fact]
     public void No_audience_gives_no_audiences()
         => Assert.Empty(EditorGuideReader.ParseAudiences(null));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData("1")]
+    [InlineData(true)]
+    [InlineData("True")]
+    public void The_table_of_contents_is_on_when_the_toggle_is_on(object value)
+        => Assert.True(EditorGuideReader.IsSwitchedOn(value));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData("0")]
+    [InlineData("")]
+    [InlineData(false)]
+    public void The_table_of_contents_is_off_when_the_toggle_is_off_or_missing(object? value)
+        => Assert.False(EditorGuideReader.IsSwitchedOn(value));
 }
