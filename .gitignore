@@ -431,6 +431,11 @@ specs
 CLAUDE.md
 .claude/
 
+# The shared agent guidelines; personal instructions go in CLAUDE.local.md
+!/AGENTS.md
+!/CLAUDE.md
+CLAUDE.local.md
+
 # Terraform
 **/.terraform/
 *.tfstate
