@@ -53,6 +53,9 @@ public class EditorGuideReader
         return guides;
     }
 
+    /// <summary>A guide's body markup as the reader shows it, with internal links and images resolved.</summary>
+    public string ToHtml(string? markup) => _markupFilter.FilterMarkup(markup ?? string.Empty) ?? string.Empty;
+
     /// <summary>The markup of a rich text value as stored, which is JSON with the markup and its blocks.</summary>
     public static string ExtractMarkup(object? sourceValue)
     {
@@ -110,7 +113,7 @@ public class EditorGuideReader
         object? audiences = content.GetProperty(EditorGuideContentTypes.AudienceProperty)?.GetSourceValue();
         object? body = content.GetProperty(EditorGuideContentTypes.BodyProperty)?.GetSourceValue();
         object? tableOfContents = content.GetProperty(EditorGuideContentTypes.TableOfContentsProperty)?.GetSourceValue();
-        string html = _markupFilter.FilterMarkup(ExtractMarkup(body)) ?? string.Empty;
+        string html = ToHtml(ExtractMarkup(body));
 
         return new EditorGuide(
             content.Key,

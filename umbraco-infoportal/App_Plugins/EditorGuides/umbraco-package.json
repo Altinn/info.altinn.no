@@ -37,6 +37,22 @@
       "js": "/App_Plugins/EditorGuides/entrypoint.js"
     },
     {
+      "type": "workspaceView",
+      "alias": "Infoportal.EditorGuides.WorkspaceView.Preview",
+      "name": "Editor guide preview",
+      "element": "/App_Plugins/EditorGuides/preview.workspace-view.js",
+      "weight": 10,
+      "meta": {
+        "label": "Forhåndsvisning",
+        "pathname": "guide-preview",
+        "icon": "icon-eye"
+      },
+      "conditions": [
+        { "alias": "Umb.Condition.WorkspaceAlias", "match": "Umb.Workspace.Document" },
+        { "alias": "Umb.Condition.WorkspaceContentTypeAlias", "match": "editorGuide" }
+      ]
+    },
+    {
       "type": "menuItem",
       "kind": "action",
       "alias": "Infoportal.MenuItem.Help.EditorGuides",

@@ -42,4 +42,11 @@ public class EditorGuidesController : ManagementApiControllerBase
         IReadOnlySet<string> audiences = EditorGuideAudienceResolver.Resolve(user.Groups.Select(group => group.Alias));
         return Ok(new EditorGuideList(await _reader.GetGuidesForAsync(audiences)));
     }
+
+    [HttpPost("preview")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(EditorGuidePreview), StatusCodes.Status200OK)]
+    [EndpointSummary("A guide's body as the guides show it, from the markup in the editor, for the preview of a guide.")]
+    public IActionResult Preview(EditorGuidePreviewRequest request)
+        => Ok(new EditorGuidePreview(_reader.ToHtml(request.Markup)));
 }

@@ -129,7 +129,10 @@ on their own:
 The guides are read through `/umbraco/management/api/v1/editor-guides`, so users read them whatever their start
 nodes are. They are kept out of the Delivery API (`DeliveryApi:DisallowedContentTypeAliases`), search and Cloudflare
 cache purging. They have no page on the site, so the Preview plugin's "Forhåndsvisning" view and "Lagre og forhåndsvis"
-are hidden on them, with the condition `Infoportal.Condition.IsNotEditorGuide`. As a guide never has a URL, Umbraco
+are hidden on them, with the condition `Infoportal.Condition.IsNotEditorGuide`. A guide has a "Forhåndsvisning" view of
+its own instead, which shows it as the dashboard and the panel do, from what is in the editor, saved or not. Its body is
+sent to `/umbraco/management/api/v1/editor-guides/preview`, which resolves its links and images as for the published
+guides. As a guide never has a URL, Umbraco
 would warn on every publish that it has none, so `Umbraco:CMS:Content:ShowUnroutableContentWarnings` is off. That
 turns the warning off for all content, including pages whose URL collides with another page's.
 
