@@ -152,7 +152,7 @@ export async function serveFallback(request: Request, env: FallbackEnv): Promise
 		const media = await serveMedia(env.SNAPSHOTS, url, request, id);
 		if (media) return media;
 	} else {
-		// Pages and files by pathname; static API data with its query (see storagePath).
+		// Pages and files by pathname.
 		const stored = await serveObject(env.SNAPSHOTS, objectKey(id, storagePath(url)), request, id);
 		if (stored) return stored;
 

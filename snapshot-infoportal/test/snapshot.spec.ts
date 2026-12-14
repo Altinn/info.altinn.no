@@ -127,19 +127,10 @@ describe('extractAssetPaths', () => {
 		expect(extractAssetPaths(html, `${SITE}/hjelp/`, SITE).sort()).toEqual(['/SiteLayout.js', '/client.js', '/hydrate.js']);
 	});
 
-	it('finds static API data in Astro island props, and ignores other API calls', () => {
-		// Real markup from at22 (shortened).
-		const html = `<astro-island component-url="/SchemaPage.js" props="{&quot;apiSourceUrl&quot;:[0,&quot;/api/schema/municipalities?path=%2Fskjemaoversikt%2Fkommunene%2Ffrisor%2F&amp;locale=nb&quot;]}"></astro-island>
-			<astro-island component-url="/SubsidyOverviewPage.js" props="{&quot;subsidyApiUrl&quot;:[0,&quot;/api/subsidies/nb&quot;],&quot;searchUrl&quot;:[0,&quot;/api/search&quot;]}"></astro-island>`;
+	it('ignores API calls in Astro island props', () => {
+		const html = `<astro-island component-url="/SubsidyOverviewPage.js" props="{&quot;searchUrl&quot;:[0,&quot;/api/search&quot;]}"></astro-island>`;
 
-		expect(extractAssetPaths(html, `${SITE}/skjemaoversikt/`, SITE).sort()).toEqual(
-			[
-				'/SchemaPage.js',
-				'/SubsidyOverviewPage.js',
-				'/api/schema/municipalities?locale=nb&path=%2Fskjemaoversikt%2Fkommunene%2Ffrisor%2F',
-				'/api/subsidies/nb',
-			].sort(),
-		);
+		expect(extractAssetPaths(html, `${SITE}/skjemaoversikt/`, SITE)).toEqual(['/SubsidyOverviewPage.js']);
 	});
 
 	it('resolves relative CSS urls against the file they appear in', () => {
@@ -205,12 +196,9 @@ describe('storagePath', () => {
 		expect(path('/media/a/b.pdf')).toBe('/media/a/b.pdf');
 	});
 
-	it('keeps path and locale for the municipality search, and no query for other paths', () => {
-		expect(path('/api/schema/municipalities?path=%2Fskjema%2Fx%2F&locale=nn&t=1')).toBe(
-			'/api/schema/municipalities?locale=nn&path=%2Fskjema%2Fx%2F',
-		);
-		expect(path('/api/subsidies/nb?purpose=a')).toBe('/api/subsidies/nb');
+	it('keeps no query outside /media/', () => {
 		expect(path('/hjelp/?width=698')).toBe('/hjelp/');
+		expect(path('/api/schema/municipalities?path=%2Fskjema%2Fx%2F&locale=nn')).toBe('/api/schema/municipalities');
 	});
 });
 
@@ -313,21 +301,6 @@ describe('capturePaths', () => {
 		const request = origin.fetch.mock.calls[0][0] as Request;
 		expect(new URL(request.url).search).toBe('?height=488&width=698');
 		expect(await (await env.SNAPSHOTS.get(objectKey('snap1', '/media/a/bilde.png?height=488&width=698')))?.text()).toBe('liten');
-	});
-
-	it('stores static API data with its query, fetched with the same query', async () => {
-		const origin = fakeOrigin({
-			'/api/schema/municipalities': () => new Response('{"items":[]}', { headers: { 'content-type': 'application/json; charset=utf-8' } }),
-		});
-		const path = '/api/schema/municipalities?locale=nb&path=%2Fx%2F';
-
-		const result = await capturePaths(deps(origin), 'snap1', [path], 1);
-
-		expect(result.stored).toBe(1);
-		expect(new URL((origin.fetch.mock.calls[0][0] as Request).url).search).toBe('?locale=nb&path=%2Fx%2F');
-		const stored = await env.SNAPSHOTS.get(objectKey('snap1', path));
-		expect(stored?.httpMetadata?.contentType).toBe('application/json; charset=utf-8');
-		expect(await stored?.text()).toBe('{"items":[]}');
 	});
 
 	it('skips files larger than MAX_FILE_BYTES and reports them as failed', async () => {

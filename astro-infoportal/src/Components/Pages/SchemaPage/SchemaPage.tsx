@@ -53,7 +53,7 @@ const SchemaPage = ({
   breadcrumb,
   areThereMunicipalities,
   areThereCounties,
-  apiSourceUrl,
+  municipalityItems,
   whatMunicipalityCountyText,
   searchForMunicipalityCountyText,
   noHitText,
@@ -180,12 +180,12 @@ const SchemaPage = ({
         {accordianList && <ContentArea {...accordianList} />}
       </section>
       {(areThereMunicipalities || areThereCounties) &&
-        apiSourceUrl &&
+        municipalityItems &&
         whatMunicipalityCountyText &&
         searchForMunicipalityCountyText &&
         noHitText && (
           <MunicipalityCountySearch
-            apiSourceUrl={apiSourceUrl}
+            items={municipalityItems}
             whatText={whatMunicipalityCountyText}
             searchPlaceholder={searchForMunicipalityCountyText}
             noHitText={noHitText}
