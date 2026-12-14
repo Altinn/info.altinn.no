@@ -44,6 +44,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `FormChanges/`         | Backoffice dashboard of changes in the form catalogue                        |
 | `MetaImport/`          | Import of form metadata                                                      |
 | `OperationalMessages/` | Backoffice dashboard "Ny driftsmelding": creates, publishes and puts a driftsmelding on the start page |
+| `EditorGuides/`        | Guides for editors, written in Umbraco and read on the dashboard "Veiledninger" and from the help menu (?) |
 
 Inside an area, classes are sorted by **what kind of class** they are:
 
@@ -106,3 +107,19 @@ GET  http://localhost:43450/umbraco/management/api/v1/search/reindex/status
 The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while search keeps using the current ones, then atomically points the `infoportal-nb`/`-nn`/`-en` aliases at the new indices and deletes the old ones. Publishes made during the reindex are written to both.
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
+
+## Editor guides
+
+Guides and routine descriptions for editors are content in Umbraco, under a root node of the document type
+`editorGuideFolder` ("Redaktørveiledninger"). Each guide (`editorGuide`) has an audience, and the backoffice shows a
+user the published guides for their user groups, on the dashboard "Veiledninger" and from the help menu (?):
+
+| Audience             | User groups                                       |
+|----------------------|---------------------------------------------------|
+| Tjenestekatalogen    | Every group whose alias starts with `tjenester` (Tjenester_*) |
+| Interne redaktører   | `editor` (Editors)                                |
+| Both                 | `admin` (Administrators)                          |
+
+The guides are read through `/umbraco/management/api/v1/editor-guides`, so users read them whatever their start
+nodes are. They are kept out of the Delivery API (`DeliveryApi:DisallowedContentTypeAliases`), search and Cloudflare
+cache purging.
