@@ -21,6 +21,24 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     this._error = undefined;
   }
 
+  updated() {
+    this.#letTablesScroll();
+  }
+
+  // A table wider than the guide scrolls on its own instead of widening the whole guide.
+  #letTablesScroll() {
+    for (const table of this.renderRoot.querySelectorAll(".body table")) {
+      if (table.parentElement.classList.contains("table-scroll")) continue;
+      const wrapper = document.createElement("div");
+      wrapper.className = "table-scroll";
+      wrapper.setAttribute("role", "region");
+      wrapper.setAttribute("aria-label", "Tabell");
+      wrapper.tabIndex = 0;
+      table.replaceWith(wrapper);
+      wrapper.append(table);
+    }
+  }
+
   connectedCallback() {
     super.connectedCallback();
     this.reload();
@@ -184,6 +202,10 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
       max-width: 75ch;
     }
 
+    :host([compact]) article {
+      max-width: none;
+    }
+
     h2 {
       margin-top: 0;
     }
@@ -209,8 +231,23 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
       height: auto;
     }
 
+    .body .table-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      margin-block: var(--uui-size-space-4);
+    }
+
+    .body .table-scroll:focus-visible {
+      outline: 2px solid var(--uui-color-focus);
+    }
+
     .body table {
       border-collapse: collapse;
+    }
+
+    .body td p,
+    .body th p {
+      margin: 0;
     }
 
     .body th,
