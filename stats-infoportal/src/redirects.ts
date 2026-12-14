@@ -17,6 +17,8 @@ const LOOKBACK_DAYS = 40;
 // later change to the redirect does not move page views that were read long before it.
 const ASK_AGAIN_DAYS = 7;
 const SETTLE_DAYS = 28;
+// More failures than this in a row means the CMS is down, rather than one address it cannot answer.
+const MAX_FAILURES_IN_A_ROW = 3;
 
 export interface RedirectConfig {
 	url: string;
@@ -56,15 +58,32 @@ export async function lookUpRedirects(db: D1Database, config: RedirectConfig, no
 		.bind(today, addDays(today, -LOOKBACK_DAYS), MAX_LOOKUPS)
 		.all<Lookup>();
 
+	let asked = 0;
 	let linked = 0;
-	for (const [i, lookup] of results.entries()) {
-		if (i > 0) await new Promise((resolve) => setTimeout(resolve, config.pauseMs ?? PAUSE_MS));
-		const answer = await ask(config, lookup.path);
-		const pageId = answer === null ? null : await pageOf(db, answer, config.host);
-		await save(db, lookup, answer, pageId, now);
-		if (pageId !== null) linked++;
+	const errors: Error[] = [];
+	let failuresInARow = 0;
+	for (const lookup of results) {
+		if (asked > 0) await new Promise((resolve) => setTimeout(resolve, config.pauseMs ?? PAUSE_MS));
+		asked++;
+		try {
+			const answer = await ask(config, lookup.path);
+			const pageId = answer === null ? null : await pageOf(db, answer, config.host);
+			await save(db, lookup, answer, pageId, now);
+			if (pageId !== null) linked++;
+			failuresInARow = 0;
+		} catch (error) {
+			errors.push(new Error(`Could not look up ${lookup.path}`, { cause: error }));
+			// Waiting until the address is due again keeps one the CMS cannot answer from holding up the ones after it.
+			await saveFailure(db, lookup, now).catch((cause) =>
+				errors.push(new Error(`Could not record the failure for ${lookup.path}`, { cause })),
+			);
+			if (++failuresInARow >= MAX_FAILURES_IN_A_ROW) break;
+		}
 	}
-	return { asked: results.length, linked };
+	if (errors.length > 0) {
+		throw new AggregateError(errors, `${errors.length} of ${asked} redirect lookups failed; ${linked} linked to a page`);
+	}
+	return { asked, linked };
 }
 
 async function ask(config: RedirectConfig, path: string): Promise<string | null> {
@@ -98,13 +117,15 @@ async function pageOf(db: D1Database, answer: string, host: string): Promise<str
 	return row?.page_id ?? null;
 }
 
+function nextAsk(today: string, since: string): string | null {
+	const next = addDays(today, ASK_AGAIN_DAYS);
+	return next <= addDays(since.slice(0, 10), SETTLE_DAYS) ? next : null;
+}
+
 async function save(db: D1Database, lookup: Lookup, answer: string | null, pageId: string | null, now: Date): Promise<void> {
 	const asked = now.toISOString();
-	const today = asked.slice(0, 10);
 	const firstAsked = lookup.first_asked ?? asked;
 	const firstAnswered = lookup.first_answered ?? (answer === null ? null : asked);
-	const settles = addDays((firstAnswered ?? firstAsked).slice(0, 10), SETTLE_DAYS);
-	const nextAsk = addDays(today, ASK_AGAIN_DAYS) <= settles ? addDays(today, ASK_AGAIN_DAYS) : null;
 	// If the CMS has since given the address to a page, the CMS decides, and the lookup leaves the address alone.
 	const owner = await db.prepare('SELECT page_id FROM page_addresses WHERE path = ?').bind(lookup.path).first<string>('page_id');
 	const ours = owner === null || owner === lookup.page_id;
@@ -117,7 +138,7 @@ async function save(db: D1Database, lookup: Lookup, answer: string | null, pageI
 				`INSERT OR REPLACE INTO redirect_lookups (path, first_asked, last_asked, answer, first_answered, page_id, next_ask)
 				VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			)
-			.bind(lookup.path, firstAsked, asked, answer, firstAnswered, linkedTo, nextAsk),
+			.bind(lookup.path, firstAsked, asked, answer, firstAnswered, linkedTo, nextAsk(asked.slice(0, 10), firstAnswered ?? firstAsked)),
 	];
 	if (ours && pageId !== null && pageId !== lookup.page_id) {
 		const language = lookup.path.startsWith('/nn/') ? 'nn' : lookup.path.startsWith('/en/') ? 'en' : 'nb';
@@ -132,4 +153,21 @@ async function save(db: D1Database, lookup: Lookup, answer: string | null, pageI
 		);
 	}
 	await db.batch(statements);
+}
+
+// A failed question counts as asked, with the answer and page it had kept as they were.
+async function saveFailure(db: D1Database, lookup: Lookup, now: Date): Promise<void> {
+	const asked = now.toISOString();
+	await db
+		.prepare(
+			`INSERT INTO redirect_lookups (path, first_asked, last_asked, next_ask) VALUES (?1, ?2, ?3, ?4)
+			ON CONFLICT (path) DO UPDATE SET last_asked = excluded.last_asked, next_ask = excluded.next_ask`,
+		)
+		.bind(
+			lookup.path,
+			lookup.first_asked ?? asked,
+			asked,
+			nextAsk(asked.slice(0, 10), lookup.first_answered ?? lookup.first_asked ?? asked),
+		)
+		.run();
 }

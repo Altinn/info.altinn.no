@@ -1,4 +1,5 @@
--- The pages in the CMS as they were at the last sync, with their address in each language.
+-- Every page the CMS sync has seen, with its address in each language as the last sync that saw it had it. A page
+-- removed from the CMS stays, so its earlier page views still count under its bokmål address.
 CREATE TABLE pages (
 	page_id TEXT PRIMARY KEY,
 	content_type TEXT NOT NULL,

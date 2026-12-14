@@ -23,7 +23,9 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
   closest it has to a number of visits. The page calls it *innganger* (entrances), since for a page or a section it is
   how many came into the site there, not how many looked at it.
 - **`human_` columns** leave out what Cloudflare classes as bots (verified bots and its heuristics) and user agents
-  that say they are bots, such as our own uptime monitoring (`Blackbox-Exporter`). The zone has no bot score, which
+  that say they are bots, such as our own uptime monitoring (`Blackbox-Exporter`). The user agent match is
+  case-sensitive, so it lists the usual spellings, such as `bot`, `Bot` and `BOT`; it also drops a few phones whose
+  model name contains `bot`, such as Cubot. The zone has no bot score, which
   needs Cloudflare's Enterprise Bot Management, so bots that pass for browsers still count. See `HUMAN_FILTER` in
   `src/analytics.ts`.
 - **`path`** always ends in `/`, unless it names a file such as `/robots.txt`. The site serves `/hjelp` and `/hjelp/`
@@ -47,9 +49,10 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
   Each day is written in one transaction, so a day is either complete or absent. The first runs after a deploy fill in
   the whole 32 days within a few hours. After that, each day is collected at 02:30 UTC the night after.
 - **Syncing pages from the CMS:** at 03:45 UTC, it reads every page under the site's start page from the Delivery
-  API at `CMS_API_URL`, 500 at a time, one request after the other with a pause between them: about 15 requests,
-  and never more than 50. It writes only the rows that changed. If the CMS fails, the sync is tried again the next
-  night, and the page goes on using what it has. If the Delivery API asks for a key, set it with
+  API at `CMS_API_URL`, once in each of bokmål, nynorsk and English, since the Delivery API lists only the pages
+  published in the language asked for. It reads 500 at a time, one request after the other with a pause between them:
+  about 15 requests for bokmål, fewer for the others, and never more than 100. It writes only the rows that changed.
+  If the CMS fails, the sync is tried again the next night, and the page goes on using what it has. If the Delivery API asks for a key, set it with
   `pnpm exec wrangler secret put CMS_API_KEY`.
   To run the sync at another time, for example to watch it, add a cron trigger in the dashboard (Workers & Pages →
   `stats-infoportal` → Settings → Trigger events). Any schedule but the hourly one runs the sync, and the next deploy
@@ -63,11 +66,15 @@ It also serves a statistics page at https://statistikk.altinn.no, in Norwegian, 
   up on a few hundred, and after that a handful are new each night. An address is asked about again each week until
   four weeks after it was first answered, or first asked if it never was, so a redirect that is added late or
   corrected is picked up; after that, the answer stands. If the CMS gives the address to a page itself, the CMS
-  decides.
+  decides. If the CMS fails on an address, the address waits until it is due again a week later, as if the CMS had
+  given no answer, and keeps what an earlier answer found; the others are still asked. After three failures in a row,
+  the CMS is taken to be down, and the rest wait for the next night. The lookups run even if the sync failed, from the
+  addresses D1 already has, and either failing shows as an error in the Worker's logs.
 - **Retrying:** if a day fails, the run reports an error in the Worker's logs and the next run tries again. Nothing
   is lost unless it keeps failing until Cloudflare drops the day, after 32 days.
 - **Never deleting:** the Worker never deletes rows. It only changes `pages` and the page an address points to, when
-  the CMS has changed or a redirect is corrected within its four weeks.
+  the CMS has changed or a redirect is corrected within its four weeks. A page removed from the CMS stays in `pages`,
+  so its earlier page views still count under its bokmål address.
 
 ### Looking at the data
 
@@ -173,7 +180,7 @@ Someone with access to the Digdir Cloudflare account does this once, from this f
    pnpm exec wrangler d1 create stats-infoportal --location weur
    ```
 
-   Put the `database_id` it prints into `wrangler.jsonc`, in place of the zeros.
+   Put the `database_id` it prints into `wrangler.jsonc`, in place of the one there.
 2. **Create the tables:**
 
    ```sh

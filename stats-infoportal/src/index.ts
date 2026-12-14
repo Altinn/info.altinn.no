@@ -46,10 +46,7 @@ export default {
 		if (controller.cron === COLLECT_CRON) {
 			await run(env, now);
 		} else {
-			const result = await syncPages(env.DB, { url: env.CMS_API_URL, apiKey: env.CMS_API_KEY }, now);
-			console.log(`Synced ${result.pages} pages from the CMS: ${result.pagesChanged} pages and ${result.addressesChanged} addresses changed`);
-			const lookups = await lookUpRedirects(env.DB, { url: env.CMS_API_URL, host: env.ANALYTICS_HOST }, now);
-			console.log(`Asked the CMS where ${lookups.asked} unknown addresses lead: ${lookups.linked} linked to a page`);
+			await syncFromCms(env, now);
 		}
 	},
 } satisfies ExportedHandler<Env>;
@@ -92,6 +89,29 @@ export async function run(env: Env, now: Date): Promise<void> {
 	if (errors.length > 0) {
 		for (const error of errors) console.error(error);
 		throw new AggregateError(errors, `${errors.length} day(s) failed`);
+	}
+}
+
+// The lookups only need the addresses already in D1, so they run even when the sync fails. They come after it, so
+// they don't ask about the addresses of pages the sync is about to add.
+export async function syncFromCms(env: Env, now: Date): Promise<void> {
+	const errors: unknown[] = [];
+	try {
+		const result = await syncPages(env.DB, { url: env.CMS_API_URL, apiKey: env.CMS_API_KEY }, now);
+		console.log(`Synced ${result.pages} pages from the CMS: ${result.pagesChanged} pages and ${result.addressesChanged} addresses changed`);
+	} catch (error) {
+		errors.push(new Error('Could not sync the pages from the CMS', { cause: error }));
+	}
+	try {
+		const lookups = await lookUpRedirects(env.DB, { url: env.CMS_API_URL, host: env.ANALYTICS_HOST }, now);
+		console.log(`Asked the CMS where ${lookups.asked} unknown addresses lead: ${lookups.linked} linked to a page`);
+	} catch (error) {
+		errors.push(error);
+	}
+
+	if (errors.length > 0) {
+		for (const error of errors) console.error(error);
+		throw new AggregateError(errors, `${errors.length} of the CMS jobs failed`);
 	}
 }
 

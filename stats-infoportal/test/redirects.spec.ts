@@ -69,7 +69,9 @@ describe('lookUpRedirects', () => {
 
 	it('links an address to the page its redirect leads to, so its page views count there', async () => {
 		await lookUpRedirects(env.DB, config, night('2026-12-03'));
-		expect(await all(`SELECT page_id, language FROM page_addresses WHERE path = '${OLD_LOGIN}'`)).toEqual([{ page_id: 'login', language: 'nn' }]);
+		expect(await all(`SELECT page_id, language FROM page_addresses WHERE path = '${OLD_LOGIN}'`)).toEqual([
+			{ page_id: 'login', language: 'nn' },
+		]);
 
 		const response = await worker.fetch(
 			new Request('http://localhost/api/pages?from=2026-11-01&to=2026-11-30') as Request<unknown, IncomingRequestCfProperties>,
@@ -98,7 +100,12 @@ describe('lookUpRedirects', () => {
 		expect(await lookUpRedirects(env.DB, config, night('2026-12-03'))).toEqual({ asked: 2, linked: 0 });
 		expect(await all(`SELECT COUNT(*) AS n FROM page_addresses WHERE path = '${OLD_LOGIN}'`)).toEqual([{ n: 0 }]);
 		expect(await all('SELECT path, answer, page_id, next_ask FROM redirect_lookups ORDER BY path')).toEqual([
-			{ path: '/nn/hjelp/innlogging/slik-loggar-du-inn-i-altinn/logg-inn-i-altinn/', answer: 'https://www.altinn.no/skjemaoversikt/a/', page_id: null, next_ask: '2026-12-10' },
+			{
+				path: '/nn/hjelp/innlogging/slik-loggar-du-inn-i-altinn/logg-inn-i-altinn/',
+				answer: 'https://www.altinn.no/skjemaoversikt/a/',
+				page_id: null,
+				next_ask: '2026-12-10',
+			},
 			{ path: '/nn/hjelp/skriv-til-oss/altinn/', answer: '/finnes-ikke/', page_id: null, next_ask: '2026-12-10' },
 		]);
 	});
@@ -153,14 +160,59 @@ describe('lookUpRedirects', () => {
 		expect((await lookUpRedirects(env.DB, config, night('2026-12-04'))).asked).toBe(52);
 	});
 
-	it('stops at an error from the CMS, keeping what it had found', async () => {
+	it('goes on past an address the CMS fails on, and asks about it again when it is due', async () => {
 		vi.mocked(fetch).mockImplementation(async (input) => {
 			const path = new URL(String(input)).searchParams.get('path') ?? '';
 			asked.push(path);
-			return path === OLD_LOGIN ? new Response(redirects[path]) : new Response('down', { status: 502 });
+			return path === OLD_LOGIN ? new Response('error', { status: 500 }) : new Response('');
 		});
-		await expect(lookUpRedirects(env.DB, config, night('2026-12-03'))).rejects.toThrow('The CMS answered 502');
-		expect(await all('SELECT path FROM redirect_lookups')).toEqual([{ path: OLD_LOGIN }]);
+		await expect(lookUpRedirects(env.DB, config, night('2026-12-03'))).rejects.toThrow('1 of 2 redirect lookups failed');
+		expect(asked).toEqual([OLD_LOGIN, '/nn/hjelp/skriv-til-oss/altinn/']);
+		expect(await all('SELECT path, first_asked, answer, page_id, next_ask FROM redirect_lookups ORDER BY path')).toEqual([
+			{ path: OLD_LOGIN, first_asked: '2026-12-03T03:45:00.000Z', answer: null, page_id: null, next_ask: '2026-12-10' },
+			{
+				path: '/nn/hjelp/skriv-til-oss/altinn/',
+				first_asked: '2026-12-03T03:45:00.000Z',
+				answer: null,
+				page_id: null,
+				next_ask: '2026-12-10',
+			},
+		]);
+
+		asked = [];
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const path = new URL(String(input)).searchParams.get('path') ?? '';
+			asked.push(path);
+			return new Response(redirects[path] ?? '');
+		});
+		expect(await lookUpRedirects(env.DB, config, night('2026-12-04'))).toEqual({ asked: 0, linked: 0 });
+		expect(await lookUpRedirects(env.DB, config, night('2026-12-10'))).toEqual({ asked: 2, linked: 1 });
+		expect(await all(`SELECT page_id FROM page_addresses WHERE path = '${OLD_LOGIN}'`)).toEqual([{ page_id: 'login' }]);
+	});
+
+	it('keeps what an earlier answer found when asking again fails', async () => {
+		await lookUpRedirects(env.DB, config, night('2026-12-03'));
+		status = 502;
+		await expect(lookUpRedirects(env.DB, config, night('2026-12-10'))).rejects.toThrow('2 of 2 redirect lookups failed');
+		expect(
+			await all(`SELECT answer, first_answered, page_id, last_asked, next_ask FROM redirect_lookups WHERE path = '${OLD_LOGIN}'`),
+		).toEqual([
+			{
+				answer: '/nn/hjelp/logge-inn-og-ut-av-altinn/',
+				first_answered: '2026-12-03T03:45:00.000Z',
+				page_id: 'login',
+				last_asked: '2026-12-10T03:45:00.000Z',
+				next_ask: '2026-12-17',
+			},
+		]);
+	});
+
+	it('stops when the CMS fails three times in a row', async () => {
+		const rows = Array.from({ length: 10 }, (_, i) => `('2026-11-20', '/borte/${i}/', ${100 - i}, 1, 1, 1)`);
+		await env.DB.prepare(`INSERT INTO page_views VALUES ${rows.join(', ')}`).run();
+		status = 503;
+		await expect(lookUpRedirects(env.DB, config, night('2026-12-03'))).rejects.toThrow('3 of 3 redirect lookups failed');
+		expect(asked).toEqual([OLD_LOGIN, '/borte/0/', '/borte/1/']);
 	});
 });
 
@@ -173,13 +225,29 @@ describe('scheduled', () => {
 				return new Response(redirects[url.searchParams.get('path') ?? ''] ?? '');
 			}
 			const start = { id: 'start', contentType: 'startPage', cultures: { nb: { path: '/' } } };
-			const login = { id: 'login', contentType: 'helpPage', cultures: { nb: { path: '/hjelp/logge-inn-og-ut-av-altinn/' }, nn: { path: '/nn/hjelp/logge-inn-og-ut-av-altinn/' } } };
+			const login = {
+				id: 'login',
+				contentType: 'helpPage',
+				cultures: { nb: { path: '/hjelp/logge-inn-og-ut-av-altinn/' }, nn: { path: '/nn/hjelp/logge-inn-og-ut-av-altinn/' } },
+			};
 			if (url.searchParams.get('filter')) return Response.json({ total: 1, items: [start] });
 			return Response.json({ total: 1, items: [login] });
 		});
 		const controller = { cron: '45 3 * * *', scheduledTime: Date.parse('2026-12-03T03:45:00Z'), noRetry() {} } as ScheduledController;
 		await worker.scheduled(controller, { ...env, CMS_API_URL: CMS });
 		expect(asked).toContain(OLD_LOGIN);
+		expect(await all(`SELECT page_id FROM page_addresses WHERE path = '${OLD_LOGIN}'`)).toEqual([{ page_id: 'login' }]);
+	});
+
+	it('still asks about unknown addresses when the sync fails, and reports the failure', async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = new URL(String(input));
+			if (url.pathname !== '/api/redirect') return new Response('down', { status: 503 });
+			asked.push(url.searchParams.get('path') ?? '');
+			return new Response(redirects[url.searchParams.get('path') ?? ''] ?? '');
+		});
+		const controller = { cron: '45 3 * * *', scheduledTime: Date.parse('2026-12-03T03:45:00Z'), noRetry() {} } as ScheduledController;
+		await expect(worker.scheduled(controller, { ...env, CMS_API_URL: CMS })).rejects.toThrow('1 of the CMS jobs failed');
 		expect(await all(`SELECT page_id FROM page_addresses WHERE path = '${OLD_LOGIN}'`)).toEqual([{ page_id: 'login' }]);
 	});
 });
