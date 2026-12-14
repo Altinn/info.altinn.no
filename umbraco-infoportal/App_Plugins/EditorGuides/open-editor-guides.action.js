@@ -1,11 +1,20 @@
 import { UmbMenuItemActionApiBase } from "@umbraco-cms/backoffice/menu";
-import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
-import { EDITOR_GUIDES_MODAL } from "./modal-token.js";
+import { editorGuidesPanel } from "./panel-state.js";
 
-export class OpenEditorGuidesAction extends UmbMenuItemActionApiBase {
+export class ToggleEditorGuidesAction extends UmbMenuItemActionApiBase {
   async execute() {
-    await umbOpenModal(this, EDITOR_GUIDES_MODAL).catch(() => {});
+    editorGuidesPanel.toggle();
+    this.#closeHelpMenu();
+  }
+
+  // The help menu closes only on a click outside it, and the panel opens beside it rather than over it.
+  #closeHelpMenu() {
+    let node = this.getHostElement();
+    while (node && node.localName !== "uui-popover-container") {
+      node = node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode;
+    }
+    node?.hidePopover?.();
   }
 }
 
-export { OpenEditorGuidesAction as api };
+export { ToggleEditorGuidesAction as api };

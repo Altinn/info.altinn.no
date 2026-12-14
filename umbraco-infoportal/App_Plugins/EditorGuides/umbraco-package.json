@@ -25,10 +25,10 @@
       ]
     },
     {
-      "type": "modal",
-      "alias": "Infoportal.Modal.EditorGuides",
-      "name": "Editor guides",
-      "element": "/App_Plugins/EditorGuides/modal.js"
+      "type": "backofficeEntryPoint",
+      "alias": "Infoportal.EditorGuides.EntryPoint",
+      "name": "Editor guides panel",
+      "js": "/App_Plugins/EditorGuides/entrypoint.js"
     },
     {
       "type": "menuItem",

@@ -7,6 +7,7 @@ const dateFormat = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", d
 
 class EditorGuidesElement extends UmbElementMixin(LitElement) {
   static properties = {
+    compact: { type: Boolean, reflect: true },
     _guides: { state: true },
     _showAudiences: { state: true },
     _selectedKey: { state: true },
@@ -15,6 +16,7 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
 
   constructor() {
     super();
+    this.compact = false;
     this._guides = undefined;
     this._selectedKey = undefined;
     this._error = undefined;
@@ -22,15 +24,16 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
-    this.#load();
+    this.reload();
   }
 
-  async #load() {
+  async reload() {
     try {
       const { viewerAudiences, guides } = await fetchEditorGuides(this);
       this._guides = guides;
       this._showAudiences = viewerAudiences.length > 1;
-      this._selectedKey = this._guides[0]?.key;
+      this._error = undefined;
+      if (!guides.some((guide) => guide.key === this._selectedKey)) this._selectedKey = guides[0]?.key;
     } catch (e) {
       this._error = e?.message ?? "Kunne ikke hente veiledningene.";
     }
@@ -38,7 +41,8 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
 
   #select(key) {
     this._selectedKey = key;
-    this.renderRoot.querySelector("article")?.scrollIntoView({ block: "start" });
+    const top = this.compact ? this : this.renderRoot.querySelector("article");
+    top?.scrollIntoView({ block: "start" });
   }
 
   render() {
@@ -47,6 +51,9 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     if (this._guides.length === 0) return html`<uui-box><p>Det er ingen veiledninger for deg ennå.</p></uui-box>`;
 
     const selected = this._guides.find((guide) => guide.key === this._selectedKey) ?? this._guides[0];
+    if (this.compact) {
+      return html`${this._guides.length > 1 ? this.#renderPicker(selected) : nothing}${this.#renderArticle(selected)}`;
+    }
     return html`
       <div class="layout">
         <nav aria-label="Veiledninger">
@@ -56,7 +63,7 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
             </ul>
           </uui-box>
         </nav>
-        ${this.#renderGuide(selected)}
+        <uui-box>${this.#renderArticle(selected)}</uui-box>
       </div>
     `;
   }
@@ -75,18 +82,30 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     `;
   }
 
-  #renderGuide(guide) {
+  #renderPicker(selected) {
+    const options = this._guides.map((guide) => ({ name: guide.name, value: guide.key, selected: guide === selected }));
     return html`
-      <uui-box>
-        <article>
-          <h2>${guide.name}</h2>
-          <p class="meta">
-            Sist oppdatert ${dateFormat.format(new Date(guide.updateDate))}
-            ${this._showAudiences ? guide.audiences.map((a) => html`<uui-tag look="secondary">${a}</uui-tag>`) : nothing}
-          </p>
-          <div class="body">${unsafeHTML(sanitizeHTML(guide.html))}</div>
-        </article>
-      </uui-box>
+      <div class="picker">
+        <uui-label for="guide-picker">Veiledning</uui-label>
+        <uui-select
+          id="guide-picker"
+          label="Velg veiledning"
+          .options=${options}
+          @change=${(event) => this.#select(event.target.value)}></uui-select>
+      </div>
+    `;
+  }
+
+  #renderArticle(guide) {
+    return html`
+      <article>
+        <h2>${guide.name}</h2>
+        <p class="meta">
+          Sist oppdatert ${dateFormat.format(new Date(guide.updateDate))}
+          ${this._showAudiences ? guide.audiences.map((a) => html`<uui-tag look="secondary">${a}</uui-tag>`) : nothing}
+        </p>
+        <div class="body">${unsafeHTML(sanitizeHTML(guide.html))}</div>
+      </article>
     `;
   }
 
@@ -107,6 +126,15 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
       .layout {
         grid-template-columns: minmax(0, 1fr);
       }
+    }
+
+    .picker {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-1);
+      margin-bottom: var(--uui-size-space-5);
+      padding-bottom: var(--uui-size-space-5);
+      border-bottom: 1px solid var(--uui-color-border);
     }
 
     nav ul {
