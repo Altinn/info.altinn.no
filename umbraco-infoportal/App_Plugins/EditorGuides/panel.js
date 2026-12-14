@@ -5,20 +5,28 @@ import "./editor-guides.element.js";
 
 // The same width as Umbraco AI Copilot's panel, which pushes the backoffice aside the same way.
 const PANEL_WIDTH = 450;
+const COPILOT_WIDTH = 450;
+const WIDTH_BESIDE_COPILOT = 380;
+// Umbraco's own minimum width for the backoffice, in case it cannot be read.
+const FALLBACK_BACKOFFICE_MIN_WIDTH = 920;
 
 class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
   static properties = {
     _open: { state: true },
+    _besideCopilot: { state: true },
+    _overPage: { state: true },
     _rendered: { state: true },
   };
 
   #unsubscribe;
-  #copilot;
-  #yieldedToCopilot = false;
+  #copilotOpen = false;
+  #onResize = () => this.#scheduleLayout();
 
   constructor() {
     super();
     this._open = false;
+    this._besideCopilot = false;
+    this._overPage = false;
     this._rendered = false;
     this.#consumeCopilot();
   }
@@ -26,21 +34,20 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
   connectedCallback() {
     super.connectedCallback();
     this.#unsubscribe = editorGuidesPanel.subscribe((open) => this.#openChanged(open));
+    window.addEventListener("resize", this.#onResize);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this.#unsubscribe?.();
+    window.removeEventListener("resize", this.#onResize);
     editorGuidesPanel.setOpen(false);
-    pushBackoffice(false);
+    document.body.style.marginInlineEnd = "";
   }
 
   #openChanged(open) {
-    if (open) this.#copilot?.close();
-    // When Copilot opens, it has already pushed the backoffice aside for itself.
-    if (!this.#yieldedToCopilot) pushBackoffice(open);
-    this.#yieldedToCopilot = false;
     this._open = open;
+    this.#scheduleLayout();
     if (open) this.#showGuides();
   }
 
@@ -53,8 +60,8 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
     this.renderRoot.querySelector("h2")?.focus();
   }
 
-  // Copilot and this panel both push the backoffice aside, so only one of them is open at a time. Copilot is
-  // optional, which is why it is imported only when the backoffice has it.
+  // Copilot and this panel both push the backoffice aside, so the panel moves to the left of Copilot while both are
+  // open. Copilot is optional, which is why it is imported only when the backoffice has it.
   async #consumeCopilot() {
     let copilotModule;
     try {
@@ -63,16 +70,28 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
       return;
     }
     this.consumeContext(copilotModule.UAI_COPILOT_CONTEXT, (copilot) => {
-      this.#copilot = copilot;
       if (!copilot) return;
       this.observe(copilot.isOpen, (copilotOpen) => this.#copilotOpenChanged(copilotOpen), "_observeCopilot");
     });
   }
 
   #copilotOpenChanged(copilotOpen) {
-    if (!copilotOpen || !editorGuidesPanel.isOpen) return;
-    this.#yieldedToCopilot = true;
-    editorGuidesPanel.setOpen(false);
+    this.#copilotOpen = copilotOpen;
+    this.#scheduleLayout();
+  }
+
+  // Copilot sets the margin to its own width whenever it opens or closes, so this runs after it. When the window is
+  // too narrow to push the backoffice aside for both panels, the guides cover part of the page instead, as the
+  // backoffice would otherwise overflow under them.
+  #scheduleLayout() {
+    queueMicrotask(() => {
+      this._besideCopilot = this._open && this.#copilotOpen;
+      this._overPage = this._besideCopilot && !roomToPushForBoth();
+      const guidesWidth = this._open && !this._overPage ? (this._besideCopilot ? WIDTH_BESIDE_COPILOT : PANEL_WIDTH) : 0;
+      const width = guidesWidth + (this.#copilotOpen ? COPILOT_WIDTH : 0);
+      document.body.style.transition = "margin-inline-end 0.3s ease";
+      document.body.style.marginInlineEnd = width ? `${width}px` : "";
+    });
   }
 
   #onKeydown(event) {
@@ -84,7 +103,7 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
   render() {
     return html`
       <aside
-        class=${this._open ? "open" : ""}
+        class="${this._open ? "open" : ""} ${this._besideCopilot ? "beside-copilot" : ""} ${this._overPage ? "over-page" : ""}"
         aria-labelledby="editor-guides-heading"
         ?inert=${!this._open}
         @keydown=${this.#onKeydown}>
@@ -111,7 +130,8 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
       inset: 0 0 0 auto;
       width: ${PANEL_WIDTH}px;
       max-width: 90vw;
-      z-index: 1000;
+      /* Below Copilot's button (999), so Copilot can be opened while the guides are open. */
+      z-index: 998;
       display: flex;
       flex-direction: column;
       background: var(--uui-color-surface);
@@ -126,7 +146,19 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
     aside.open {
       transform: translateX(0);
       visibility: visible;
-      transition: transform 0.3s ease;
+      transition:
+        transform 0.3s ease,
+        right 0.3s ease,
+        width 0.3s ease;
+    }
+
+    aside.beside-copilot {
+      right: ${COPILOT_WIDTH}px;
+      width: ${WIDTH_BESIDE_COPILOT}px;
+    }
+
+    aside.over-page {
+      box-shadow: var(--uui-shadow-depth-3);
     }
 
     header {
@@ -157,9 +189,10 @@ class EditorGuidesPanelElement extends UmbElementMixin(LitElement) {
   `;
 }
 
-function pushBackoffice(open) {
-  document.body.style.transition = "margin-inline-end 0.3s ease";
-  document.body.style.marginInlineEnd = open ? `${PANEL_WIDTH}px` : "";
+function roomToPushForBoth() {
+  const minWidth = Number.parseFloat(getComputedStyle(document.querySelector("umb-app") ?? document.body).minWidth);
+  const backofficeMinWidth = Number.isNaN(minWidth) ? FALLBACK_BACKOFFICE_MIN_WIDTH : minWidth;
+  return window.innerWidth - COPILOT_WIDTH - WIDTH_BESIDE_COPILOT >= backofficeMinWidth;
 }
 
 customElements.define("infoportal-editor-guides-panel", EditorGuidesPanelElement);

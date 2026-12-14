@@ -114,7 +114,9 @@ Guides and routine descriptions for editors are content in Umbraco, under a root
 `editorGuideFolder` ("Redaktørveiledninger"). Each guide (`editorGuide`) has an audience, and the backoffice shows a
 user the published guides for their user groups, on the dashboard "Veiledninger" and in a panel that "Veiledninger" in
 the help menu (?) opens on the right. Like Umbraco AI Copilot's panel, it pushes the backoffice aside instead of covering
-it, so editors can read a guide while they edit a page, and opening one of the two closes the other:
+it, so editors can read a guide while they edit a page. With Copilot open too, the guides move to the left of it. They
+push the backoffice further aside when the window leaves the backoffice its minimum width, and cover part of the page
+otherwise:
 
 | Audience             | User groups                                       |
 |----------------------|---------------------------------------------------|
