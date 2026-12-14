@@ -40,6 +40,6 @@ public class EditorGuidesController : ManagementApiControllerBase
         }
 
         IReadOnlySet<string> audiences = EditorGuideAudienceResolver.Resolve(user.Groups.Select(group => group.Alias));
-        return Ok(new EditorGuideList(audiences, await _reader.GetGuidesForAsync(audiences)));
+        return Ok(new EditorGuideList(await _reader.GetGuidesForAsync(audiences)));
     }
 }

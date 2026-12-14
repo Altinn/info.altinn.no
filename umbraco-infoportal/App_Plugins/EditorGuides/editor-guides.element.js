@@ -9,7 +9,6 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
   static properties = {
     compact: { type: Boolean, reflect: true },
     _guides: { state: true },
-    _showAudiences: { state: true },
     _selectedKey: { state: true },
     _error: { state: true },
   };
@@ -29,9 +28,8 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
 
   async reload() {
     try {
-      const { viewerAudiences, guides } = await fetchEditorGuides(this);
+      const { guides } = await fetchEditorGuides(this);
       this._guides = guides;
-      this._showAudiences = viewerAudiences.length > 1;
       this._error = undefined;
       if (!guides.some((guide) => guide.key === this._selectedKey)) this._selectedKey = guides[0]?.key;
     } catch (e) {
@@ -100,10 +98,7 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     return html`
       <article>
         <h2>${guide.name}</h2>
-        <p class="meta">
-          Sist oppdatert ${dateFormat.format(new Date(guide.updateDate))}
-          ${this._showAudiences ? guide.audiences.map((a) => html`<uui-tag look="secondary">${a}</uui-tag>`) : nothing}
-        </p>
+        <p class="meta">Sist oppdatert ${dateFormat.format(new Date(guide.updateDate))}</p>
         <div class="body">${unsafeHTML(sanitizeHTML(guide.html))}</div>
       </article>
     `;
@@ -180,10 +175,6 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     }
 
     .meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--uui-size-space-2);
       color: var(--uui-color-text-alt);
     }
 

@@ -21,7 +21,7 @@ export async function fetchEditorGuides(host) {
 export function editorGuidesOnLoad(host) {
   guidesOnLoad ??= fetchEditorGuides(host).catch(() => {
     guidesOnLoad = undefined;
-    return { viewerAudiences: [], guides: [] };
+    return { guides: [] };
   });
   return guidesOnLoad;
 }
