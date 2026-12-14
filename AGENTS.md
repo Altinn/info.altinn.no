@@ -110,6 +110,8 @@ Where to look things up:
   "Hide the old Altinn roles on schema pages behind HIDE_ALTINN_ROLES". The title becomes the commit message.
 - Say in the description why the change is needed, what you ran, and what it gave.
 - Write GitHub issues and comments on them in Norwegian bokmål, and pull requests and commit messages in English.
+- Merging a pull request must not close an issue. Refer to an issue as `Related to #123`, never with a keyword that
+  closes it, such as `Closes`, `Fixes` or `Resolves`, in the description or a commit message.
 
 ## Secrets
 
