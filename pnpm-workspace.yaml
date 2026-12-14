@@ -3,6 +3,7 @@ packages:
   - cache-infoportal
   - cms-infoportal
   - snapshot-infoportal
+  - stats-infoportal
 
 # Each project is built separately on Cloudflare, so each needs its own lockfile
 sharedWorkspaceLockfile: false
