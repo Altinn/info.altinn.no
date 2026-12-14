@@ -110,6 +110,9 @@ Where to look things up:
   "Hide the old Altinn roles on schema pages behind HIDE_ALTINN_ROLES". The title becomes the commit message.
 - Say in the description why the change is needed, what you ran, and what it gave.
 - Write GitHub issues and comments on them in Norwegian bokmål, and pull requests and commit messages in English.
+- Start an issue with a non-technical introduction where you can, so that product owners, designers and others
+  without a programming background quickly understand what it is for. Put the technical description after it, under
+  the heading `Forslag til teknisk løsning`, so they know where they can stop reading.
 - Keep personal data out of GitHub issues, pull requests, comments on them and commit messages, such as real names,
   email addresses, home addresses and phone numbers. Refer to colleagues by their GitHub handle.
 - Merging a pull request must not close an issue. Refer to an issue as `Related to #123`, never with a keyword that
