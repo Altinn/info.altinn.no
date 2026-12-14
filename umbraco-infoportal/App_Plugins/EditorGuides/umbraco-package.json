@@ -10,6 +10,12 @@
       "api": "/App_Plugins/EditorGuides/has-editor-guides.condition.js"
     },
     {
+      "type": "condition",
+      "alias": "Infoportal.Condition.IsNotEditorGuide",
+      "name": "Is not an editor guide",
+      "api": "/App_Plugins/EditorGuides/is-not-editor-guide.condition.js"
+    },
+    {
       "type": "dashboard",
       "alias": "Infoportal.Dashboard.EditorGuides",
       "name": "Editor guides",
