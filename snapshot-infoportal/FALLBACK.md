@@ -7,8 +7,8 @@ The commands below work for any environment that has fallback set up (see the bi
 Set these first:
 
 ```bash
-ENV=at22                    # or prod
-HOST=info.at22.altinn.cloud # prod: info.altinn.no
+ENV=at22                    # or tt02, prod
+HOST=info.at22.altinn.cloud # tt02: info.tt02.altinn.no, prod: info.altinn.no
 KV_ID=<id>                  # infoportal-fallback-$ENV: kv_namespaces in env.$ENV in wrangler.jsonc
 ```
 

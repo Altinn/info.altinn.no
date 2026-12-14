@@ -6,6 +6,7 @@
 # a few minutes after. A summary (median, p95, max, errors) is printed on exit.
 #
 #   ./scripts/probe-umbraco.sh                       # at22 (default), every 5 seconds
+#   ./scripts/probe-umbraco.sh https://infoportal.tt02.dis-core.altinn.cloud   # tt02
 #   ./scripts/probe-umbraco.sh https://<host> 10     # other host, every 10 seconds
 #   ./scripts/probe-umbraco.sh | tee probe.log       # also keep the output
 set -uo pipefail

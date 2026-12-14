@@ -5,7 +5,7 @@ snapshot when fallback mode is on (switched on by `cache-infoportal`), so the si
 Fallback mode is switched on manually (see [`FALLBACK.md`](./FALLBACK.md)).
 
 Environments are defined in `wrangler.jsonc` (`env.<name>`). Commands below use the environment name, for example
-`at22` (test, snapshots taken manually) or `prod` (nightly snapshot):
+`at22` (test, snapshots taken manually), `tt02` (test, nightly snapshot) or `prod` (nightly snapshot):
 
 ```bash
 ENV=at22
