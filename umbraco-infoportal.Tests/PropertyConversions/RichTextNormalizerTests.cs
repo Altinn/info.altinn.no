@@ -114,6 +114,23 @@ public class RichTextNormalizerTests
     }
 
     [Fact]
+    public void Keeps_an_anchor_that_a_link_on_the_page_points_to()
+    {
+        var output = RichTextNormalizer.Normalize(
+            "<h2><a id=\"steg-for-steg\"></a>Steg for steg</h2><p><a href=\"#steg-for-steg\">Til stegene</a></p>");
+        Assert.Contains("<a id=\"steg-for-steg\"></a>", output);
+    }
+
+    [Fact]
+    public void Does_not_wrap_an_anchor_and_a_link_as_a_link_list()
+    {
+        var output = RichTextNormalizer.Normalize(
+            "<a id=\"start\"></a><br><a href=\"https://altinn.no\">Altinn</a>");
+        Assert.DoesNotContain("<ul", output);
+        Assert.Contains("<a id=\"start\"></a>", output);
+    }
+
+    [Fact]
     public void Unwraps_a_link_that_contains_only_a_break()
     {
         var output = RichTextNormalizer.Normalize("<a href=\"/x\"><br></a>");

@@ -80,6 +80,20 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
     `;
   }
 
+  // The guide is in a shadow root, which the browser does not search for the target of "#..." links. Umbraco's router
+  // also handles every link click that reaches the window, whether or not it was prevented, and would leave the page.
+  #followLinkOnPage(event) {
+    const href = event.target.closest?.("a[href]")?.getAttribute("href");
+    if (!href?.startsWith("#")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = href.length > 1 ? this.renderRoot.getElementById(decodeURIComponent(href.slice(1))) : this;
+    if (!target) return;
+    target.scrollIntoView({ block: "start", behavior: "smooth" });
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  }
+
   #renderPicker(selected) {
     const options = this._guides.map((guide) => ({ name: guide.name, value: guide.key, selected: guide === selected }));
     return html`
@@ -99,7 +113,7 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
       <article>
         <h2>${guide.name}</h2>
         <p class="meta">Sist oppdatert ${dateFormat.format(new Date(guide.updateDate))}</p>
-        <div class="body">${unsafeHTML(sanitizeHTML(guide.html))}</div>
+        <div class="body" @click=${this.#followLinkOnPage}>${unsafeHTML(sanitizeHTML(guide.html))}</div>
       </article>
     `;
   }
@@ -180,6 +194,14 @@ class EditorGuidesElement extends UmbElementMixin(LitElement) {
 
     .body {
       line-height: 1.6;
+    }
+
+    .body [id] {
+      scroll-margin-top: var(--uui-size-space-5);
+    }
+
+    .body [id]:focus {
+      outline: none;
     }
 
     .body img {

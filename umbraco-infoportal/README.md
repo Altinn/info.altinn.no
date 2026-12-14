@@ -130,3 +130,9 @@ cache purging. They have no page on the site, so the Preview plugin's "Forhånds
 are hidden on them, with the condition `Infoportal.Condition.IsNotEditorGuide`. As a guide never has a URL, Umbraco
 would warn on every publish that it has none, so `Umbraco:CMS:Content:ShowUnroutableContentWarnings` is off. That
 turns the warning off for all content, including pages whose URL collides with another page's.
+
+A guide can link to a place on the same guide, for example from a table of contents. Mark the place with the anchor
+button in the editor, which inserts `<a id="...">`, and link to it with the link button, under **Manual**, as
+`#...`. Umbraco's link picker does not accept an anchor without a URL. The reader follows such links itself, as the
+guide is in a shadow root and Umbraco's router would otherwise leave the page. `RichTextNormalizer` keeps these
+anchors, though they have no text, as they are targets and not links.
