@@ -2,17 +2,6 @@ interface Env {
 	ASTRO_INFOPORTAL: any
 }
 
-// With these, origin may answer 304, 206 or 412 instead of the full page the cache is filled with.
-const conditionalHeaderNames = ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range", "range"];
-
-function withoutConditionalHeaders(request: Request): Request {
-	const headers = new Headers(request.headers);
-	for (const name of conditionalHeaderNames) {
-		headers.delete(name);
-	}
-	return new Request(request, { headers });
-}
-
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		try {
@@ -53,12 +42,14 @@ export default {
 
 		if (!response) {
 			try {
-				response = await env.ASTRO_INFOPORTAL.fetch(withoutConditionalHeaders(request));
+				// Conditional and range headers go to origin as sent: a 304 or 206 from origin is the cheapest answer
+				// for a client that has the file, above all for one the cache can't keep (max-age=0).
+				response = await env.ASTRO_INFOPORTAL.fetch(request);
 			} catch (error) {
 				throw new Error(`Failed to fetch GET-request from origin: ${error}`);
 			}
 
-			// Anything else, such as an error page with cacheable headers, would be served to every client.
+			// A 304 or 206 can't fill the cache, and an error page with cacheable headers would be served to every client.
 			if (response.status === 200) {
 				ctx.waitUntil(
 					cache.put(cacheKey, response.clone()).catch((error) => {
