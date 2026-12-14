@@ -113,6 +113,9 @@ Where to look things up:
 - Start an issue with a non-technical introduction where you can, so that product owners, designers and others
   without a programming background quickly understand what it is for. Put the technical description after it, under
   the heading `Forslag til teknisk løsning`, so they know where they can stop reading.
+- End the introduction with an estimate under the heading `Estimat`, before the technical description, so that those
+  who prioritise see it. Estimate the work as Claude Code doing it, supervised by a senior developer: a range in hours
+  or days, from start to a pull request ready to merge, and what would make it take longer.
 - Keep personal data out of GitHub issues, pull requests, comments on them and commit messages, such as real names,
   email addresses, home addresses and phone numbers. Refer to colleagues by their GitHub handle.
 - Merging a pull request must not close an issue. Refer to an issue as `Related to #123`, never with a keyword that
