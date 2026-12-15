@@ -40,7 +40,30 @@ pnpm preview
 
 ## Deploying
 
-Each environment has its own Worker, configured under `env` in `wrangler.jsonc` (`name` and `vars`). Deploy with one command from the repo root (or `pnpm run deploy:<env>` from this folder):
+Each environment has its own Worker, configured under `env` in `wrangler.jsonc` (`name` and `vars`).
+
+### From GitHub
+
+Deploy from GitHub Actions: open **Deploy Cloudflare Worker**, choose **Run workflow**, pick the branch under "Use
+workflow from", the Worker (`astro-infoportal`, `cache-infoportal`, `cms-infoportal` or `stats-infoportal`) and the
+environment, and run it. The workflow installs, tests, builds and deploys, and tags the Worker version with the commit.
+`tt02` and `prod` are only deployed from `main`. `stats-infoportal` has only `prod`, and its D1 migrations are applied
+before it is deployed.
+
+To add a Worker, add it to the `worker` options and to the `case` in the first step, which says which environments it
+has, whether it is built first, whether Wrangler gets `--env` and which D1 database's migrations to apply.
+
+It deploys with the repository secret `CLOUDFLARE_API_TOKEN`, an account API token in Cloudflare, and the repository
+variable `CLOUDFLARE_ACCOUNT_ID` (Settings → Secrets and variables → Actions). See `.github/workflows/deploy-worker.yml`.
+The same token deploys to every environment, so the `main` check for `tt02` and `prod` guards against mistakes only:
+anyone who can push a branch can change it.
+
+`cache-infoportal` calls `astro-infoportal-<env>` through a service binding, so when both change, deploy
+`astro-infoportal` first.
+
+### From your own machine
+
+Only when GitHub cannot be used. Deploy with one command from the repo root (or `pnpm run deploy:<env>` from this folder):
 
 ```bash
 pnpm run frontend:deploy:at22
