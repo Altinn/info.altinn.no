@@ -53,14 +53,10 @@ before it is deployed.
 To add a Worker, add it to the `worker` options and to the `case` in the first step, which says which environments it
 has, whether it is built first, whether Wrangler gets `--env` and which D1 database's migrations to apply.
 
-It deploys with the Cloudflare API token in the GitHub environment `workers-<env>` (`workers-at22`, `workers-at23`,
-`workers-tt02`, `workers-prod`): the environment secret `CLOUDFLARE_API_TOKEN` and the variable `CLOUDFLARE_ACCOUNT_ID`.
-See `.github/workflows/deploy-worker.yml`. These are separate from the `test` and `prod` environments that the
-Terraform workflows use, which run plans from pull requests.
-
-Before the token is added to `workers-tt02` and `workers-prod`, set their deployment branches to `main` only
-(Settings → Environments → Deployment branches and tags). The branch check in the workflow does not protect them on its
-own: it runs from the branch being deployed, so that branch can change it.
+It deploys with the repository secret `CLOUDFLARE_API_TOKEN`, an account API token in Cloudflare, and the repository
+variable `CLOUDFLARE_ACCOUNT_ID` (Settings → Secrets and variables → Actions). See `.github/workflows/deploy-worker.yml`.
+The same token deploys to every environment, so the `main` check for `tt02` and `prod` guards against mistakes only:
+anyone who can push a branch can change it.
 
 `cache-infoportal` calls `astro-infoportal-<env>` through a service binding, so when both change, deploy
 `astro-infoportal` first.
