@@ -45,12 +45,13 @@ Each environment has its own Worker, configured under `env` in `wrangler.jsonc` 
 ### From GitHub
 
 Deploy from GitHub Actions: open **Deploy Cloudflare Worker**, choose **Run workflow**, pick the branch under "Use
-workflow from", the Worker (`astro-infoportal`, `cache-infoportal` or `cms-infoportal`) and the environment, and run it.
-The workflow installs, tests, builds and deploys, and tags the Worker version with the commit. `tt02` and `prod` are
-only deployed from `main`.
+workflow from", the Worker (`astro-infoportal`, `cache-infoportal`, `cms-infoportal` or `stats-infoportal`) and the
+environment, and run it. The workflow installs, tests, builds and deploys, and tags the Worker version with the commit.
+`tt02` and `prod` are only deployed from `main`. `stats-infoportal` has only `prod`, and its D1 migrations are applied
+before it is deployed.
 
 To add a Worker, add it to the `worker` options and to the `case` in the first step, which says which environments it
-has, whether it is built first and whether Wrangler gets `--env`.
+has, whether it is built first, whether Wrangler gets `--env` and which D1 database's migrations to apply.
 
 It deploys with the Cloudflare API token in the GitHub environment `workers-<env>` (`workers-at22`, `workers-at23`,
 `workers-tt02`, `workers-prod`): the environment secret `CLOUDFLARE_API_TOKEN` and the variable `CLOUDFLARE_ACCOUNT_ID`.

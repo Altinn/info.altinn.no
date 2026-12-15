@@ -13,6 +13,7 @@ on:
           - astro-infoportal
           - cache-infoportal
           - cms-infoportal
+          - stats-infoportal
       environment:
         description: Environment
         type: choice
@@ -38,7 +39,7 @@ jobs:
     # they can neither be limited to main nor hold the Cloudflare token.
     environment: workers-${{ inputs.environment }}
     timeout-minutes: 20
-    # The token is only given to the Deploy step, so dependencies run by install, test and build cannot read it.
+    # The token is only given to the steps that deploy, so dependencies run by install, test and build cannot read it.
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
@@ -58,9 +59,11 @@ jobs:
         run: |
           case "$WORKER" in
             # The Astro build writes the environment's config, and Wrangler ignores --env with it.
-            astro-infoportal) environments="at22 at23 tt02 prod" build=true wrangler_env= ;;
-            cache-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT ;;
-            cms-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT ;;
+            astro-infoportal) environments="at22 at23 tt02 prod" build=true wrangler_env='' d1='' ;;
+            cache-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT d1='' ;;
+            cms-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT d1='' ;;
+            # One Worker, for prod's traffic only. Wrangler runs its build command itself.
+            stats-infoportal) environments="prod" build=false wrangler_env='' d1=stats-infoportal ;;
             *)
               echo "::error::Unknown Worker: $WORKER"
               exit 1
@@ -88,6 +91,7 @@ jobs:
           {
             echo "build=$build"
             echo "wrangler-env=$wrangler_env"
+            echo "d1-database=$d1"
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout
@@ -117,6 +121,14 @@ jobs:
         env:
           CLOUDFLARE_ENV: ${{ inputs.environment }}
         run: pnpm run build
+
+      # Before the deploy, so the new Worker never meets tables it does not expect. Applying them twice does nothing.
+      - name: Apply D1 migrations
+        if: steps.settings.outputs.d1-database != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_DATABASE: ${{ steps.settings.outputs.d1-database }}
+        run: pnpm exec wrangler d1 migrations apply "$D1_DATABASE" --remote
 
       - name: Deploy
         env:

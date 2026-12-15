@@ -250,7 +250,11 @@ Microsoft's login instead. IT then gives them access to the Cloudflare app in En
 
 ## Updating it
 
-Apply new migrations before deploying the Worker that needs them. Applying them again does nothing:
+Deploy from GitHub Actions: run **Deploy Cloudflare Worker** from `main`, with the Worker `stats-infoportal` and the
+environment `prod`. It applies new migrations and then deploys the Worker.
+
+From your own machine, apply new migrations before deploying the Worker that needs them. Applying them again does
+nothing:
 
 ```sh
 pnpm exec wrangler d1 migrations apply stats-infoportal --remote
