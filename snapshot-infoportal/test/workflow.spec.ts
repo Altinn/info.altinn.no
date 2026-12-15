@@ -1,6 +1,6 @@
 import { env, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CURRENT_POINTER_KEY, manifestKey, unlistedKey, type SnapshotManifest } from '../src/keys';
+import { CURRENT_POINTER_KEY, manifestKey, objectKey, redirectsKey, unlistedKey, type SnapshotManifest } from '../src/keys';
 import { SnapshotWorkflow, type SnapshotParams } from '../src/workflow';
 
 const SITE = 'https://info.altinn.no';
@@ -32,6 +32,14 @@ const SITE_ROUTES: Record<string, () => Response> = {
 	'/_astro/site.css': () => file('text/css', 'body{background:url(/fonts/f.woff2)}'),
 	'/fonts/f.woff2': () => file('font/woff2'),
 	'/media/x.png': () => file('image/png'),
+	// A module graph six levels deep, one more than the asset rounds follow.
+	'/deep/': () => html('<link rel="modulepreload" href="/_astro/d1.js">'),
+	...Object.fromEntries(
+		[1, 2, 3, 4, 5, 6].map((level) => [`/_astro/d${level}.js`, () => file('text/javascript', `import"./d${level + 1}.js";`)]),
+	),
+	'/moved/': () => html('<a href="/media/old.pdf?v=1">pdf</a>'),
+	'/media/old.pdf': () => new Response(null, { status: 301, headers: { location: `${SITE}/media/new.pdf` } }),
+	'/media/new.pdf': () => file('application/pdf'),
 };
 
 /** Astro answers unknown paths with the 404 page. */
@@ -136,6 +144,20 @@ describe('SnapshotWorkflow', () => {
 		expect(result).toMatchObject({ test: true, pages: 2, promoted: false });
 		expect(result.id.startsWith('test-')).toBe(true);
 		expect(await env.FALLBACK_KV.get(CURRENT_POINTER_KEY)).toBeNull();
+	});
+
+	it('reports assets deeper than the asset rounds as failed, so the snapshot is not used', async () => {
+		await expect(runWorkflow({ trigger: 'manual', paths: ['/deep/'] })).rejects.toThrow(
+			"1 of Astro's CSS and JavaScript files are missing: /_astro/d6.js (not fetched: more than 5 levels",
+		);
+	});
+
+	it('stores redirects of assets and captures their targets', async () => {
+		const { result } = await runWorkflow({ trigger: 'manual', paths: ['/moved/'] });
+
+		expect(await readJson(redirectsKey(result.id))).toEqual({ '/media/old.pdf': '/media/new.pdf' });
+		expect(await env.SNAPSHOTS.head(objectKey(result.id, '/media/new.pdf'))).not.toBeNull();
+		expect(await readJson<SnapshotManifest>(manifestKey(result.id))).toMatchObject({ redirects: 1, failed: [] });
 	});
 
 	it('stops without promoting when too few pages were stored', async () => {

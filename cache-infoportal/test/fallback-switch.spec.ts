@@ -111,6 +111,30 @@ describe("fallback switch", () => {
 		expect(snapshot).toHaveBeenCalledTimes(2);
 	});
 
+	it("answers 503 with retry-after, not cached, when the snapshot binding fails", async () => {
+		await bindings.FALLBACK_KV.put("fallback:mode", "on");
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const snapshot = vi.fn(async () => {
+			throw new Error("R2 unavailable");
+		});
+		const { astro, env } = createEnv();
+		const url = uniqueUrl();
+
+		try {
+			const response = await call(url, { ...env, SNAPSHOT_INFOPORTAL: { fetch: snapshot } as unknown as Fetcher });
+			expect(response.status).toBe(503);
+			expect(response.headers.get("retry-after")).toBe("300");
+			expect(response.headers.get("cache-control")).toBe("no-store");
+			expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("from the snapshot: Error: R2 unavailable"));
+
+			await call(url, { ...env, SNAPSHOT_INFOPORTAL: { fetch: snapshot } as unknown as Fetcher });
+			expect(snapshot).toHaveBeenCalledTimes(2);
+			expect(astro).not.toHaveBeenCalled();
+		} finally {
+			consoleError.mockRestore();
+		}
+	});
+
 	it("still sends /health and /api/ to astro in fallback mode", async () => {
 		await bindings.FALLBACK_KV.put("fallback:mode", "on");
 		const { astro, snapshot, env } = createEnv();

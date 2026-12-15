@@ -65,8 +65,9 @@ pnpm cf-typegen         # after changing bindings in wrangler.jsonc
 
 ## Deploy and run
 
+Deploy with **Deploy Cloudflare Worker** in GitHub Actions, before `cache-infoportal` (see FALLBACK.md). Then:
+
 ```bash
-pnpm wrangler deploy --env $ENV
 pnpm wrangler workflows trigger snapshot-infoportal-$ENV '{"trigger":"manual"}'
 pnpm wrangler workflows instances list snapshot-infoportal-$ENV
 pnpm wrangler workflows instances describe snapshot-infoportal-$ENV latest

@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { findRedirect, localeOf, redirectLocation, resetFallbackMemo, SNAPSHOT_HEADER } from '../src/fallback';
 import { CURRENT_POINTER_KEY, notFoundKey, objectKey, redirectsKey } from '../src/keys';
@@ -87,6 +87,19 @@ describe('serving from the snapshot', () => {
 		expect(response.headers.get('location')).toBe('/hjelp/?x=1');
 	});
 
+	it('serves a stored page instead of redirecting it to itself', async () => {
+		// Captured when '/hjelp' was listed without its trailing slash: Astro redirected it to '/hjelp/'.
+		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/hjelp': '/hjelp/' }));
+
+		const page = await call('/hjelp/');
+		expect(page.status).toBe(200);
+		expect(await page.text()).toBe('hjelp');
+
+		const withoutSlash = await call('/hjelp?x=1');
+		expect(withoutSlash.status).toBe(302);
+		expect(withoutSlash.headers.get('location')).toBe('/hjelp/?x=1');
+	});
+
 	it('serves the 404 page in the right language, falling back to nb', async () => {
 		const en = await call('/en/finnes-ikke/');
 		expect(en.status).toBe(404);
@@ -128,6 +141,22 @@ describe('serving from the snapshot', () => {
 		expect(response.status).toBe(503);
 		expect(response.headers.get('retry-after')).toBe('300');
 		expect(response.headers.get('cache-control')).toBe('no-store');
+	});
+
+	it('answers 503, not cached, when R2 fails', async () => {
+		const failing = () => Promise.reject(new Error('R2 unavailable'));
+		const brokenBucket = { get: failing, head: failing, list: failing } as unknown as R2Bucket;
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			const response = await worker.fetch(new Request(`${SITE}/hjelp/`) as never, { ...env, SNAPSHOTS: brokenBucket });
+			expect(response.status).toBe(503);
+			expect(response.headers.get('retry-after')).toBe('300');
+			expect(response.headers.get('cache-control')).toBe('no-store');
+			expect(response.headers.get(SNAPSHOT_HEADER)).toBe(ID);
+			expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('GET /hjelp/: Error: R2 unavailable'));
+		} finally {
+			consoleError.mockRestore();
+		}
 	});
 
 	it('answers 503 when there is no current snapshot', async () => {

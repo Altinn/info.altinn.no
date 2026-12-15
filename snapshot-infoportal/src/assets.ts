@@ -25,7 +25,6 @@ const SCRIPT_ASSET_PATTERN = /["'`](\/[A-Za-z0-9_.\/-]+\.(?:png|svg|jpe?g|webp|a
 
 const EXCLUDED_PREFIXES = ['/api/'];
 
-/** Finds the modules and static files a JavaScript file loads. */
 export function extractScriptAssetPaths(body: string, scriptUrl: string, siteOrigin: string): string[] {
 	const candidates: string[] = [];
 	for (const match of body.matchAll(SCRIPT_IMPORT_PATTERN)) candidates.push(match[1]);

@@ -108,12 +108,17 @@ After turning off and purging: the same URL (same query string) should no longer
 
 ## Deploy
 
-Deploy `snapshot-infoportal` first (it has the fetch handler), then `cache-infoportal` (it binds to it):
+Deploy `snapshot-infoportal` first (it has the fetch handler), then `cache-infoportal` (it binds to it). Both are
+deployed from GitHub Actions with **Deploy Cloudflare Worker**, as `astro-infoportal/README.md` describes. When the
+workflow is not an option, from a developer machine:
 
 ```bash
 cd snapshot-infoportal && pnpm wrangler deploy --env $ENV
 cd ../cache-infoportal && pnpm wrangler deploy --env $ENV
 ```
+
+To set fallback up in another environment, add it to `snapshot-infoportal` in `.github/workflows/deploy-worker.yml`
+too.
 
 ## Bindings
 

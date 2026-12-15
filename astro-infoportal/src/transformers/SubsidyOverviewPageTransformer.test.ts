@@ -29,6 +29,7 @@ const subsidies = [
     route: { path: "/starte-og-drive/stotteordninger/skjult/" },
     properties: { showInNavigation: false },
   },
+  { id: "s3", name: "Uten rute", properties: {} },
 ];
 
 const listFor = (filter: string | null) => {
@@ -69,7 +70,7 @@ describe("SubsidyOverviewPageTransformer", () => {
   describe("when Umbraco answers", () => {
     beforeEach(() => vi.stubGlobal("fetch", stubFetch()));
 
-    it("puts the visible support schemes in the page props", async () => {
+    it("puts the visible support schemes that have a route in the page props", async () => {
       const result = await transform();
 
       expect(result.subsidyOverview?.subsidies).toEqual([

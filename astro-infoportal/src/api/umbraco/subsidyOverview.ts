@@ -41,11 +41,18 @@ function ids(items?: FilterPage[] | null): string[] {
   return Array.isArray(items) ? items.map((item) => item.id) : [];
 }
 
-function toSubsidy(item: SubsidyPage): SubsidyItem {
+type RoutedSubsidyPage = SubsidyPage & { route: { path: string } };
+
+// A scheme without a route in this language has nowhere to link to, and the list is keyed by its URL.
+function hasRoute(item: SubsidyPage): item is RoutedSubsidyPage {
+  return Boolean(item.route?.path);
+}
+
+function toSubsidy(item: RoutedSubsidyPage): SubsidyItem {
   return {
     subsidyName: item.name,
     subsidyIntro: item.properties?.mainIntro ?? "",
-    url: item.route?.path ?? "#",
+    url: item.route.path,
     purposes: ids(item.properties?.purposes),
     industries: ids(item.properties?.industries),
   };
@@ -68,6 +75,9 @@ export async function fetchSubsidyOverview(
     industryOptions: (industryPages as FilterPage[])
       .filter(visible)
       .map(toFilterOption),
-    subsidies: (subsidyPages as SubsidyPage[]).filter(visible).map(toSubsidy),
+    subsidies: (subsidyPages as SubsidyPage[])
+      .filter(visible)
+      .filter(hasRoute)
+      .map(toSubsidy),
   };
 }

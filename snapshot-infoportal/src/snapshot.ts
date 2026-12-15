@@ -509,7 +509,7 @@ async function forEachWithLimit<T>(items: T[], limit: number, task: (item: T) =>
 	await Promise.all(workers);
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 

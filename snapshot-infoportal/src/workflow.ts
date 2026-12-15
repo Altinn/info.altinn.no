@@ -1,13 +1,14 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { EXTRA_PATHS } from './extra-paths';
-import { createSnapshotId, TEST_SNAPSHOT_ID_PREFIX, type SnapshotManifest, type UnlistedLink } from './keys';
+import { createSnapshotId, storagePath, TEST_SNAPSHOT_ID_PREFIX, type SnapshotManifest, type UnlistedLink } from './keys';
 import { hasFileExtension } from './paths';
 import {
 	captureNotFoundPages,
 	capturePaths,
 	chunk,
 	cleanupSnapshots,
+	errorMessage,
 	findUnlistedLinks,
 	MAX_TEST_PAGES,
 	parseTestSelection,
@@ -75,6 +76,7 @@ export class SnapshotWorkflow extends WorkflowEntrypoint<Env, SnapshotParams> {
 		const notFound = await step.do('404 pages', BATCH_STEP, () => captureNotFoundPages(deps, id));
 		const assets = await captureAssets(run, [...listed.assetPaths, ...linked.assetPaths, ...notFound.assetPaths], seen);
 		const unlisted = findUnlistedLinks(linked.unlisted, linked.known, linked.redirects);
+		const redirects = { ...assets.redirects, ...linked.redirects };
 
 		const manifest = await step.do('write manifest', async () => {
 			const value = buildManifest({
@@ -88,9 +90,10 @@ export class SnapshotWorkflow extends WorkflowEntrypoint<Env, SnapshotParams> {
 				linked,
 				notFound,
 				assets,
+				redirects,
 				unlisted,
 			});
-			await writeManifest(deps, value, linked.redirects, unlisted);
+			await writeManifest(deps, value, redirects, unlisted);
 			return value;
 		});
 		await step.do('validate', async () => this.validate(manifest));
@@ -154,13 +157,13 @@ type LinkedPages = {
 	unlisted: Record<string, string>;
 };
 
-type CapturedAssets = Pick<CaptureResult, 'stored' | 'failed'>;
+type CapturedAssets = Pick<CaptureResult, 'stored' | 'failed' | 'redirects'>;
 
 function readTestSelection(payload: SnapshotParams | undefined): ReturnType<typeof parseTestSelection> {
 	try {
 		return parseTestSelection(payload);
 	} catch (error) {
-		throw new NonRetryableError(error instanceof Error ? error.message : String(error));
+		throw new NonRetryableError(errorMessage(error));
 	}
 }
 
@@ -176,7 +179,6 @@ function planPages(sitemapPaths: string[], selection: ReturnType<typeof parseTes
 	return { sitemapPaths: selected, extraPaths, pagePaths, knownPaths: new Set([...sitemapPaths, ...EXTRA_PATHS, ...pagePaths]) };
 }
 
-/** Captures `paths` in steps of `batchSize`, named by `stepName`, and adds up their results. */
 async function captureInBatches(
 	run: CaptureRun,
 	stepName: (batch: number) => string,
@@ -278,22 +280,48 @@ function toPagePath(target: string): string {
 	return path.endsWith('/') || hasFileExtension(path) ? path : `${path}/`;
 }
 
-/** Captures the static files pages refer to, and the files those refer to, up to MAX_ASSET_ROUNDS levels. */
+/**
+ * Captures the static files pages refer to, and the files those refer to, up to MAX_ASSET_ROUNDS levels. Files still
+ * not fetched after the last round are reported as failed, so validateManifest sees a missing /_astro/ chunk.
+ */
 async function captureAssets(run: CaptureRun, assetPaths: string[], seen: Set<string>): Promise<CapturedAssets> {
-	const captured: CapturedAssets = { stored: 0, failed: [] };
+	const captured: CapturedAssets = { stored: 0, failed: [], redirects: {} };
 	let pending = assetPaths;
 
 	for (let round = 1; round <= MAX_ASSET_ROUNDS; round++) {
-		const paths = [...new Set(pending)].filter((path) => !seen.has(path));
+		const paths = notSeen(pending, seen);
 		if (paths.length === 0) break;
 		paths.forEach((path) => seen.add(path));
 
 		const result = await captureInBatches(run, (batch) => `assets round ${round} batch ${batch}`, paths);
 		captured.stored += result.stored;
 		captured.failed.push(...result.failed);
-		pending = result.assetPaths;
+		addAssetRedirects(captured.redirects, result.redirects);
+		pending = [...result.assetPaths, ...assetRedirectTargets(result.redirects, run.deps.siteOrigin)];
 	}
+
+	const status = `not fetched: more than ${MAX_ASSET_ROUNDS} levels of references deep`;
+	captured.failed.push(...notSeen(pending, seen).map((path) => ({ path, status })));
 	return captured;
+}
+
+function notSeen(paths: string[], seen: ReadonlySet<string>): string[] {
+	return [...new Set(paths)].filter((path) => !seen.has(path));
+}
+
+/**
+ * Keyed by pathname, because fallback mode looks redirects up by pathname. A media file redirects as a whole, not
+ * one image size at a time.
+ */
+function addAssetRedirects(into: Record<string, string>, redirects: Record<string, string>): void {
+	for (const [from, target] of Object.entries(redirects)) into[from.split('?')[0]] ??= target;
+}
+
+/** Same-site targets, in the form asset paths are stored in, so the next round captures them. */
+function assetRedirectTargets(redirects: Record<string, string>, siteOrigin: string): string[] {
+	return Object.values(redirects)
+		.filter((target) => target.startsWith('/') && !target.startsWith('//'))
+		.map((target) => storagePath(new URL(target, siteOrigin)));
 }
 
 function buildManifest(run: {
@@ -307,6 +335,7 @@ function buildManifest(run: {
 	linked: LinkedPages;
 	notFound: Pick<CaptureResult, 'stored' | 'failed'>;
 	assets: CapturedAssets;
+	redirects: Record<string, string>;
 	unlisted: UnlistedLink[];
 }): SnapshotManifest {
 	return {
@@ -323,7 +352,7 @@ function buildManifest(run: {
 		linked: run.linked.summary,
 		notFoundPages: run.notFound.stored,
 		assets: run.assets.stored,
-		redirects: Object.keys(run.linked.redirects).length,
+		redirects: Object.keys(run.redirects).length,
 		failed: [...run.listed.failed, ...run.notFound.failed, ...run.assets.failed],
 		unlisted: summarizeUnlisted(run.unlisted),
 	};

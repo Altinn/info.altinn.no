@@ -129,10 +129,21 @@ async function serveMedia(bucket: R2Bucket, url: URL, request: Request, id: stri
 	return variants.objects[0] ? serveObject(bucket, variants.objects[0].key, request, id) : null;
 }
 
-/** Serves a request from the current snapshot. */
+const UNAVAILABLE_MESSAGE = 'Tjenesten er midlertidig utilgjengelig. / The service is temporarily unavailable.';
+
 export async function serveFallback(request: Request, env: FallbackEnv): Promise<Response> {
+	try {
+		return await serveFromSnapshot(request, env);
+	} catch (error) {
+		// R2 or KV failing: a 503 tells clients and crawlers to come back, where a 500 would not.
+		console.error(`Fallback failed for ${request.method} ${new URL(request.url).pathname}: ${error}`);
+		return unavailable(pointerMemo?.value?.id ?? 'none', UNAVAILABLE_MESSAGE);
+	}
+}
+
+async function serveFromSnapshot(request: Request, env: FallbackEnv): Promise<Response> {
 	const pointer = await readPointer(env.FALLBACK_KV);
-	if (!pointer) return unavailable('none', 'Tjenesten er midlertidig utilgjengelig. / The service is temporarily unavailable.');
+	if (!pointer) return unavailable('none', UNAVAILABLE_MESSAGE);
 	const { id } = pointer;
 
 	if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -143,15 +154,24 @@ export async function serveFallback(request: Request, env: FallbackEnv): Promise
 	const url = new URL(request.url);
 	const { pathname } = url;
 
-	const target = findRedirect(await readRedirects(env.SNAPSHOTS, id), pathname);
-	if (target) {
-		return new Response(null, { status: 302, headers: fallbackHeaders(id, { location: redirectLocation(target, url) }) });
-	}
+	const location = redirectFor(await readRedirects(env.SNAPSHOTS, id), url);
+	if (location) return new Response(null, { status: 302, headers: fallbackHeaders(id, { location }) });
 
 	const found = pathname.startsWith('/media/')
 		? await serveMedia(env.SNAPSHOTS, url, request, id)
 		: await servePage(env.SNAPSHOTS, url, request, id);
 	return found ?? serveNotFound(env.SNAPSHOTS, pathname, request, id);
+}
+
+/**
+ * The Location to redirect to, or null. findRedirect also matches the path with its trailing slash added or removed,
+ * so a stored '/hjelp' -> '/hjelp/' would otherwise send '/hjelp/' to itself forever.
+ */
+function redirectFor(redirects: Record<string, string>, url: URL): string | null {
+	const target = findRedirect(redirects, url.pathname);
+	if (!target) return null;
+	const location = redirectLocation(target, url);
+	return new URL(location, url).pathname === url.pathname ? null : location;
 }
 
 async function servePage(bucket: R2Bucket, url: URL, request: Request, id: string): Promise<Response | null> {

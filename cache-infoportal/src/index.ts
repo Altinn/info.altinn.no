@@ -65,8 +65,18 @@ async function getFromCache(request: Request): Promise<Response | undefined> {
 	}
 }
 
-function getFromSnapshot(request: Request, env: WorkerEnv): Promise<Response> {
-	return env.SNAPSHOT_INFOPORTAL!.fetch(request);
+// In fallback mode origin is already down, so there is nothing to fall back to. A 503 that is never cached tells
+// clients and crawlers to come back, where a 500 would not.
+async function getFromSnapshot(request: Request, env: WorkerEnv): Promise<Response> {
+	try {
+		return await env.SNAPSHOT_INFOPORTAL!.fetch(request);
+	} catch (error) {
+		console.error(`Failed to fetch ${request.method} ${new URL(request.url).pathname} from the snapshot: ${error}`);
+		return new Response("Tjenesten er midlertidig utilgjengelig. / The service is temporarily unavailable.", {
+			status: 503,
+			headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "300", "cache-control": "no-store" },
+		});
+	}
 }
 
 async function getFromAstro(request: Request, env: WorkerEnv): Promise<Response> {

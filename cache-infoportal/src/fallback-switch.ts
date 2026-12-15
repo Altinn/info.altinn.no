@@ -17,7 +17,6 @@ export function resetFallbackSwitch(): void {
 	memo = undefined;
 }
 
-/** True when fallback:mode is "on" in KV. */
 export async function isFallbackOn(env: FallbackSwitchEnv, now = Date.now()): Promise<boolean> {
 	if (!env.SNAPSHOT_INFOPORTAL || !env.FALLBACK_KV) return false;
 
