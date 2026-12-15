@@ -28,10 +28,10 @@ import {logServerErrors} from '@utils/requestLog';
  *     wrangler.jsonc) before promoting further. If at22 shows unexpected
  *     violations, fix the policy or the offending code and re-deploy to at22
  *     before moving on — don't promote past an environment with open reports.
- *   - HSTS: 1 hour (initial roll) → 1 day (2026-08-11) → still to come: 1 week
- *     → 1 month → 1 year → 2 years + `includeSubDomains` + `preload`. Do NOT
- *     add `preload` until max-age has been at 63072000 (2 years) for at
- *     least a week. Each step staged the same way as the CSP promotion above
+ *   - HSTS: 1 hour (initial roll) → 1 day (2026-08-11) → 180 days
+ *     (2026-12-15) → still to come: 1 year → 2 years + `includeSubDomains`
+ *     + `preload`. Do NOT add `preload` until max-age has been at 63072000
+ *     (2 years) for at least a week. Each step staged the same way as the CSP promotion above
  *     — deploy to at22 first, watch for a few days, then at23 → tt02 → prod.
  *     Note: a client that already cached the previous (shorter or longer)
  *     max-age keeps enforcing that value client-side until it expires, so
@@ -114,9 +114,9 @@ function applySecurityHeaders(response: Response, pathname: string): void {
 		headers.set('X-Frame-Options', 'SAMEORIGIN');
 	}
 
-	// HSTS — 1 day as of 2026-08-11 (previously 1 hour). See ratchet plan above.
+	// HSTS — 180 days as of 2026-12-15 (previously 1 day). See ratchet plan above.
 	if (!headers.has('Strict-Transport-Security')) {
-		headers.set('Strict-Transport-Security', 'max-age=86400');
+		headers.set('Strict-Transport-Security', 'max-age=15552000');
 	}
 
 	// CSP — enforcing as of 2026-08-11. See rollout note above: promoted
