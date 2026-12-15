@@ -1,30 +1,27 @@
 name: Deploy Cloudflare Worker
+run-name: ${{ inputs.worker }} → ${{ inputs.environment }} (${{ github.ref_name }})
 
-# Called by deploy-<worker>.yml, one per Worker, so each Worker gets its own button in the Actions tab.
+# Pick the branch under "Use workflow from". tt02 and prod are only deployed from main.
 
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
       worker:
-        description: Folder of the Worker, such as astro-infoportal
-        type: string
-        required: true
+        description: Worker
+        type: choice
+        options:
+          - astro-infoportal
+          - cache-infoportal
+          - cms-infoportal
       environment:
-        description: at22, at23, tt02 or prod. Also the name of the GitHub environment that holds the Cloudflare token.
-        type: string
-        required: true
-      build:
-        description: Run `pnpm run build` before deploying
-        type: boolean
-        default: false
-      env-flag:
-        description: Pass --env to Wrangler. Off for Astro, whose build already wrote the environment's config.
-        type: boolean
-        default: true
-      d1-database:
-        description: Apply this D1 database's migrations before deploying
-        type: string
-        default: ""
+        description: Environment
+        type: choice
+        default: at22
+        options:
+          - at22
+          - at23
+          - tt02
+          - prod
 
 permissions:
   contents: read
@@ -37,39 +34,61 @@ jobs:
   deploy:
     name: ${{ inputs.worker }} → ${{ inputs.environment }}
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    # Own environments rather than the existing prod and test: Terraform plans run in those from pull requests, so
+    # they can neither be limited to main nor hold the Cloudflare token.
+    environment: workers-${{ inputs.environment }}
     timeout-minutes: 20
+    # The token is only given to the Deploy step, so dependencies run by install, test and build cannot read it.
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_ENV: ${{ inputs.environment }}
       WRANGLER_SEND_METRICS: "false"
     defaults:
       run:
         working-directory: ${{ inputs.worker }}
     steps:
-      - name: Check environment and branch
+      - name: Check Worker, environment and branch
+        id: settings
         working-directory: .
         env:
+          WORKER: ${{ inputs.worker }}
           ENVIRONMENT: ${{ inputs.environment }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        # A branch can edit this check away. What keeps other branches out of tt02 and prod is the deployment
+        # branch rule on their GitHub environments; this only fails early with a clear message.
         run: |
+          case "$WORKER" in
+            # The Astro build writes the environment's config, and Wrangler ignores --env with it.
+            astro-infoportal) environments="at22 at23 tt02 prod" build=true wrangler_env= ;;
+            cache-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT ;;
+            cms-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT ;;
+            *)
+              echo "::error::Unknown Worker: $WORKER"
+              exit 1
+              ;;
+          esac
+          case " $environments " in
+            *" $ENVIRONMENT "*) ;;
+            *)
+              echo "::error::$WORKER is not deployed to $ENVIRONMENT, only to: $environments."
+              exit 1
+              ;;
+          esac
           case "$ENVIRONMENT" in
-            at22|at23) ;;
             tt02|prod)
               if [ "$GITHUB_REF" != "refs/heads/main" ]; then
                 echo "::error::$ENVIRONMENT is only deployed from main, not $GITHUB_REF."
                 exit 1
               fi
               ;;
-            *)
-              echo "::error::Unknown environment: $ENVIRONMENT"
-              exit 1
-              ;;
           esac
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::The GitHub environment $ENVIRONMENT needs the secret CLOUDFLARE_API_TOKEN and the variable CLOUDFLARE_ACCOUNT_ID."
+          if [ "$HAS_TOKEN" != "true" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::The GitHub environment workers-$ENVIRONMENT needs the secret CLOUDFLARE_API_TOKEN and the variable CLOUDFLARE_ACCOUNT_ID."
             exit 1
           fi
+          {
+            echo "build=$build"
+            echo "wrangler-env=$wrangler_env"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,28 +106,26 @@ jobs:
           cache-dependency-path: ${{ inputs.worker }}/pnpm-lock.yaml
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        # Without the filter pnpm installs every project in the workspace, and fails on any of their lockfiles.
+        run: pnpm install --frozen-lockfile --filter .
 
       - name: Test
         run: pnpm exec vitest run
 
       - name: Build
-        if: inputs.build
-        run: pnpm run build
-
-      - name: Apply D1 migrations
-        if: inputs.d1-database != ''
+        if: steps.settings.outputs.build == 'true'
         env:
-          D1_DATABASE: ${{ inputs.d1-database }}
-        run: pnpm exec wrangler d1 migrations apply "$D1_DATABASE" --remote
+          CLOUDFLARE_ENV: ${{ inputs.environment }}
+        run: pnpm run build
 
       - name: Deploy
         env:
-          ENV_FLAG: ${{ inputs.env-flag && format('--env={0}', inputs.environment) || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_ENV: ${{ steps.settings.outputs.wrangler-env }}
         run: |
-          pnpm exec wrangler deploy ${ENV_FLAG:+"$ENV_FLAG"} \
+          pnpm exec wrangler deploy ${WRANGLER_ENV:+--env="$WRANGLER_ENV"} \
             --tag "${GITHUB_SHA::12}" \
-            --message "${GITHUB_REF_NAME}@${GITHUB_SHA::12} by ${GITHUB_ACTOR} (run ${GITHUB_RUN_ID})"
+            --message "${GITHUB_REF_NAME:0:60}@${GITHUB_SHA::12}"
 
       - name: Summary
         working-directory: .

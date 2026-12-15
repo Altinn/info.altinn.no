@@ -44,13 +44,22 @@ Each environment has its own Worker, configured under `env` in `wrangler.jsonc` 
 
 ### From GitHub
 
-Deploy from GitHub Actions: open **Deploy astro-infoportal** (or **Deploy cache-infoportal**, **Deploy
-cms-infoportal**), choose **Run workflow**, pick the branch under "Use workflow from" and the environment, and run it.
+Deploy from GitHub Actions: open **Deploy Cloudflare Worker**, choose **Run workflow**, pick the branch under "Use
+workflow from", the Worker (`astro-infoportal`, `cache-infoportal` or `cms-infoportal`) and the environment, and run it.
 The workflow installs, tests, builds and deploys, and tags the Worker version with the commit. `tt02` and `prod` are
 only deployed from `main`.
 
-It deploys with the Cloudflare API token in the GitHub environment of the same name (`at22`, `at23`, `tt02`, `prod`):
-the secret `CLOUDFLARE_API_TOKEN` and the variable `CLOUDFLARE_ACCOUNT_ID`. See `.github/workflows/deploy-worker.yml`.
+To add a Worker, add it to the `worker` options and to the `case` in the first step, which says which environments it
+has, whether it is built first and whether Wrangler gets `--env`.
+
+It deploys with the Cloudflare API token in the GitHub environment `workers-<env>` (`workers-at22`, `workers-at23`,
+`workers-tt02`, `workers-prod`): the environment secret `CLOUDFLARE_API_TOKEN` and the variable `CLOUDFLARE_ACCOUNT_ID`.
+See `.github/workflows/deploy-worker.yml`. These are separate from the `test` and `prod` environments that the
+Terraform workflows use, which run plans from pull requests.
+
+Before the token is added to `workers-tt02` and `workers-prod`, set their deployment branches to `main` only
+(Settings → Environments → Deployment branches and tags). The branch check in the workflow does not protect them on its
+own: it runs from the branch being deployed, so that branch can change it.
 
 `cache-infoportal` calls `astro-infoportal-<env>` through a service binding, so when both change, deploy
 `astro-infoportal` first.
