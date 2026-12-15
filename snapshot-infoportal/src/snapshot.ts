@@ -115,68 +115,107 @@ export async function capturePaths(
 	const assetPaths = new Set<string>();
 
 	await forEachWithLimit(paths, concurrency, async (path) => {
-		try {
-			const response = await fetchFromOrigin(deps, path);
-
-			if (response.status >= 300 && response.status < 400) {
-				const location = response.headers.get('location');
-				if (location) result.redirects[path] = toRedirectTarget(location, path, deps.siteOrigin);
-				await response.body?.cancel();
-				return;
-			}
-
-			if (response.status === 404 && optionalPaths.has(path)) {
-				result.unavailable.push(path);
-				await response.body?.cancel();
-				return;
-			}
-
-			if (response.status !== 200) {
-				result.failed.push({ path, status: response.status });
-				await response.body?.cancel();
-				return;
-			}
-
-			const declaredLength = Number(response.headers.get('content-length') ?? 0);
-			if (declaredLength > MAX_FILE_BYTES) {
-				result.failed.push({ path, status: `too large (${declaredLength} bytes)` });
-				await response.body?.cancel();
-				return;
-			}
-
-			const contentType = contentTypeFor(path, response.headers.get('content-type'));
-			const options = { httpMetadata: { contentType }, customMetadata: { capturedAt: new Date().toISOString() } };
-
-			const length = streamableLength(response);
-			if (!isScanned(contentType) && length !== null && response.body) {
-				// Streamed, so a batch of large media files does not have to fit in the Worker's memory.
-				// R2 needs the length up front, which FixedLengthStream gives it.
-				const { readable, writable } = new FixedLengthStream(length);
-				const [, stored] = await Promise.all([
-					response.body.pipeTo(writable),
-					deps.bucket.put(objectKey(snapshotId, path), readable, options),
-				]);
-				if (!stored) throw new Error('R2 did not store the file');
-				result.stored++;
-				return;
-			}
-
-			const body = await readBody(response, MAX_BUFFERED_BYTES);
-			const found = scanBody(deps, path, contentType, body);
-			found.assetPaths.forEach((assetPath) => assetPaths.add(assetPath));
-			for (const link of found.pageLinks) {
-				if (!knownPaths.has(link) && !(link in result.unknownLinks)) result.unknownLinks[link] = path;
-			}
-
-			await deps.bucket.put(objectKey(snapshotId, path), body, options);
-			result.stored++;
-		} catch (error) {
-			result.failed.push({ path, status: errorMessage(error) });
-		}
+		const outcome = await capturePath(deps, snapshotId, path, optionalPaths.has(path));
+		recordOutcome(result, path, outcome, assetPaths, knownPaths);
 	});
 
 	result.assetPaths = [...assetPaths];
 	return result;
+}
+
+type PathOutcome =
+	| { kind: 'stored'; found: ScannedReferences }
+	| { kind: 'redirect'; target: string }
+	| { kind: 'unavailable' }
+	| { kind: 'failed'; status: number | string }
+	| { kind: 'ignored' };
+
+type ScannedReferences = { assetPaths: string[]; pageLinks: string[] };
+
+async function capturePath(deps: SnapshotDeps, snapshotId: string, path: string, optional: boolean): Promise<PathOutcome> {
+	try {
+		const response = await fetchFromOrigin(deps, path);
+		const notStored = outcomeWithoutStoring(response, path, optional, deps.siteOrigin);
+		if (notStored) {
+			await response.body?.cancel();
+			return notStored;
+		}
+		return await storeResponse(deps, snapshotId, path, response);
+	} catch (error) {
+		return { kind: 'failed', status: errorMessage(error) };
+	}
+}
+
+/** The outcome for a response that is not stored, or null when it should be stored. */
+function outcomeWithoutStoring(response: Response, path: string, optional: boolean, siteOrigin: string): PathOutcome | null {
+	if (response.status >= 300 && response.status < 400) {
+		const location = response.headers.get('location');
+		return location ? { kind: 'redirect', target: toRedirectTarget(location, path, siteOrigin) } : { kind: 'ignored' };
+	}
+	if (response.status === 404 && optional) return { kind: 'unavailable' };
+	if (response.status !== 200) return { kind: 'failed', status: response.status };
+
+	const declaredLength = Number(response.headers.get('content-length') ?? 0);
+	if (declaredLength > MAX_FILE_BYTES) return { kind: 'failed', status: `too large (${declaredLength} bytes)` };
+	return null;
+}
+
+async function storeResponse(deps: SnapshotDeps, snapshotId: string, path: string, response: Response): Promise<PathOutcome> {
+	const contentType = contentTypeFor(path, response.headers.get('content-type'));
+	const key = objectKey(snapshotId, path);
+	const options = { httpMetadata: { contentType }, customMetadata: { capturedAt: new Date().toISOString() } };
+
+	const length = streamableLength(response);
+	if (!isScanned(contentType) && length !== null && response.body) {
+		await streamToBucket(deps.bucket, key, response.body, length, options);
+		return { kind: 'stored', found: { assetPaths: [], pageLinks: [] } };
+	}
+
+	const body = await readBody(response, MAX_BUFFERED_BYTES);
+	const found = scanBody(deps, path, contentType, body);
+	await deps.bucket.put(key, body, options);
+	return { kind: 'stored', found };
+}
+
+/**
+ * Streamed, so a batch of large media files does not have to fit in the Worker's memory. R2 needs the length up
+ * front, which FixedLengthStream gives it.
+ */
+async function streamToBucket(bucket: R2Bucket, key: string, body: ReadableStream, length: number, options: R2PutOptions): Promise<void> {
+	const { readable, writable } = new FixedLengthStream(length);
+	const [, stored] = await Promise.all([body.pipeTo(writable), bucket.put(key, readable, options)]);
+	if (!stored) throw new Error('R2 did not store the file');
+}
+
+function recordOutcome(
+	result: CaptureResult,
+	path: string,
+	outcome: PathOutcome,
+	assetPaths: Set<string>,
+	knownPaths: ReadonlySet<string>,
+): void {
+	switch (outcome.kind) {
+		case 'stored':
+			result.stored++;
+			outcome.found.assetPaths.forEach((assetPath) => assetPaths.add(assetPath));
+			addUnknownLinks(result.unknownLinks, outcome.found.pageLinks, path, knownPaths);
+			return;
+		case 'redirect':
+			result.redirects[path] = outcome.target;
+			return;
+		case 'unavailable':
+			result.unavailable.push(path);
+			return;
+		case 'failed':
+			result.failed.push({ path, status: outcome.status });
+			return;
+	}
+}
+
+function addUnknownLinks(into: Record<string, string>, links: string[], linkedFrom: string, knownPaths: ReadonlySet<string>): void {
+	for (const link of links) {
+		if (!knownPaths.has(link)) into[link] ??= linkedFrom;
+	}
 }
 
 /**
@@ -433,7 +472,7 @@ export function contentTypeFor(path: string, header: string | null): string {
 }
 
 /** Finds asset references (HTML, CSS and JavaScript) and page links (HTML only) in a captured response. */
-function scanBody(deps: SnapshotDeps, path: string, contentType: string, body: ArrayBuffer): { assetPaths: string[]; pageLinks: string[] } {
+function scanBody(deps: SnapshotDeps, path: string, contentType: string, body: ArrayBuffer): ScannedReferences {
 	if (!isScanned(contentType)) return { assetPaths: [], pageLinks: [] };
 	const isHtml = contentType.includes('text/html');
 	const isScript = contentType.includes('javascript');

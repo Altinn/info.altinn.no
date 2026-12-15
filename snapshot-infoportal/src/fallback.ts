@@ -148,26 +148,29 @@ export async function serveFallback(request: Request, env: FallbackEnv): Promise
 		return new Response(null, { status: 302, headers: fallbackHeaders(id, { location: redirectLocation(target, url) }) });
 	}
 
-	if (pathname.startsWith('/media/')) {
-		const media = await serveMedia(env.SNAPSHOTS, url, request, id);
-		if (media) return media;
-	} else {
-		// Pages and files by pathname.
-		const stored = await serveObject(env.SNAPSHOTS, objectKey(id, storagePath(url)), request, id);
-		if (stored) return stored;
+	const found = pathname.startsWith('/media/')
+		? await serveMedia(env.SNAPSHOTS, url, request, id)
+		: await servePage(env.SNAPSHOTS, url, request, id);
+	return found ?? serveNotFound(env.SNAPSHOTS, pathname, request, id);
+}
 
-		// '/hjelp' -> '/hjelp/', as on the live site.
-		if (!pathname.endsWith('/') && !hasFileExtension(pathname)) {
-			const withSlash = `${pathname}/`;
-			if (await env.SNAPSHOTS.head(objectKey(id, withSlash))) {
-				return new Response(null, { status: 302, headers: fallbackHeaders(id, { location: `${withSlash}${url.search}` }) });
-			}
-		}
-	}
+async function servePage(bucket: R2Bucket, url: URL, request: Request, id: string): Promise<Response | null> {
+	const stored = await serveObject(bucket, objectKey(id, storagePath(url)), request, id);
+	if (stored) return stored;
 
+	// '/hjelp' -> '/hjelp/', as on the live site.
+	const { pathname } = url;
+	if (pathname.endsWith('/') || hasFileExtension(pathname)) return null;
+	const withSlash = `${pathname}/`;
+	if (!(await bucket.head(objectKey(id, withSlash)))) return null;
+	return new Response(null, { status: 302, headers: fallbackHeaders(id, { location: `${withSlash}${url.search}` }) });
+}
+
+/** The 404 page in the language of the path, or the nb one when the snapshot has none in that language. */
+async function serveNotFound(bucket: R2Bucket, pathname: string, request: Request, id: string): Promise<Response> {
 	const locale = localeOf(pathname);
 	const notFound =
-		(await serveObject(env.SNAPSHOTS, notFoundKey(id, locale), request, id, 404)) ??
-		(locale !== 'nb' ? await serveObject(env.SNAPSHOTS, notFoundKey(id, 'nb'), request, id, 404) : null);
+		(await serveObject(bucket, notFoundKey(id, locale), request, id, 404)) ??
+		(locale !== 'nb' ? await serveObject(bucket, notFoundKey(id, 'nb'), request, id, 404) : null);
 	return notFound ?? new Response('Fant ikke siden / Page not found', { status: 404, headers: fallbackHeaders(id) });
 }
