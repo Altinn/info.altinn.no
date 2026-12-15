@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Authorization;
 using Infoportal.Cms.Search.Jobs;
 
@@ -17,13 +18,16 @@ public class ReindexController : ManagementApiControllerBase
 {
     private readonly ReindexBackgroundJob _job;
     private readonly ILogger<ReindexController> _logger;
+    private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public ReindexController(
         ReindexBackgroundJob job,
-        ILogger<ReindexController> logger)
+        ILogger<ReindexController> logger,
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _job = job;
         _logger = logger;
+        _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
     [HttpPost]
@@ -46,7 +50,9 @@ public class ReindexController : ManagementApiControllerBase
         }
 
         _ = Task.Run(() => _job.ExecuteReindexAsync(CancellationToken.None));
-        _logger.LogInformation("Manual reindex triggered by {User}", User.Identity?.Name);
+        _logger.LogInformation(
+            "Manual reindex triggered by user {UserId}",
+            _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Id);
         return Accepted();
     }
 

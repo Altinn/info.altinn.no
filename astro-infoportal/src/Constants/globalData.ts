@@ -75,6 +75,18 @@ export function getGlobalData(
         text: t("header.profile", locale),
         url: `${afBase}/profile`,
       },
+      partiesPage: {
+        text: t("header.parties", locale),
+        url: `${afBase}/profile/parties`,
+      },
+      notificationsPage: {
+        text: t("header.notifications", locale),
+        url: `${afBase}/profile/notifications`,
+      },
+      savedSearchesPage: {
+        text: t("header.savedSearches", locale),
+        url: `${afBase}/profile/saved-searches`,
+      },
       logOutPage: {
         text: t("header.logout", locale),
         url: `${platformBase}/authentication/api/v1/logout`,
@@ -87,6 +99,7 @@ export function getGlobalData(
       shortcutText: t("header.shortcuts", locale),
       menuText: t("header.menu", locale),
       searchTextPlaceholder: t("header.searchPlaceholder", locale),
+      searchMenuText: t("header.searchAltinnNo", locale),
       searchPageUrl,
       suggestionsTitle: t("header.suggestions", locale),
       useSearchSuggestions: false,

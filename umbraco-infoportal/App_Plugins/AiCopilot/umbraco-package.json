@@ -1,0 +1,59 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Infoportal.AiCopilot",
+  "alias": "Infoportal.AiCopilot",
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "type": "uaiAgentFrontendTool",
+      "alias": "Infoportal.AiCopilot.FrontendTool.SetName",
+      "name": "Infoportal set name frontend tool",
+      "api": "/App_Plugins/AiCopilot/set-name.api.js",
+      "meta": {
+        "toolName": "set_name",
+        "description": "Set the name of the document or media item open in the editor. Use it when the user asks to rename the page or change its name or title in the tree; the name is not a property, so set_value cannot change it. The change is staged in the workspace - the user must click Save to persist it. Changes the language the user is viewing unless the user explicitly asks for another one.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The new name."
+            },
+            "culture": {
+              "type": "string",
+              "description": "Optional. Leave empty to rename the language the user is currently viewing, which is almost always what they want. Only set it when the user explicitly asks to rename a different language, using that language's culture code."
+            }
+          },
+          "required": ["name"]
+        },
+        "scope": "entity-write",
+        "isDestructive": true
+      }
+    },
+    {
+      "type": "uaiAgentToolRenderer",
+      "kind": "default",
+      "alias": "Infoportal.AiCopilot.ToolRenderer.SetName",
+      "name": "Infoportal set name tool renderer",
+      "meta": {
+        "toolName": "set_name",
+        "label": "Set Name",
+        "icon": "icon-edit"
+      }
+    },
+    {
+      "type": "localization",
+      "alias": "Infoportal.AiCopilot.Localization.En",
+      "name": "Infoportal AI Copilot English",
+      "meta": {
+        "culture": "en",
+        "localizations": {
+          "uaiTool": {
+            "setNameLabel": "Set Name",
+            "setNameDescription": "Rename the document or media item open in the workspace"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Authorization;
 using Infoportal.Cms.ArticleExport.Models;
 using Infoportal.Cms.ArticleExport.Services;
@@ -18,11 +19,16 @@ public class ArticleExportController : ManagementApiControllerBase
 {
     private readonly ArticleReportGenerator _generator;
     private readonly ILogger<ArticleExportController> _logger;
+    private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
-    public ArticleExportController(ArticleReportGenerator generator, ILogger<ArticleExportController> logger)
+    public ArticleExportController(
+        ArticleReportGenerator generator,
+        ILogger<ArticleExportController> logger,
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _generator = generator;
         _logger = logger;
+        _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
     [HttpGet("filters")]
@@ -57,9 +63,9 @@ public class ArticleExportController : ManagementApiControllerBase
 
         ArticleReport report = await _generator.BuildReportAsync(filters, culture, cancellationToken);
         _logger.LogInformation(
-            "Article export generated {PageCount} pages for {User}",
+            "Article export generated {PageCount} pages for user {UserId}",
             report.PageCount,
-            User.Identity?.Name);
+            _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Id);
 
         return File(report.Content, ArticleReportGenerator.DocxContentType, report.FileName);
     }

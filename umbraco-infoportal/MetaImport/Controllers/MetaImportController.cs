@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Authorization;
 using Infoportal.Cms.MetaImport.Jobs;
 
@@ -16,13 +17,16 @@ public class MetaImportController : ManagementApiControllerBase
 {
     private readonly MetaImportBackgroundJob _job;
     private readonly ILogger<MetaImportController> _logger;
+    private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public MetaImportController(
         MetaImportBackgroundJob job,
-        ILogger<MetaImportController> logger)
+        ILogger<MetaImportController> logger,
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _job = job;
         _logger = logger;
+        _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
     [HttpPost]
@@ -45,7 +49,9 @@ public class MetaImportController : ManagementApiControllerBase
         }
 
         _ = Task.Run(() => _job.ExecuteMetaImportAsync(CancellationToken.None));
-        _logger.LogInformation("Manual meta import triggered by {User}", User.Identity?.Name);
+        _logger.LogInformation(
+            "Manual meta import triggered by user {UserId}",
+            _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Id);
         return Accepted();
     }
 

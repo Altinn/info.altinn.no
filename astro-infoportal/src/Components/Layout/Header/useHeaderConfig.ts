@@ -30,9 +30,9 @@ const isPersonType = (type: number | string | undefined): boolean =>
 const getAccountColor = (
   userType: number | string | undefined,
   isLoggedIn: boolean,
-): "person" | "company" => {
+): "person" | "company" | "neutral" => {
   if (!isLoggedIn) {
-    return "company";
+    return "neutral";
   }
 
   if (isPersonType(userType)) {
@@ -69,17 +69,21 @@ const useHeaderConfig = (
     menuText,
     searchPageUrl,
     searchTextPlaceholder,
+    searchMenuText,
     menuLanguageList,
     chooseLanguageText,
     backButtonText,
     logOutPage,
     profilePage,
+    partiesPage,
+    notificationsPage,
+    savedSearchesPage,
     loggedInAsText,
     startPage,
     // useSearchSuggestions: useSuggestionsEnabled,
   }: any,
   languageCode: "nb" | "nn" | "en" = "nb",
-): { headerProps: GlobalHeaderProps; color: "person" | "company" } => {
+): { headerProps: GlobalHeaderProps; color: "person" | "company" | "neutral" } => {
   // State management for user session data
   const [currentAccountUuid, setCurrentAccountUuid] = useState<
     string | undefined
@@ -150,6 +154,9 @@ const useHeaderConfig = (
 
   // Determine if user is logged in based on presence of authorized parties
   const isLoggedIn = authorizedParties.length > 0;
+  // As in Arbeidsflate: only yourself to act for means no actors or
+  // notification addresses in the menu.
+  const hasOnlySelfParty = authorizedParties.length <= 1;
 
   // Extract menu pages
   const pages: MenuPages = {
@@ -160,8 +167,12 @@ const useHeaderConfig = (
     inboxPage,
     schemaOverviewPage,
     profilePage,
+    partiesPage,
+    notificationsPage,
+    savedSearchesPage,
     searchPageUrl,
     searchTextPlaceholder,
+    searchMenuText,
     chooseLanguageText,
     menuLanguageList,
   };
@@ -191,6 +202,7 @@ const useHeaderConfig = (
         currentUser?.name || "",
         userType,
         currentPath,
+        hasOnlySelfParty,
       ),
     [
       pages,
@@ -199,6 +211,7 @@ const useHeaderConfig = (
       currentUser?.name,
       userType,
       currentPath,
+      hasOnlySelfParty,
     ],
   );
 

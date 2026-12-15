@@ -72,6 +72,125 @@ describe("cache-infoportal worker", () => {
 		},
 	);
 
+	describe("conditional requests", () => {
+		const conditionalHeaders = {
+			"If-None-Match": '"v1"',
+			"If-Modified-Since": "Mon, 23 Nov 2026 08:00:00 GMT",
+			"If-Match": '"v1"',
+			"If-Unmodified-Since": "Mon, 23 Nov 2026 08:00:00 GMT",
+			"If-Range": '"v1"',
+			Range: "bytes=0-1",
+		};
+
+		function createConditionalOrigin() {
+			const fetch = vi.fn(async (request: Request) => {
+				const headers = { "Cache-Control": "public, max-age=60", ETag: '"v1"' };
+				if (request.headers.get("If-None-Match") === '"v1"') {
+					return new Response(null, { status: 304, headers });
+				}
+				if (request.headers.has("Range")) {
+					return new Response("fr", { status: 206, headers: { ...headers, "Content-Range": "bytes 0-1/11" } });
+				}
+				return new Response("from origin", { headers });
+			});
+			return { fetch, env: { ASTRO_INFOPORTAL: { fetch } } };
+		}
+
+		it("passes conditional and range headers to origin on a miss and returns its 304 or 206", async () => {
+			const origin = createConditionalOrigin();
+			const url = uniqueUrl();
+
+			const notModified = await callWorker(
+				new IncomingRequest(url, { headers: { "If-None-Match": '"v1"', "Accept-Language": "nn" } }),
+				origin.env,
+			);
+			expect(notModified.status).toBe(304);
+			const sent = origin.fetch.mock.calls[0][0].headers;
+			expect(sent.get("If-None-Match")).toBe('"v1"');
+			expect(sent.get("Accept-Language")).toBe("nn");
+
+			const partial = await callWorker(new IncomingRequest(url, { headers: { Range: "bytes=0-1" } }), origin.env);
+			expect(partial.status).toBe(206);
+			expect(origin.fetch.mock.calls[1][0].headers.get("Range")).toBe("bytes=0-1");
+		});
+
+		it("fills the cache from a full request and then answers revalidations from it", async () => {
+			const origin = createConditionalOrigin();
+			const url = uniqueUrl();
+
+			await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"v1"' } }), origin.env);
+			const full = await callWorker(new IncomingRequest(url), origin.env);
+			expect(await full.text()).toBe("from origin");
+
+			const revalidation = await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"v1"' } }), origin.env);
+			expect(revalidation.status).toBe(304);
+			expect(origin.fetch).toHaveBeenCalledTimes(2);
+		});
+
+		it("lets origin answer 304 for a file the cache can't keep", async () => {
+			const fetch = vi.fn(async (request: Request) => {
+				const headers = { "Cache-Control": "public, max-age=0, must-revalidate", ETag: '"vendor"' };
+				return request.headers.get("If-None-Match") === '"vendor"'
+					? new Response(null, { status: 304, headers })
+					: new Response("console.log(1)", { headers });
+			});
+			const env = { ASTRO_INFOPORTAL: { fetch } };
+			const url = uniqueUrl("/vendor.js");
+
+			expect((await callWorker(new IncomingRequest(url), env)).status).toBe(200);
+			for (let i = 0; i < 2; i++) {
+				const response = await callWorker(new IncomingRequest(url, { headers: { "If-None-Match": '"vendor"' } }), env);
+				expect(response.status).toBe(304);
+			}
+			expect(fetch).toHaveBeenCalledTimes(3);
+		});
+
+		it.each([206, 304, 404, 412, 500, 503])("passes a %i from origin on without caching it", async (status) => {
+			const fetch = vi.fn(
+				async (_request: Request) =>
+					new Response(status === 304 ? null : "not the page", {
+						status,
+						headers: { "Cache-Control": "public, max-age=60" },
+					}),
+			);
+			const env = { ASTRO_INFOPORTAL: { fetch } };
+			const url = uniqueUrl();
+
+			expect((await callWorker(new IncomingRequest(url), env)).status).toBe(status);
+			expect((await callWorker(new IncomingRequest(url), env)).status).toBe(status);
+			expect(fetch).toHaveBeenCalledTimes(2);
+		});
+
+		it("passes conditional headers on unchanged for paths that are never cached", async () => {
+			const origin = createConditionalOrigin();
+
+			const response = await callWorker(
+				new IncomingRequest(uniqueUrl("/api/search"), { headers: { "If-None-Match": '"v1"' } }),
+				origin.env,
+			);
+
+			expect(response.status).toBe(304);
+			expect(origin.fetch.mock.calls[0][0].headers.get("If-None-Match")).toBe('"v1"');
+		});
+	});
+
+	it("logs a failed cache put and still returns the response", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const fetch = vi.fn(
+			async (_request: Request) =>
+				new Response("from origin", { headers: { "Cache-Control": "public, max-age=60", Vary: "*" } }),
+		);
+
+		try {
+			const response = await callWorker(new IncomingRequest(uniqueUrl()), { ASTRO_INFOPORTAL: { fetch } });
+
+			expect(await response.text()).toBe("from origin");
+			expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("Failed to put response in cache"));
+		} finally {
+			consoleError.mockRestore();
+		}
+	});
+
 	it("wraps origin failures in a descriptive error", async () => {
 		const env = {
 			ASTRO_INFOPORTAL: {

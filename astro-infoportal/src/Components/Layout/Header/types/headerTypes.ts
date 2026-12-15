@@ -14,9 +14,13 @@ export interface MenuPages {
   inboxPage?: any;
   schemaOverviewPage?: any;
   profilePage?: any;
+  partiesPage?: any;
+  notificationsPage?: any;
+  savedSearchesPage?: any;
   aboutNewAltinnPage?: any;
   searchPageUrl?: string;
   searchTextPlaceholder?: string;
+  searchMenuText?: string;
   chooseLanguageText?: string;
   menuLanguageList?: { languageName: string; pageUrl: string; selected: boolean }[];
 }

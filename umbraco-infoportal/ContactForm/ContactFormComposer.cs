@@ -30,10 +30,7 @@ public class ContactFormComposer : IComposer
                 var logger = context.HttpContext.RequestServices
                     .GetRequiredService<ILogger<ContactFormComposer>>();
 
-                logger.LogError(
-                    "Rate limit exceeded. Path: {Path}, IP: {IP}",
-                    context.HttpContext.Request.Path,
-                    context.HttpContext.Connection.RemoteIpAddress);
+                logger.LogError("Rate limit exceeded. Path: {Path}", context.HttpContext.Request.Path);
 
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
 

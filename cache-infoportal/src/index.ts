@@ -42,15 +42,20 @@ export default {
 
 		if (!response) {
 			try {
+				// Conditional and range headers go to origin as sent: a 304 or 206 from origin is the cheapest answer
+				// for a client that has the file, above all for one the cache can't keep (max-age=0).
 				response = await env.ASTRO_INFOPORTAL.fetch(request);
 			} catch (error) {
 				throw new Error(`Failed to fetch GET-request from origin: ${error}`);
 			}
 
-			try {
-				ctx.waitUntil(cache.put(cacheKey, response.clone()));
-			} catch (error) {
-				throw new Error(`Failed to put response in cache: ${error}`);
+			// A 304 or 206 can't fill the cache, and an error page with cacheable headers would be served to every client.
+			if (response.status === 200) {
+				ctx.waitUntil(
+					cache.put(cacheKey, response.clone()).catch((error) => {
+						console.error(`Failed to put response in cache: ${error}`);
+					}),
+				);
 			}
 		}
 

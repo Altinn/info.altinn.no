@@ -1,0 +1,152 @@
+name: Deploy Cloudflare Worker
+run-name: ${{ inputs.worker }} → ${{ inputs.environment }} (${{ github.ref_name }})
+
+# Pick the branch under "Use workflow from". tt02 and prod are only deployed from main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: Worker
+        type: choice
+        options:
+          - astro-infoportal
+          - cache-infoportal
+          - cms-infoportal
+          - stats-infoportal
+      environment:
+        description: Environment
+        type: choice
+        default: at22
+        options:
+          - at22
+          - at23
+          - tt02
+          - prod
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.worker }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ inputs.worker }} → ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The token is only given to the steps that deploy, so dependencies run by install, test and build cannot read it.
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: ${{ inputs.worker }}
+    steps:
+      - name: Check Worker, environment and branch
+        id: settings
+        working-directory: .
+        env:
+          WORKER: ${{ inputs.worker }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        # Guards against mistakes only: a branch can edit this check away, and the token reaches every environment.
+        run: |
+          case "$WORKER" in
+            # The Astro build writes the environment's config, and Wrangler ignores --env with it.
+            astro-infoportal) environments="at22 at23 tt02 prod" build=true wrangler_env='' d1='' ;;
+            cache-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT d1='' ;;
+            cms-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT d1='' ;;
+            # One Worker, for prod's traffic only. Wrangler runs its build command itself.
+            stats-infoportal) environments="prod" build=false wrangler_env='' d1=stats-infoportal ;;
+            *)
+              echo "::error::Unknown Worker: $WORKER"
+              exit 1
+              ;;
+          esac
+          case " $environments " in
+            *" $ENVIRONMENT "*) ;;
+            *)
+              echo "::error::$WORKER is not deployed to $ENVIRONMENT, only to: $environments."
+              exit 1
+              ;;
+          esac
+          case "$ENVIRONMENT" in
+            tt02|prod)
+              if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+                echo "::error::$ENVIRONMENT is only deployed from main, not $GITHUB_REF."
+                exit 1
+              fi
+              ;;
+          esac
+          if [ "$HAS_TOKEN" != "true" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::The repository needs the secret CLOUDFLARE_API_TOKEN and the variable CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          {
+            echo "build=$build"
+            echo "wrangler-env=$wrangler_env"
+            echo "d1-database=$d1"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.worker }}/pnpm-lock.yaml
+
+      - name: Install
+        # Without the filter pnpm installs every project in the workspace, and fails on any of their lockfiles.
+        run: pnpm install --frozen-lockfile --filter .
+
+      - name: Test
+        run: pnpm exec vitest run
+
+      - name: Build
+        if: steps.settings.outputs.build == 'true'
+        env:
+          CLOUDFLARE_ENV: ${{ inputs.environment }}
+        run: pnpm run build
+
+      # Before the deploy, so the new Worker never meets tables it does not expect. Applying them twice does nothing.
+      - name: Apply D1 migrations
+        if: steps.settings.outputs.d1-database != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_DATABASE: ${{ steps.settings.outputs.d1-database }}
+        run: pnpm exec wrangler d1 migrations apply "$D1_DATABASE" --remote
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_ENV: ${{ steps.settings.outputs.wrangler-env }}
+        run: |
+          pnpm exec wrangler deploy ${WRANGLER_ENV:+--env="$WRANGLER_ENV"} \
+            --tag "${GITHUB_SHA::12}" \
+            --message "${GITHUB_REF_NAME:0:60}@${GITHUB_SHA::12}"
+
+      - name: Summary
+        working-directory: .
+        env:
+          WORKER: ${{ inputs.worker }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          {
+            echo "### Deployed $WORKER to $ENVIRONMENT"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Branch | \`$GITHUB_REF_NAME\` |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| By | $GITHUB_ACTOR |"
+          } >> "$GITHUB_STEP_SUMMARY"

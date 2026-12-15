@@ -88,7 +88,7 @@ export class SchemaPageTransformer implements IJSONTransformer {
       for (const item of props.accordianList?.items) {
         if (item.translatedHeading === "schema.accordions.access" 
               && props.resourceId && item.listAccessPackages) {
-            const accessPackages = await getAccessPackagesHtml(props.resourceId, globalData.host, locale);
+            const accessPackages = await getAccessPackagesHtml(props.resourceId, globalData.host, locale, formOrService);
 
             if (item.description.items[0].html == null) {
               item.description.items[0].html = accessPackages;
