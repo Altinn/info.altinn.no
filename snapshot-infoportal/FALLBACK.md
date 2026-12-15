@@ -1,7 +1,7 @@
 # Fallback mode (runbook)
 
 When Azure/Umbraco is down, info.altinn.no can be served from the latest snapshot in R2 instead of from
-Astro/Umbraco (issue #905).
+Astro/Umbraco.
 
 The commands below work for any environment that has fallback set up (see the bindings table at the end).
 Set these first:

@@ -2,7 +2,7 @@
 
 Cloudflare Worker that takes a full snapshot of info.altinn.no and stores it in R2, and serves the site from that
 snapshot when fallback mode is on (switched on by `cache-infoportal`), so the site stays up if Azure/Umbraco is down.
-Background: GitHub issue #905. Fallback mode is switched on manually (see [`FALLBACK.md`](./FALLBACK.md)).
+Fallback mode is switched on manually (see [`FALLBACK.md`](./FALLBACK.md)).
 
 Environments are defined in `wrangler.jsonc` (`env.<name>`). Commands below use the environment name, for example
 `at22` (test, snapshots taken manually) or `prod` (nightly snapshot):
@@ -58,9 +58,9 @@ Then add `env.$ENV` to `wrangler.jsonc` (copy an existing environment): the KV n
 
 ```bash
 pnpm install
-pnpm test          # vitest with the Workers runtime; R2 and KV are simulated locally
+pnpm exec vitest run   # the Workers runtime, with R2 and KV simulated locally (pnpm test starts watch mode)
 pnpm typecheck
-pnpm cf-typegen    # after changing bindings in wrangler.jsonc
+pnpm cf-typegen         # after changing bindings in wrangler.jsonc
 ```
 
 ## Deploy and run
