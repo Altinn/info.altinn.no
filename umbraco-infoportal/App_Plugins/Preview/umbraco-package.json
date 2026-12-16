@@ -23,7 +23,8 @@
       },
       "conditions": [
         { "alias": "Umb.Condition.WorkspaceAlias", "match": "Umb.Workspace.Document" },
-        { "alias": "Umb.Condition.EntityIsNotTrashed" }
+        { "alias": "Umb.Condition.EntityIsNotTrashed" },
+        { "alias": "Infoportal.Condition.IsNotEditorGuide" }
       ]
     },
     {
@@ -38,7 +39,8 @@
       },
       "conditions": [
         { "alias": "Umb.Condition.WorkspaceAlias", "match": "Umb.Workspace.Document" },
-        { "alias": "Umb.Condition.EntityIsNotTrashed" }
+        { "alias": "Umb.Condition.EntityIsNotTrashed" },
+        { "alias": "Infoportal.Condition.IsNotEditorGuide" }
       ]
     }
   ]

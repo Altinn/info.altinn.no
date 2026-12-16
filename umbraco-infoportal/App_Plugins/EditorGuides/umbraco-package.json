@@ -1,0 +1,72 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Infoportal.EditorGuides",
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "type": "condition",
+      "alias": "Infoportal.Condition.HasEditorGuides",
+      "name": "Has editor guides",
+      "api": "/App_Plugins/EditorGuides/has-editor-guides.condition.js"
+    },
+    {
+      "type": "condition",
+      "alias": "Infoportal.Condition.IsNotEditorGuide",
+      "name": "Is not an editor guide",
+      "api": "/App_Plugins/EditorGuides/is-not-editor-guide.condition.js"
+    },
+    {
+      "type": "dashboard",
+      "alias": "Infoportal.Dashboard.EditorGuides",
+      "name": "Editor guides",
+      "element": "/App_Plugins/EditorGuides/dashboard.js",
+      "elementName": "infoportal-editor-guides-dashboard",
+      "weight": 1000,
+      "meta": {
+        "label": "Veiledninger",
+        "pathname": "editor-guides"
+      },
+      "conditions": [
+        { "alias": "Umb.Condition.SectionAlias", "match": "Umb.Section.Content" }
+      ]
+    },
+    {
+      "type": "backofficeEntryPoint",
+      "alias": "Infoportal.EditorGuides.EntryPoint",
+      "name": "Editor guides panel",
+      "js": "/App_Plugins/EditorGuides/entrypoint.js"
+    },
+    {
+      "type": "workspaceView",
+      "alias": "Infoportal.EditorGuides.WorkspaceView.Preview",
+      "name": "Editor guide preview",
+      "element": "/App_Plugins/EditorGuides/preview.workspace-view.js",
+      "weight": 10,
+      "meta": {
+        "label": "Forhåndsvisning",
+        "pathname": "guide-preview",
+        "icon": "icon-eye"
+      },
+      "conditions": [
+        { "alias": "Umb.Condition.WorkspaceAlias", "match": "Umb.Workspace.Document" },
+        { "alias": "Umb.Condition.WorkspaceContentTypeAlias", "match": "editorGuide" }
+      ]
+    },
+    {
+      "type": "menuItem",
+      "kind": "action",
+      "alias": "Infoportal.MenuItem.Help.EditorGuides",
+      "name": "Editor guides help menu item",
+      "api": "/App_Plugins/EditorGuides/open-editor-guides.action.js",
+      "weight": 1000,
+      "meta": {
+        "menus": ["Umb.Menu.Help"],
+        "label": "Veiledninger",
+        "icon": "icon-book-alt"
+      },
+      "conditions": [
+        { "alias": "Infoportal.Condition.HasEditorGuides" }
+      ]
+    }
+  ]
+}
