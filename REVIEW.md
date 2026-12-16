@@ -103,3 +103,53 @@ A change outside these areas gets the same bar, but seldom needs the same depth.
 
 Say what goes wrong and how it happens, as a concrete case with the file and line it depends on, and then the change
 you suggest. Write what you know as a fact, and what you only suspect as a question.
+
+## How to present the review
+
+Give the review as markdown text in your last message, for a person to read in a terminal. Don't give it as JSON
+or another structured list, and don't use a table: long lines wrap badly in a terminal. When a review tool has its
+own way to report findings, write this message anyway.
+
+Start with a heading that names what you reviewed and gives the verdict with the number of findings per severity:
+"not ready to merge (1 Important, 2 Nits)", "ready to merge (1 Nit)", or "ready to merge, no findings". Only an
+Important finding makes a change not ready. With no findings, that line is the whole review.
+
+Each finding has a severity, which says how much weight the author should give it:
+
+- **Important**: must be fixed before the merge.
+- **Question**: something you could not check, and that would be Important if it holds. The author answers it.
+- **Nit**: makes the code better, and the author decides.
+
+Don't add a score or a grade beside the severity: it would differ from one review to the next.
+
+Order the findings by severity: Important first, then Question, then Nit. Within Important, put first the one that
+reaches users hardest. Number them through the whole review, so the author can answer "fixed 1, declined 3".
+
+Write each finding like this:
+
+```markdown
+## Review of fix/cache-fallback: not ready to merge (1 Important, 1 Nit)
+
+### 1. Important: fallback mode serves the old page after it is turned off
+
+`cache-infoportal/src/fallback.ts:42`
+
+**What goes wrong:** When fallback is turned off while a snapshot is in KV, the key is not deleted, so
+`/skjemaoversikt` serves the snapshot until its TTL ends.
+
+**Suggested change:** Delete the key in `disableFallback()`, and add a test that fails without it.
+
+### 2. Nit: `getPages` returns one page
+
+`astro-infoportal/src/lib/pages.ts:17`
+
+**What goes wrong:** The name says a list, so the next caller will loop over a single object.
+
+**Suggested change:** Rename it to `getPage`.
+```
+
+The title of a finding says what goes wrong, not what to do. Give the place as `path:line` from the root of the
+repository, on a line of its own. For a Question, write **What I could not check:** and **What to confirm:** instead.
+
+In a review after fixes, list the earlier findings first, by their number and with "fixed" or what is still wrong,
+before any new findings.
