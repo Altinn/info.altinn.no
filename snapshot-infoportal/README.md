@@ -5,7 +5,7 @@ snapshot when fallback mode is on (switched on by `cache-infoportal`), so the si
 Fallback mode is switched on manually (see [`FALLBACK.md`](./FALLBACK.md)).
 
 Environments are defined in `wrangler.jsonc` (`env.<name>`). Commands below use the environment name, for example
-`at22` (test, snapshots taken manually), `tt02` (test, nightly snapshot) or `prod` (nightly snapshot):
+`at22` (test, snapshots taken manually) or `tt02` (test, nightly snapshot). Production is not set up yet.
 
 ```bash
 ENV=at22
@@ -22,7 +22,7 @@ SnapshotWorkflow (Cloudflare Workflows, one step per batch, retried on failure)
   2. fetch every page   → R2 snapshots/{id}/p/{path}
   3. fetch CSS/JS/images referenced by the pages → same prefix
   4. write manifest.json + redirects.json
-  5. validate (≥ MIN_SUCCESS_RATIO of sitemap URLs stored, and all of Astro's CSS/JS), otherwise stop
+  5. validate (≥ MIN_SUCCESS_RATIO of sitemap URLs stored or redirected, and all of Astro's CSS/JS), otherwise stop
   6. KV snapshot:current = {id}      ← only now does cache-infoportal see the new snapshot
   7. delete old snapshots (keeps KEEP_SNAPSHOTS promoted ones, never the current one;
      snapshots that failed are deleted once a newer one is current)
@@ -133,4 +133,4 @@ pnpm wrangler kv key get snapshot:current --namespace-id <id> --remote
 | `BATCH_SIZE` | URLs per workflow step. |
 | `CONCURRENCY` | Parallel requests to Astro within a step. |
 | `KEEP_SNAPSHOTS` | Number of promoted snapshots kept in R2. |
-| `MIN_SUCCESS_RATIO` | Share of sitemap URLs that must be stored before the snapshot is promoted. |
+| `MIN_SUCCESS_RATIO` | Share of sitemap URLs that must be stored, or answer with a redirect, before the snapshot is promoted. |

@@ -443,6 +443,11 @@ describe('validateManifest', () => {
 		expect(validateManifest({ ...manifest(3, 2), extraPaths: 2, unavailable: ['/llms.txt'] }, 1)).toBeNull();
 	});
 
+	it('counts listed paths that redirect as captured', () => {
+		expect(validateManifest({ ...manifest(95, 100), redirected: 5 }, 1)).toBeNull();
+		expect(validateManifest({ ...manifest(90, 100), redirected: 5 }, 0.98)).toContain('only 95 of 100');
+	});
+
 	it('does not count linked pages, so following links cannot hide missing listed pages', () => {
 		const withLinked = { ...manifest(50, 100), linked: { stored: 900 } } as SnapshotManifest;
 		expect(validateManifest(withLinked, 0.98)).toContain('only 50 of 100');

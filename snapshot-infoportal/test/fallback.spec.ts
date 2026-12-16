@@ -82,10 +82,10 @@ describe('serving from the snapshot', () => {
 	});
 
 	it('redirects to the same path on another site', async () => {
-		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/hjelp/': 'https://www.altinn.no/hjelp/' }));
-		const response = await call('/hjelp/');
+		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/flyttet/': 'https://www.altinn.no/flyttet/' }));
+		const response = await call('/flyttet/');
 		expect(response.status).toBe(302);
-		expect(response.headers.get('location')).toBe('https://www.altinn.no/hjelp/');
+		expect(response.headers.get('location')).toBe('https://www.altinn.no/flyttet/');
 	});
 
 	it('redirects a page path without trailing slash', async () => {
@@ -135,6 +135,15 @@ describe('serving from the snapshot', () => {
 		const other = await call('/media/abc/bilde.png?width=50');
 		expect(other.status).toBe(200);
 		expect(['png 698', 'png 300']).toContain(await other.text());
+	});
+
+	it('serves a stored image size even when another size of the file redirected', async () => {
+		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/media/abc/bilde.png': '/media/ny/bilde.png' }));
+
+		expect(await (await call('/media/abc/bilde.png?width=300')).text()).toBe('png 300');
+		const missingSize = await call('/media/abc/bilde.png?width=50');
+		expect(missingSize.status).toBe(302);
+		expect(missingSize.headers.get('location')).toBe('/media/ny/bilde.png?width=50');
 	});
 
 	it('answers missing media with the 404 page', async () => {

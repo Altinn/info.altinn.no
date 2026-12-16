@@ -36,9 +36,6 @@ const BATCH_STEP = {
 	timeout: '5 minutes',
 } as const;
 
-/** Asset files can reference further assets (CSS -> fonts/images, JS module -> imported modules). Follow at most this many levels. */
-const MAX_ASSET_ROUNDS = 5;
-
 /** Follow links that are not in the page list at most this many levels away from a listed page. */
 const MAX_LINK_ROUNDS = 3;
 
@@ -281,16 +278,16 @@ function toPagePath(target: string): string {
 }
 
 /**
- * Captures the static files pages refer to, and the files those refer to, up to MAX_ASSET_ROUNDS levels. Files still
- * not fetched after the last round are reported as failed, so validateManifest sees a missing /_astro/ chunk.
+ * Captures the static files pages refer to, and the files those refer to, until no new file turns up. A Vite module
+ * graph can be any number of levels deep, and every file is fetched once, so the rounds end without a limit.
  */
 async function captureAssets(run: CaptureRun, assetPaths: string[], seen: Set<string>): Promise<CapturedAssets> {
 	const captured: CapturedAssets = { stored: 0, failed: [], redirects: {} };
 	let pending = assetPaths;
 
-	for (let round = 1; round <= MAX_ASSET_ROUNDS; round++) {
+	for (let round = 1; ; round++) {
 		const paths = notSeen(pending, seen);
-		if (paths.length === 0) break;
+		if (paths.length === 0) return captured;
 		paths.forEach((path) => seen.add(path));
 
 		const result = await captureInBatches(run, (batch) => `assets round ${round} batch ${batch}`, paths);
@@ -299,10 +296,6 @@ async function captureAssets(run: CaptureRun, assetPaths: string[], seen: Set<st
 		addAssetRedirects(captured.redirects, result.redirects);
 		pending = [...result.assetPaths, ...assetRedirectTargets(result.redirects, run.deps.siteOrigin)];
 	}
-
-	const status = `not fetched: more than ${MAX_ASSET_ROUNDS} levels of references deep`;
-	captured.failed.push(...notSeen(pending, seen).map((path) => ({ path, status })));
-	return captured;
 }
 
 function notSeen(paths: string[], seen: ReadonlySet<string>): string[] {
@@ -349,6 +342,7 @@ function buildManifest(run: {
 		extraPaths: run.plan.extraPaths.length,
 		unavailable: run.listed.unavailable,
 		pages: run.listed.stored,
+		redirected: Object.keys(run.listed.redirects).length,
 		linked: run.linked.summary,
 		notFoundPages: run.notFound.stored,
 		assets: run.assets.stored,

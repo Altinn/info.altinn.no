@@ -45,6 +45,8 @@ export type SnapshotManifest = {
 	unavailable?: string[];
 	/** Pages and files stored, out of sitemapUrls + extraPaths - unavailable. */
 	pages: number;
+	/** Listed paths that answered with a redirect. Validation counts them with `pages`. */
+	redirected?: number;
 	/**
 	 * Pages found by following internal links that are not in the page list (see LINKED_PAGES_LIMIT).
 	 * Not part of validation: they are a bonus on top of the listed pages.

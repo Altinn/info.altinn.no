@@ -32,11 +32,12 @@ const SITE_ROUTES: Record<string, () => Response> = {
 	'/_astro/site.css': () => file('text/css', 'body{background:url(/fonts/f.woff2)}'),
 	'/fonts/f.woff2': () => file('font/woff2'),
 	'/media/x.png': () => file('image/png'),
-	// A module graph six levels deep, one more than the asset rounds follow.
+	// A module graph eight levels deep.
 	'/deep/': () => html('<link rel="modulepreload" href="/_astro/d1.js">'),
 	...Object.fromEntries(
-		[1, 2, 3, 4, 5, 6].map((level) => [`/_astro/d${level}.js`, () => file('text/javascript', `import"./d${level + 1}.js";`)]),
+		[1, 2, 3, 4, 5, 6, 7].map((level) => [`/_astro/d${level}.js`, () => file('text/javascript', `import"./d${level + 1}.js";`)]),
 	),
+	'/_astro/d8.js': () => file('text/javascript', 'export {};'),
 	'/moved/': () => html('<a href="/media/old.pdf?v=1">pdf</a>'),
 	'/media/old.pdf': () => new Response(null, { status: 301, headers: { location: `${SITE}/media/new.pdf` } }),
 	'/media/new.pdf': () => file('application/pdf'),
@@ -146,10 +147,13 @@ describe('SnapshotWorkflow', () => {
 		expect(await env.FALLBACK_KV.get(CURRENT_POINTER_KEY)).toBeNull();
 	});
 
-	it('reports assets deeper than the asset rounds as failed, so the snapshot is not used', async () => {
-		await expect(runWorkflow({ trigger: 'manual', paths: ['/deep/'] })).rejects.toThrow(
-			"1 of Astro's CSS and JavaScript files are missing: /_astro/d6.js (not fetched: more than 5 levels",
-		);
+	it('follows a module graph to its end, however deep it is', async () => {
+		const { result } = await runWorkflow({ trigger: 'manual', paths: ['/deep/'] });
+
+		for (const level of [1, 2, 3, 4, 5, 6, 7, 8]) {
+			expect(await env.SNAPSHOTS.head(objectKey(result.id, `/_astro/d${level}.js`))).not.toBeNull();
+		}
+		expect(await readJson<SnapshotManifest>(manifestKey(result.id))).toMatchObject({ failed: [] });
 	});
 
 	it('stores redirects of assets and captures their targets', async () => {
@@ -162,7 +166,7 @@ describe('SnapshotWorkflow', () => {
 
 	it('stops without promoting when too few pages were stored', async () => {
 		await expect(runWorkflow({ trigger: 'manual' }, { MIN_SUCCESS_RATIO: '0.98' })).rejects.toThrow(
-			'not promoted: only 5 of 6 listed pages were stored',
+			'not promoted: only 5 of 6 listed pages were stored or redirected',
 		);
 		expect(await env.FALLBACK_KV.get(CURRENT_POINTER_KEY)).toBeNull();
 	});
