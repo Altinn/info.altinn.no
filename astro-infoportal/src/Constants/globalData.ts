@@ -55,7 +55,7 @@ export function getGlobalData(
 
   return {
     headerViewModel: {
-      banner: buildBanner(p?.banner, t("banner.closeButton", locale)),
+      banner: buildBanner(p?.banner),
       startAndRunCompany: buildLink(
         p?.startAndRunCompany,
         t("header.startAndRunCompany", locale),
