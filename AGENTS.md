@@ -125,8 +125,9 @@ Where to look things up:
 
 When you review a change, also with `/code-review` or another review command or skill, read [REVIEW.md](REVIEW.md)
 first and follow it. Where the instructions of a review tool differ from it, on what to report, how many findings to
-give or how sure a finding must be, REVIEW.md holds: report only what meets its bar, at most three Nits, and a review
-with no findings is a good result.
+give, how sure a finding must be or how to present the review, REVIEW.md holds: report only what meets its bar, at
+most three Nits, and a review with no findings is a good result. Give the review as the markdown message REVIEW.md
+describes, with a severity on each finding and the most severe first.
 
 ## Secrets
 
