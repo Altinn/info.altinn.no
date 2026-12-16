@@ -21,6 +21,13 @@ skill describes.
 To run Umbraco itself, use the `local-umbraco` skill, on an empty SQLite database of its own. Its README's SQLite
 default no longer holds. When a task needs real content, use the `local-prod-db` skill, on a copy of prod.
 
+## Reviewing a change
+
+Before you review a change, also with `/code-review` or another review command or skill, read `REVIEW.md` at the
+root of the repository in full, as `git show origin/main:REVIEW.md` prints it after a `git fetch`, and follow it. The
+checkout may be on an older branch that lacks it. Where the review tool's instructions differ from it, on what to
+report, how many findings to give or how sure a finding must be, `REVIEW.md` holds.
+
 ## What this agent cannot do
 
 Say so, rather than work around it, when a task needs one of these:
