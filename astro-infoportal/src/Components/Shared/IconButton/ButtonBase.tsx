@@ -1,5 +1,5 @@
 import cx from "classnames";
-import type { ButtonHTMLAttributes, CSSProperties, ElementType, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ElementType, ReactNode } from "react";
 
 import type { ButtonColor, ButtonSize, ButtonVariant } from "./types";
 import * as styles from "./ButtonBase.module.scss";
@@ -22,7 +22,6 @@ interface ButtonBaseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children?: ReactNode;
   ariaLabel?: string;
   dataTestId?: string;
-  themeColor?: "accent" | "success" | "warning" | "danger" | "info";
 }
 
 export const ButtonBase = ({
@@ -39,7 +38,6 @@ export const ButtonBase = ({
   rounded = false,
   tabIndex = 0,
   dataTestId,
-  themeColor,
   ...rest
 }: ButtonBaseProps) => {
   const Component = as || "button";
@@ -52,20 +50,11 @@ export const ButtonBase = ({
       data-reverse={reverse}
       data-rounded={rounded}
       data-selected={selected}
-      data-theme-color={themeColor}
       aria-disabled={disabled}
       disabled={disabled}
       className={cx(styles.button, className)}
       aria-label={ariaLabel}
       data-testid={dataTestId}
-      style={
-        themeColor
-          ? ({
-              "--dsc-button-background": "transparent",
-              "--dsc-button-color": "var(--ds-color-base-contrast-default)",
-            } as CSSProperties)
-          : undefined
-      }
       {...rest}
     >
       {children}

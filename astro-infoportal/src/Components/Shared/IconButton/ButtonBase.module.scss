@@ -158,20 +158,3 @@
     --_ds--focus: ;
   }
 }
-
-// Theme color override for BannerBlock — inherit the banner's variant
-// text color (e.g. --ds-color-warning-text-default) so the close icon
-// matches the tinted-surface foreground regardless of variant.
-.button[data-theme-color] {
-  background: transparent !important;
-  color: inherit !important;
-  border: none !important;
-
-  &:hover {
-    opacity: 0.8;
-  }
-
-  svg {
-    color: inherit;
-  }
-}

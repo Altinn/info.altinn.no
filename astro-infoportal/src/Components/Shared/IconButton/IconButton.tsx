@@ -17,7 +17,6 @@ export interface IconButtonProps {
   onClick?: MouseEventHandler;
   dataTestId?: string;
   onBlurCapture?: FocusEventHandler<HTMLButtonElement>;
-  themeColor?: "accent" | "success" | "warning" | "danger" | "info";
 }
 
 export const IconButton = ({
@@ -33,7 +32,6 @@ export const IconButton = ({
   onClick,
   dataTestId,
   onBlurCapture,
-  themeColor,
 }: IconButtonProps) => {
   return (
     <ButtonBase
@@ -47,7 +45,6 @@ export const IconButton = ({
       data-testid={dataTestId}
       aria-label={iconAltText}
       onBlurCapture={onBlurCapture}
-      themeColor={themeColor}
     >
       {icon && <ButtonIcon icon={icon} size={iconSize} />}
     </ButtonBase>

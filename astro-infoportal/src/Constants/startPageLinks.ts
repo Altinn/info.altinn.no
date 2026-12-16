@@ -29,18 +29,6 @@ export function buildLink(
   return { text, url };
 }
 
-// Simple 64-bit FNV-1a hash, rendered as hex. Used to version banner dismissal:
-// when the message changes, the hash changes, so users see the new banner.
-function hashMessage(html: string): string {
-  let h = 0xcbf29ce484222325n;
-  const prime = 0x100000001b3n;
-  const mask = 0xffffffffffffffffn;
-  for (let i = 0; i < html.length; i++) {
-    h = ((h ^ BigInt(html.charCodeAt(i))) * prime) & mask;
-  }
-  return h.toString(16).padStart(16, "0");
-}
-
 // "Banner color" dropdown labels → data-color of the strong Banner. "Blå" and an
 // empty choice keep the company navy of the logged-in banner.
 const BANNER_COLOR_BY_LABEL: Record<string, string> = {
@@ -52,7 +40,7 @@ const BANNER_COLOR_BY_LABEL: Record<string, string> = {
 };
 
 // `message` arrives pre-shaped as { items: [...] } from the backend RichText converter.
-export function buildBanner(bannerValue: unknown, closeButtonText: string) {
+export function buildBanner(bannerValue: unknown) {
   const first = Array.isArray(bannerValue) ? bannerValue[0] : bannerValue;
   const props = (first as { properties?: Record<string, unknown> } | null | undefined)
     ?.properties;
@@ -75,9 +63,6 @@ export function buildBanner(bannerValue: unknown, closeButtonText: string) {
       BANNER_COLOR_BY_LABEL[
         ((props.colorTheme as string) ?? "").trim().toLowerCase()
       ] ?? "company",
-    closeButtonText,
-    contentHash: hashMessage(html),
-    localStoragePrefix: "infoportal-banner-dismissed",
     componentName: "BannerBlock",
   };
 }
