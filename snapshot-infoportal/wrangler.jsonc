@@ -30,7 +30,7 @@
 		"at22": {
 			"name": "snapshot-infoportal-at22",
 			// Test environment: no nightly run, snapshots are taken manually (wrangler workflows trigger).
-			// Environments with a nightly run use "triggers": { "crons": ["0 2 * * *"] } (02:00 UTC).
+			// For a nightly run, set a cron trigger as tt02 does.
 			"triggers": { "crons": [] },
 			"vars": {
 				// Public hostname (Umbraco__CMS__WebRouting__UmbracoApplicationUrl in syncroot/<env>).
@@ -49,7 +49,7 @@
 		},
 		"tt02": {
 			"name": "snapshot-infoportal-tt02",
-			// Nightly at 03:00 UTC, an hour after the 02:00 jobs (prod snapshot, database backup).
+			// Nightly at 03:00 UTC.
 			"triggers": { "crons": ["0 3 * * *"] },
 			"vars": {
 				"SITE_ORIGIN": "https://info.tt02.altinn.no",

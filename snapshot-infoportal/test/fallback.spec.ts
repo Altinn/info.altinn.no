@@ -81,6 +81,13 @@ describe('serving from the snapshot', () => {
 		expect(response.headers.get('location')).toBe('https://www.altinn.no/');
 	});
 
+	it('redirects to the same path on another site', async () => {
+		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/hjelp/': 'https://www.altinn.no/hjelp/' }));
+		const response = await call('/hjelp/');
+		expect(response.status).toBe(302);
+		expect(response.headers.get('location')).toBe('https://www.altinn.no/hjelp/');
+	});
+
 	it('redirects a page path without trailing slash', async () => {
 		const response = await call('/hjelp?x=1');
 		expect(response.status).toBe(302);

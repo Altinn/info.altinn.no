@@ -165,13 +165,15 @@ async function serveFromSnapshot(request: Request, env: FallbackEnv): Promise<Re
 
 /**
  * The Location to redirect to, or null. findRedirect also matches the path with its trailing slash added or removed,
- * so a stored '/hjelp' -> '/hjelp/' would otherwise send '/hjelp/' to itself forever.
+ * so a stored '/hjelp' -> '/hjelp/' would otherwise send '/hjelp/' to itself forever. The origin counts too, so
+ * '/x/' -> 'https://www.altinn.no/x/' still redirects.
  */
 function redirectFor(redirects: Record<string, string>, url: URL): string | null {
 	const target = findRedirect(redirects, url.pathname);
 	if (!target) return null;
 	const location = redirectLocation(target, url);
-	return new URL(location, url).pathname === url.pathname ? null : location;
+	const resolved = new URL(location, url);
+	return resolved.origin === url.origin && resolved.pathname === url.pathname ? null : location;
 }
 
 async function servePage(bucket: R2Bucket, url: URL, request: Request, id: string): Promise<Response | null> {
