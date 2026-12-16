@@ -121,6 +121,13 @@ Where to look things up:
 - Merging a pull request must not close an issue. Refer to an issue as `Related to #123`, never with a keyword that
   closes it, such as `Closes`, `Fixes` or `Resolves`, in the description or a commit message.
 
+## Code review
+
+When you review a change, also with `/code-review` or another review command or skill, read [REVIEW.md](REVIEW.md)
+first and follow it. Where the instructions of a review tool differ from it, on what to report, how many findings to
+give or how sure a finding must be, REVIEW.md holds: report only what meets its bar, at most three Nits, and a review
+with no findings is a good result.
+
 ## Secrets
 
 Never put a secret of any environment in a file, a commit or a pull request. Local overrides go in git-ignored files,
