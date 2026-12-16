@@ -29,11 +29,14 @@ browser → cache-infoportal → edge cache ─ miss ┤
 - `snapshot-infoportal` (`src/fallback.ts`) serves pages, static files, redirects and the 404 page from the
   snapshot that `snapshot:current` points to. It has no public route, so it can only be reached through
   `cache-infoportal`.
-- Responses from the snapshot are never put in the edge cache, so the live site is back as soon as fallback mode is
-  turned off, without a purge. Browsers keep them only briefly (`max-age=60`, static files 5 minutes). 503 answers
-  (no snapshot, form posts) are not kept at all.
-- Every fallback response has the header `x-infoportal-snapshot: <snapshot id>`, so it shows whether a page comes
-  from the snapshot.
+- Responses from the snapshot are kept in the edge cache too (`s-maxage=86400`), but in a cache of their own per
+  snapshot (`snapshot-<id>`), apart from Astro's pages. In fallback mode `cache-infoportal` looks in Astro's cache
+  first, then in the snapshot's, and only then asks the snapshot. When fallback mode is turned off it stops reading
+  the snapshot's cache, so the live site is back without a purge. A newer snapshot gets a new, empty cache.
+- Browsers keep snapshot responses only briefly (`max-age=60`, static files 5 minutes). 503 answers (no snapshot,
+  form posts) are never cached.
+- Every fallback response has the header `x-infoportal-snapshot: <snapshot id>`. It stays on cached copies too, so
+  it shows whether a page comes from the snapshot.
 - `/health`, `/api/` and `/ui/` always go to origin, so health checks show the real state. The support schemes
   overview and the municipality search on schema pages have their data in the page, so they work from the snapshot
   like any other page.
@@ -75,7 +78,7 @@ fail validation in confusing ways (it would not replace the current snapshot any
 Pages that were in the edge cache before fallback mode was turned on are still served from there, and have no
 `x-infoportal-snapshot` header. That is expected. To see what the snapshot serves, add a random query string that
 has not been used before: the edge cache treats it as a new page (a miss), while the snapshot ignores the query
-string.
+string. The second request for the same URL comes from the snapshot's cache, still with the header.
 
 ```bash
 curl -s -o /dev/null -D - "https://$HOST/hjelp/?t=$RANDOM" | grep -i x-infoportal-snapshot

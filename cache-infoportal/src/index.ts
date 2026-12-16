@@ -1,4 +1,4 @@
-import { isFallbackOn, type FallbackSwitchEnv } from "./fallback-switch";
+import { snapshotCacheName, type FallbackSwitchEnv } from "./fallback-switch";
 
 interface WorkerEnv extends FallbackSwitchEnv {
 	ASTRO_INFOPORTAL: any
@@ -13,26 +13,31 @@ export default {
 
 		if (cacheable) {
 			// Cached pages are served also in fallback mode: they are at least as fresh as the snapshot.
-			const cached = await getFromCache(request);
+			const cached = await getFromCache(caches.default, request);
 			if (cached) {
 				return cached;
 			}
 		}
 
-		// Snapshot responses are never cached here, so turning fallback mode off takes effect without a purge. R2
-		// answers repeat requests cheaply enough.
-		if (await useSnapshot(request, env)) {
-			return getFromSnapshot(request, env);
+		const snapshotCache = await openSnapshotCache(request, env);
+		if (snapshotCache && cacheable) {
+			const cached = await getFromCache(snapshotCache, request);
+			if (cached) {
+				return cached;
+			}
 		}
 
 		// Conditional and range headers go to origin as sent: a 304 or 206 from origin is the cheapest answer
 		// for a client that has the file, above all for one the cache can't keep (max-age=0).
-		const response = await getFromAstro(request, env);
+		const response = snapshotCache
+			? await getFromSnapshot(request, env)
+			: await getFromAstro(request, env);
 
 		// A 304 or 206 can't fill the cache, and an error page with cacheable headers would be served to every client.
+		// Snapshot responses go to the snapshot's own cache, which is not read once fallback mode is off.
 		if (cacheable && response.status === 200) {
 			ctx.waitUntil(
-				caches.default.put(cacheKey(request), response.clone()).catch((error) => {
+				(snapshotCache ?? caches.default).put(cacheKey(request), response.clone()).catch((error) => {
 					console.error(`Failed to put response in cache: ${error}`);
 				}),
 			);
@@ -51,17 +56,20 @@ function shouldCache(request: Request): boolean {
 	return request.method === "GET" && !isAstroOnly(request);
 }
 
-async function useSnapshot(request: Request, env: WorkerEnv): Promise<boolean> {
-	return !isAstroOnly(request) && (await isFallbackOn(env));
+/** The cache for this snapshot while fallback mode is on, or null when requests go to Astro. */
+async function openSnapshotCache(request: Request, env: WorkerEnv): Promise<Cache | null> {
+	if (isAstroOnly(request)) return null;
+	const name = await snapshotCacheName(env);
+	return name ? caches.open(name) : null;
 }
 
 function cacheKey(request: Request): Request {
 	return new Request(request.url, { headers: request.headers, method: "GET" });
 }
 
-async function getFromCache(request: Request): Promise<Response | undefined> {
+async function getFromCache(cache: Cache, request: Request): Promise<Response | undefined> {
 	try {
-		return await caches.default.match(cacheKey(request));
+		return await cache.match(cacheKey(request));
 	} catch (error) {
 		throw new Error(`Failed to check cache match: ${error}`);
 	}

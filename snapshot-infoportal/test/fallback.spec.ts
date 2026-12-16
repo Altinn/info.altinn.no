@@ -43,20 +43,20 @@ beforeEach(async () => {
 });
 
 describe('serving from the snapshot', () => {
-	it('serves pages with the snapshot id, cacheable only briefly in the browser', async () => {
+	it('serves pages with the snapshot id, cacheable at the edge but only briefly in the browser', async () => {
 		const response = await call('/hjelp/?q=1');
 
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe('hjelp');
 		expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
-		expect(response.headers.get('cache-control')).toBe('public, max-age=60');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=86400');
 		expect(response.headers.get(SNAPSHOT_HEADER)).toBe(ID);
 	});
 
 	it('lets the browser keep static files for a short while', async () => {
 		const response = await call('/_astro/app.js');
 		expect(await response.text()).toBe('js');
-		expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=86400');
 	});
 
 	it('answers HEAD without a body', async () => {
@@ -121,7 +121,7 @@ describe('serving from the snapshot', () => {
 		const response = await call('/media/abc/bilde.png??rmode=max&width=698&height=488&t=123');
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-type')).toBe('image/png');
-		expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=86400');
 		expect(response.headers.get(SNAPSHOT_HEADER)).toBe(ID);
 		expect(await response.text()).toBe('png 698');
 

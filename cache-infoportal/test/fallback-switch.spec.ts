@@ -29,7 +29,10 @@ async function call(url: string, env: ReturnType<typeof createEnv>["env"], init:
 beforeEach(async () => {
 	resetFallbackSwitch();
 	await bindings.FALLBACK_KV.delete("fallback:mode");
+	await bindings.FALLBACK_KV.delete("snapshot:current");
 });
+
+const useSnapshot = (id: string) => bindings.FALLBACK_KV.put("snapshot:current", JSON.stringify({ id, createdAt: "" }));
 
 describe("fallback switch", () => {
 	it("uses astro and the cache when fallback:mode is not on", async () => {
@@ -85,20 +88,35 @@ describe("fallback switch", () => {
 		expect(snapshot.mock.calls[0][0].headers.get("If-None-Match")).toBe('"old"');
 	});
 
-	it("does not cache snapshot responses, so the live site is back as soon as fallback mode is off", async () => {
+	it("caches snapshot responses apart from Astro's, so the live site is back without a purge when fallback mode is off", async () => {
 		await bindings.FALLBACK_KV.put("fallback:mode", "on");
+		await useSnapshot("snapshot-1");
 		const { astro, snapshot, env } = createEnv();
 		const url = uniqueUrl();
 
 		expect(await (await call(url, env)).text()).toBe("from snapshot");
 		expect(await (await call(url, env)).text()).toBe("from snapshot");
-		expect(snapshot).toHaveBeenCalledTimes(2);
+		expect(snapshot).toHaveBeenCalledTimes(1);
 
 		await bindings.FALLBACK_KV.put("fallback:mode", "off");
 		resetFallbackSwitch();
 
 		expect(await (await call(url, env)).text()).toBe("from astro");
 		expect(astro).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not serve copies from an older snapshot", async () => {
+		await bindings.FALLBACK_KV.put("fallback:mode", "on");
+		await useSnapshot("snapshot-1");
+		const { snapshot, env } = createEnv();
+		const url = uniqueUrl();
+		await call(url, env);
+
+		await useSnapshot("snapshot-2");
+		resetFallbackSwitch();
+
+		await call(url, env);
+		expect(snapshot).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not cache snapshot server errors", async () => {

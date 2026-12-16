@@ -80,12 +80,13 @@ export function redirectLocation(target: string, requestUrl: URL): string {
 }
 
 /**
- * cache-infoportal does not keep fallback responses in the edge cache, and the browser keeps them only briefly, so
- * visitors get the live site soon after fallback mode is turned off.
+ * cache-infoportal keeps fallback responses at the edge (s-maxage) in a cache of their own per snapshot, which it stops
+ * reading when fallback mode is turned off. The browser keeps them only briefly (max-age), so visitors get the live
+ * site soon after.
  */
-const FALLBACK_CACHE_CONTROL = 'public, max-age=60';
+const FALLBACK_CACHE_CONTROL = 'public, max-age=60, s-maxage=86400';
 /** Static files (JS, CSS, images) may stay a bit longer in the browser than pages. */
-const STATIC_CACHE_CONTROL = 'public, max-age=300';
+const STATIC_CACHE_CONTROL = 'public, max-age=300, s-maxage=86400';
 
 function fallbackHeaders(snapshotId: string, extra: Record<string, string> = {}): Headers {
 	return new Headers({ 'cache-control': FALLBACK_CACHE_CONTROL, [SNAPSHOT_HEADER]: snapshotId, ...extra });
