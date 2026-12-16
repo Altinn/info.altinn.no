@@ -19,15 +19,17 @@ export default {
 			}
 		}
 
+		// Snapshot responses are never cached here, so turning fallback mode off takes effect without a purge. R2
+		// answers repeat requests cheaply enough.
+		if (await useSnapshot(request, env)) {
+			return getFromSnapshot(request, env);
+		}
+
 		// Conditional and range headers go to origin as sent: a 304 or 206 from origin is the cheapest answer
 		// for a client that has the file, above all for one the cache can't keep (max-age=0).
-		const response = (await useSnapshot(request, env))
-			? await getFromSnapshot(request, env)
-			: await getFromAstro(request, env);
+		const response = await getFromAstro(request, env);
 
 		// A 304 or 206 can't fill the cache, and an error page with cacheable headers would be served to every client.
-		// Snapshot responses are cached too: when fallback mode is turned off, the cache must be purged
-		// (see snapshot-infoportal/FALLBACK.md).
 		if (cacheable && response.status === 200) {
 			ctx.waitUntil(
 				caches.default.put(cacheKey(request), response.clone()).catch((error) => {

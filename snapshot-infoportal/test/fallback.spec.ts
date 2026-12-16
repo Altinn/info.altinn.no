@@ -43,20 +43,20 @@ beforeEach(async () => {
 });
 
 describe('serving from the snapshot', () => {
-	it('serves pages with the snapshot id, cacheable at the edge but only briefly in the browser', async () => {
+	it('serves pages with the snapshot id, cacheable only briefly in the browser', async () => {
 		const response = await call('/hjelp/?q=1');
 
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe('hjelp');
 		expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
-		expect(response.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=86400');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=60');
 		expect(response.headers.get(SNAPSHOT_HEADER)).toBe(ID);
 	});
 
 	it('lets the browser keep static files for a short while', async () => {
 		const response = await call('/_astro/app.js');
 		expect(await response.text()).toBe('js');
-		expect(response.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=86400');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=300');
 	});
 
 	it('answers HEAD without a body', async () => {
@@ -82,10 +82,10 @@ describe('serving from the snapshot', () => {
 	});
 
 	it('redirects to the same path on another site', async () => {
-		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/hjelp/': 'https://www.altinn.no/hjelp/' }));
-		const response = await call('/hjelp/');
+		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/flyttet/': 'https://www.altinn.no/flyttet/' }));
+		const response = await call('/flyttet/');
 		expect(response.status).toBe(302);
-		expect(response.headers.get('location')).toBe('https://www.altinn.no/hjelp/');
+		expect(response.headers.get('location')).toBe('https://www.altinn.no/flyttet/');
 	});
 
 	it('redirects a page path without trailing slash', async () => {
@@ -121,7 +121,7 @@ describe('serving from the snapshot', () => {
 		const response = await call('/media/abc/bilde.png??rmode=max&width=698&height=488&t=123');
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-type')).toBe('image/png');
-		expect(response.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=86400');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=300');
 		expect(response.headers.get(SNAPSHOT_HEADER)).toBe(ID);
 		expect(await response.text()).toBe('png 698');
 
@@ -135,6 +135,15 @@ describe('serving from the snapshot', () => {
 		const other = await call('/media/abc/bilde.png?width=50');
 		expect(other.status).toBe(200);
 		expect(['png 698', 'png 300']).toContain(await other.text());
+	});
+
+	it('serves a stored image size even when another size of the file redirected', async () => {
+		await env.SNAPSHOTS.put(redirectsKey(ID), JSON.stringify({ '/media/abc/bilde.png': '/media/ny/bilde.png' }));
+
+		expect(await (await call('/media/abc/bilde.png?width=300')).text()).toBe('png 300');
+		const missingSize = await call('/media/abc/bilde.png?width=50');
+		expect(missingSize.status).toBe(302);
+		expect(missingSize.headers.get('location')).toBe('/media/ny/bilde.png?width=50');
 	});
 
 	it('answers missing media with the 404 page', async () => {

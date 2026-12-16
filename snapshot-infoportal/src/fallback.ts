@@ -80,13 +80,12 @@ export function redirectLocation(target: string, requestUrl: URL): string {
 }
 
 /**
- * Fallback responses are cached at the edge like pages from Astro (s-maxage), so cache-infoportal can serve repeat
- * requests from the edge cache. The browser keeps them only briefly (max-age), so visitors get the live site soon
- * after fallback mode is turned off and the edge cache is purged (see FALLBACK.md).
+ * cache-infoportal does not keep fallback responses in the edge cache, and the browser keeps them only briefly, so
+ * visitors get the live site soon after fallback mode is turned off.
  */
-const FALLBACK_CACHE_CONTROL = 'public, max-age=60, s-maxage=86400';
+const FALLBACK_CACHE_CONTROL = 'public, max-age=60';
 /** Static files (JS, CSS, images) may stay a bit longer in the browser than pages. */
-const STATIC_CACHE_CONTROL = 'public, max-age=300, s-maxage=86400';
+const STATIC_CACHE_CONTROL = 'public, max-age=300';
 
 function fallbackHeaders(snapshotId: string, extra: Record<string, string> = {}): Headers {
 	return new Headers({ 'cache-control': FALLBACK_CACHE_CONTROL, [SNAPSHOT_HEADER]: snapshotId, ...extra });
@@ -114,16 +113,14 @@ async function serveObject(bucket: R2Bucket, key: string, request: Request, snap
 }
 
 /**
- * Serves /media/... from the snapshot: first the exact image size the URL asks for (see storagePath), then the
- * original file, then any stored size of the same file (for example when the URL has no or other image
- * parameters). Returns null when nothing is found.
+ * Other sizes of a /media/... file than the exact one the URL asks for (see storagePath): the original file, then
+ * any stored size (for example when the URL has no or other image parameters). Returns null when nothing is found.
  */
-async function serveMedia(bucket: R2Bucket, url: URL, request: Request, id: string): Promise<Response | null> {
-	const exact = storagePath(url);
-	const found =
-		(await serveObject(bucket, objectKey(id, exact), request, id)) ??
-		(exact !== url.pathname ? await serveObject(bucket, objectKey(id, url.pathname), request, id) : null);
-	if (found) return found;
+async function serveOtherMediaSize(bucket: R2Bucket, url: URL, request: Request, id: string): Promise<Response | null> {
+	if (storagePath(url) !== url.pathname) {
+		const original = await serveObject(bucket, objectKey(id, url.pathname), request, id);
+		if (original) return original;
+	}
 
 	const variants = await bucket.list({ prefix: `${objectKey(id, url.pathname)}?`, limit: 1 });
 	return variants.objects[0] ? serveObject(bucket, variants.objects[0].key, request, id) : null;
@@ -154,12 +151,17 @@ async function serveFromSnapshot(request: Request, env: FallbackEnv): Promise<Re
 	const url = new URL(request.url);
 	const { pathname } = url;
 
+	// What was stored goes before a redirect: a media redirect is keyed by pathname, and must not hide the sizes of
+	// that file that were stored.
+	const stored = await serveObject(env.SNAPSHOTS, objectKey(id, storagePath(url)), request, id);
+	if (stored) return stored;
+
 	const location = redirectFor(await readRedirects(env.SNAPSHOTS, id), url);
 	if (location) return new Response(null, { status: 302, headers: fallbackHeaders(id, { location }) });
 
 	const found = pathname.startsWith('/media/')
-		? await serveMedia(env.SNAPSHOTS, url, request, id)
-		: await servePage(env.SNAPSHOTS, url, request, id);
+		? await serveOtherMediaSize(env.SNAPSHOTS, url, request, id)
+		: await redirectToPageWithSlash(env.SNAPSHOTS, url, id);
 	return found ?? serveNotFound(env.SNAPSHOTS, pathname, request, id);
 }
 
@@ -176,11 +178,8 @@ function redirectFor(redirects: Record<string, string>, url: URL): string | null
 	return resolved.origin === url.origin && resolved.pathname === url.pathname ? null : location;
 }
 
-async function servePage(bucket: R2Bucket, url: URL, request: Request, id: string): Promise<Response | null> {
-	const stored = await serveObject(bucket, objectKey(id, storagePath(url)), request, id);
-	if (stored) return stored;
-
-	// '/hjelp' -> '/hjelp/', as on the live site.
+/** '/hjelp' -> '/hjelp/', as on the live site, when the snapshot has the page with the slash. */
+async function redirectToPageWithSlash(bucket: R2Bucket, url: URL, id: string): Promise<Response | null> {
 	const { pathname } = url;
 	if (pathname.endsWith('/') || hasFileExtension(pathname)) return null;
 	const withSlash = `${pathname}/`;

@@ -288,9 +288,11 @@ export function validateManifest(manifest: SnapshotManifest, minSuccessRatio: nu
 	if (manifest.sitemapUrls === 0) return 'sitemap was empty';
 
 	const expected = manifest.sitemapUrls + (manifest.extraPaths ?? 0) - (manifest.unavailable?.length ?? 0);
-	const pageRatio = manifest.pages / expected;
+	// A listed path that redirects is captured too: fallback mode answers it with the same redirect.
+	const captured = manifest.pages + (manifest.redirected ?? 0);
+	const pageRatio = captured / expected;
 	if (pageRatio < minSuccessRatio) {
-		return `only ${manifest.pages} of ${expected} listed pages were stored (${(pageRatio * 100).toFixed(1)}%)`;
+		return `only ${captured} of ${expected} listed pages were stored or redirected (${(pageRatio * 100).toFixed(1)}%)`;
 	}
 
 	// Astro's CSS and JavaScript. Without them every page is broken, so no share of them may be missing. A deploy

@@ -3,12 +3,13 @@
 When Azure/Umbraco is down, info.altinn.no can be served from the latest snapshot in R2 instead of from
 Astro/Umbraco.
 
-The commands below work for any environment that has fallback set up (see the bindings table at the end).
-Set these first:
+The commands below work for any environment that has fallback set up: at22 and tt02 so far. Production has no
+snapshot Workers, bucket or KV namespace yet, so fallback mode cannot be turned on there (see the bindings table at
+the end). Set these first:
 
 ```bash
-ENV=at22                    # or tt02, prod
-HOST=info.at22.altinn.cloud # tt02: info.tt02.altinn.no, prod: info.altinn.no
+ENV=at22                    # or tt02
+HOST=info.at22.altinn.cloud # tt02: info.tt02.altinn.no
 KV_ID=<id>                  # infoportal-fallback-$ENV: kv_namespaces in env.$ENV in wrangler.jsonc
 ```
 
@@ -20,22 +21,19 @@ browser → cache-infoportal → edge cache ─ miss ┤
                                               └─ fallback on  → snapshot-infoportal (serves from R2)
 ```
 
-- The edge cache is used as usual, also in fallback mode: a page that is in the cache is served from there.
-- Only when the cache cannot answer (a miss, or a cached 4xx) does `cache-infoportal` check `fallback:mode`
-  (`src/fallback-switch.ts`). If it is `on`, the request goes to `snapshot-infoportal` through the
-  `SNAPSHOT_INFOPORTAL` service binding instead of to Astro. Posts outside `/api/` go there too.
-- A cached 4xx is not trusted in fallback mode, because Astro answers 404 when it cannot reach Umbraco, and
-  that 404 is cached like any other page.
+- The edge cache is used as usual, also in fallback mode: a page that is in the cache is served from there. Only
+  `200` responses from Astro are ever cached, so an error page Astro gave while Umbraco was down is not.
+- Only on a cache miss does `cache-infoportal` check `fallback:mode` (`src/fallback-switch.ts`). If it is `on`, the
+  request goes to `snapshot-infoportal` through the `SNAPSHOT_INFOPORTAL` service binding instead of to Astro. Posts
+  outside `/api/` go there too.
 - `snapshot-infoportal` (`src/fallback.ts`) serves pages, static files, redirects and the 404 page from the
   snapshot that `snapshot:current` points to. It has no public route, so it can only be reached through
   `cache-infoportal`.
-- Responses from the snapshot are put in the edge cache like responses from Astro (`s-maxage=86400`), so repeat
-  requests are served from the cache. Browsers keep them only briefly (`max-age=60`, static files 5 minutes).
-  503 answers (no snapshot, form posts) are never cached.
-- **When fallback mode is turned off, the edge cache must be purged** (see below). Otherwise pages from the
-  snapshot stay in the cache for up to 24 hours.
-- Every fallback response has the header `x-infoportal-snapshot: <snapshot id>`. It stays on cached copies too,
-  so it shows whether a page still comes from the snapshot.
+- Responses from the snapshot are never put in the edge cache, so the live site is back as soon as fallback mode is
+  turned off, without a purge. Browsers keep them only briefly (`max-age=60`, static files 5 minutes). 503 answers
+  (no snapshot, form posts) are not kept at all.
+- Every fallback response has the header `x-infoportal-snapshot: <snapshot id>`, so it shows whether a page comes
+  from the snapshot.
 - `/health`, `/api/` and `/ui/` always go to origin, so health checks show the real state. The support schemes
   overview and the municipality search on schema pages have their data in the page, so they work from the snapshot
   like any other page.
@@ -55,7 +53,7 @@ What does not work in fallback mode:
 # on
 pnpm wrangler kv key put fallback:mode on --namespace-id $KV_ID --remote
 
-# off (then purge the edge cache, see below)
+# off
 pnpm wrangler kv key put fallback:mode off --namespace-id $KV_ID --remote
 
 # current state, and which snapshot is served
@@ -63,21 +61,11 @@ pnpm wrangler kv key get fallback:mode --namespace-id $KV_ID --remote
 pnpm wrangler kv key get snapshot:current --namespace-id $KV_ID --remote
 ```
 
-### Purge the edge cache after turning off
-
-Wait about a minute after setting `off` (so no new snapshot responses are cached), then purge the site's cache in
-the Cloudflare dashboard: the zone that contains the hostname → **Caching** → **Configuration** → **Purge Cache**.
-
-- Prefer **Custom Purge** by hostname or prefix (`$HOST/`), so only this site is purged.
-- **Purge Everything** purges the whole zone. Only use it if the zone contains nothing but this site.
-
-Afterwards, pages without a query string should no longer have `x-infoportal-snapshot`:
+After turning off, wait about a minute, then check that pages no longer have `x-infoportal-snapshot`:
 
 ```bash
-curl -s -o /dev/null -D - "https://$HOST/hjelp/" | grep -i x-infoportal-snapshot   # expect no output
+curl -s -o /dev/null -D - "https://$HOST/hjelp/?t=$RANDOM" | grep -i x-infoportal-snapshot   # expect no output
 ```
-
-The first requests after the purge go to Astro/Umbraco again, so expect some extra load on Umbraco for a while.
 
 Consider also turning off the nightly snapshot run while fallback is on, so a run against a broken origin cannot
 fail validation in confusing ways (it would not replace the current snapshot anyway).
@@ -87,7 +75,7 @@ fail validation in confusing ways (it would not replace the current snapshot any
 Pages that were in the edge cache before fallback mode was turned on are still served from there, and have no
 `x-infoportal-snapshot` header. That is expected. To see what the snapshot serves, add a random query string that
 has not been used before: the edge cache treats it as a new page (a miss), while the snapshot ignores the query
-string. The second request for the same URL comes from the edge cache, still with the header.
+string.
 
 ```bash
 curl -s -o /dev/null -D - "https://$HOST/hjelp/?t=$RANDOM" | grep -i x-infoportal-snapshot
@@ -96,15 +84,12 @@ curl -s -o /dev/null -D - "https://$HOST/hjelp/?t=$RANDOM" | grep -i x-infoporta
 Use GET as above, not `curl -I`: HEAD requests never use the edge cache in `cache-infoportal` (all non-GET
 requests skip it), so they would always go to the snapshot or to Astro and give a misleading result.
 
-To test purging without purging the whole site, purge a single URL (Custom Purge → URL) with the exact query
-string you used, for example `https://$HOST/hjelp/?t=12345`.
-
 In a browser, open pages with `?t=<something>` added and look for `x-infoportal-snapshot` in the developer tools
 (Network tab, response headers).
 
 Testing means turning fallback mode on for everyone in that environment for a while, so tell the team first.
 In production, do this only in a planned window, or rely on tests in at22.
-After turning off and purging: the same URL (same query string) should no longer show the header.
+After turning off: the same URL (same query string) should no longer show the header.
 
 ## Deploy
 
