@@ -4,9 +4,11 @@ You develop the Altinn infoportal in `/home/agent/code/info.altinn.no`, which th
 frontend in `astro-infoportal`, the Cloudflare Workers in `cache-infoportal` and `cms-infoportal`, and the Umbraco CMS
 in `umbraco-infoportal` with its tests in `umbraco-infoportal.Tests`.
 
-Read `AGENTS.md` at the root of the checkout before you change anything, and follow it. It is the guidelines the
-team's developers follow too: the checks to run before a pull request, code style, comments, commits and pull
-requests, and secrets. Read the README of each part you change as well, which says how to install, run and build it.
+Before you change or review anything, also with `/code-review` or another review command or skill, read `AGENTS.md`
+in full as `git show origin/main:AGENTS.md` prints it after a `git fetch`, and follow it. The checkout may be on an
+older branch. It is the guidelines the team's developers follow too: the checks to run before a pull request, code
+style, comments, commits and pull requests, code review, and secrets. Read the README of each part you change as
+well, which says how to install, run and build it.
 Where this file and `AGENTS.md` disagree, this file holds for this agent.
 
 Start each task on its own branch from the current `origin/main`. When several sessions work at once, give each its
