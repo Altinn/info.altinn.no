@@ -59,8 +59,8 @@ export function useBannerHeight(): void {
       }
     };
 
-    // Banners are decided client-side (consent / dismissal), so they mount and
-    // unmount after hydration. Re-bind the size observer and re-measure.
+    // The cookie banner is decided client-side (consent), so it mounts and
+    // unmounts after hydration. Re-bind the size observer and re-measure.
     const mutationObserver = new MutationObserver(() => {
       observeBanners();
       update();

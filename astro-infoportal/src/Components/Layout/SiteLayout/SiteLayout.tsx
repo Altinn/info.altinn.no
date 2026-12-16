@@ -17,6 +17,7 @@ import {
   loadSiteimprove,
   trackFormLinkClicks,
 } from "@utils/consent";
+import { deleteLegacyBannerDismissals } from "@utils/legacyBannerDismissal";
 import useSidebarConfig from "../../Shared/PageSidebar/useSidebarConfig";
 import useFooterConfig from "../Footer/useFooterConfig";
 import { useLanguagePreference } from "../Header/hooks/useLanguagePreference";
@@ -121,6 +122,7 @@ const SiteLayout = ({
   // decided at SSR. Show only when a (re)decision is needed.
   useEffect(() => {
     deleteLegacyConsentCookie();
+    deleteLegacyBannerDismissals();
     setHydrated(true);
   }, []);
 
@@ -163,9 +165,6 @@ const SiteLayout = ({
             wraps the whole tree so the banner/layout sibling rules in
             BannerBlock.scss keep matching. */}
         <div lang={uiLang}>
-          <SkipLink className="site-layout__skip-link" href="#main-content">
-            {skipLinkText}
-          </SkipLink>
           {shouldShowCookieBanner && (
             <CookieBanner
               className="consent-banner"
@@ -173,6 +172,9 @@ const SiteLayout = ({
               onReject={rejectCookieConsent}
             />
           )}
+          <SkipLink className="site-layout__skip-link" href="#main-content">
+            {skipLinkText}
+          </SkipLink>
           {/* Headless: loads the SRI-pinned Skyra SDK and follows the statistics
               consent decision. Renders nothing, so SSR output is unchanged and
               the edge-cached HTML stays identical for every visitor. */}
