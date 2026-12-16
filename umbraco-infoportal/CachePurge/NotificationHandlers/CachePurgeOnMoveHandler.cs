@@ -17,7 +17,7 @@ public class CachePurgeOnMoveHandler : INotificationHandler<ContentMovedNotifica
     // + descendants is non-trivial in Umbraco 17. Targeted move purging is a v1.1 task.
     public void Handle(ContentMovedNotification notification)
     {
-        if (!notification.MoveInfoCollection.Any()) return;
+        if (!notification.MoveInfoCollection.Any(move => CachePurgeDispatcher.IsOnSite(move.Entity))) return;
         _dispatcher.DispatchPurgeEverything(CachePurgeReason.Move);
     }
 }

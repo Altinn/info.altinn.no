@@ -44,6 +44,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `FormChanges/`         | Backoffice dashboard of changes in the form catalogue                        |
 | `MetaImport/`          | Import of form metadata                                                      |
 | `OperationalMessages/` | Backoffice dashboard "Ny driftsmelding": creates, publishes and puts a driftsmelding on the start page |
+| `EditorGuides/`        | Guides for editors, written in Umbraco and read on the dashboard "Veiledninger" and from the help menu (?) |
 
 Inside an area, classes are sorted by **what kind of class** they are:
 
@@ -106,3 +107,36 @@ GET  http://localhost:43450/umbraco/management/api/v1/search/reindex/status
 The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while search keeps using the current ones, then atomically points the `infoportal-nb`/`-nn`/`-en` aliases at the new indices and deletes the old ones. Publishes made during the reindex are written to both.
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
+
+## Editor guides
+
+Guides and routine descriptions for editors are content in Umbraco, under a root node of the document type
+`editorGuideFolder` ("Redaktørveiledninger"). Each guide (`editorGuide`) has an audience, and the backoffice shows a
+user the published guides for their user groups, on the dashboard "Veiledninger" and in a panel that "Veiledninger" in
+the help menu (?) opens on the right. Like Umbraco AI Copilot's panel, it pushes the backoffice aside instead of covering
+it, so editors can read a guide while they edit a page. With Copilot open too, the guides move to the left of it. The
+panel is as wide as the room beside the backoffice's minimum width, up to 640 px, and at least 360 px. Editors can drag
+its left edge, or use the arrow keys on it, to make it narrower or wider, and the browser keeps their width. The panel
+pushes the backoffice aside as far as its minimum width allows, and covers the page with the rest. Wide tables scroll
+on their own:
+
+| Audience             | User groups                                       |
+|----------------------|---------------------------------------------------|
+| Tjenestekatalogen    | Every group whose alias starts with `tjenester` (Tjenester_*) |
+| Interne redaktører   | `editor` (Editors)                                |
+| Both                 | `admin` (Administrators)                          |
+
+The guides are read through `/umbraco/management/api/v1/editor-guides`, so users read them whatever their start
+nodes are. They are kept out of the Delivery API (`DeliveryApi:DisallowedContentTypeAliases`), search and Cloudflare
+cache purging. They have no page on the site, so the Preview plugin's "Forhåndsvisning" view and "Lagre og forhåndsvis"
+are hidden on them, with the condition `Infoportal.Condition.IsNotEditorGuide`. A guide has a "Forhåndsvisning" view of
+its own instead, which shows it as the dashboard and the panel do, from what is in the editor, saved or not. Its body is
+sent to `/umbraco/management/api/v1/editor-guides/preview`, which resolves its links and images as for the published
+guides. As a guide never has a URL, Umbraco
+would warn on every publish that it has none, so `Umbraco:CMS:Content:ShowUnroutableContentWarnings` is off. That
+turns the warning off for all content, including pages whose URL collides with another page's.
+
+A guide can show a table of contents, with the toggle "Vis innholdsfortegnelse". The backoffice builds it from the
+guide's H2 and H3 headings, with each H3 under the H2 before it, and gives the headings ids from their text. As the
+guide is in a shadow root and Umbraco's router handles every link click that reaches the window, the reader follows
+the table of contents' links itself.

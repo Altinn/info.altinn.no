@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;
+using Infoportal.Cms.EditorGuides;
 using Infoportal.Cms.Hosting.Services;
 using Infoportal.Cms.Search.Services;
 
@@ -45,7 +46,7 @@ public class CachePurgeDispatcher
         bool anyIndexable = false;
         List<int> contentIds = [];
 
-        foreach (IContent content in entities)
+        foreach (IContent content in entities.Where(IsOnSite))
         {
             contentIds.Add(content.Id);
             if (ContentTextExtractor.IsIndexable(content.ContentType.Alias)) anyIndexable = true;
@@ -70,6 +71,10 @@ public class CachePurgeDispatcher
 
         SchedulePurge(urls.ToArray(), forcePurgeEverything, searchPrefixes, contentIds.ToArray(), reason);
     }
+
+    // Editor guides are read in the backoffice only. Without this they have no URL and no rule, which escalates to
+    // purge_everything.
+    public static bool IsOnSite(IContent content) => !EditorGuideContentTypes.Contains(content.ContentType.Alias);
 
     public void DispatchPurgeEverything(CachePurgeReason reason)
     {
