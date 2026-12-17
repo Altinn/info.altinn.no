@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\umbraco-infoportal\umbraco-infoportal.csproj" />
+    <!-- Takes ASP.NET Core packages from the shared framework, as the web project does, instead of older ones from NuGet. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>
