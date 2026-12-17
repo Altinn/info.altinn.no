@@ -22,8 +22,8 @@ importers:
   .:
     dependencies:
       '@altinn/altinn-components':
-        specifier: ^0.82.1
-        version: 0.82.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.82.3
+        version: 0.82.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astrojs/cloudflare':
         specifier: ^14.4.10
         version: 14.4.11(astro@7.5.1(esbuild@0.28.2)(sass@1.109.0)(yaml@2.9.1))(esbuild@0.28.2)(sass@1.109.0)(workerd@1.20261208.1)(wrangler@4.173.1(vitest@5.1.2(vite@8.4.2(esbuild@0.28.2)(sass@1.109.0)(yaml@2.9.1))))(yaml@2.9.1)
@@ -121,8 +121,8 @@ importers:
 
 packages:
 
-  '@altinn/altinn-components@0.82.1':
-    resolution: {integrity: sha512-m4XXSc4+NlDd6LPPMGULHAq95ny72eM5teLYllFivIU5vBZKyaNVZtpt1nnT4WQ1J5c3lMutkEqAm/SKYQia/Q==}
+  '@altinn/altinn-components@0.82.3':
+    resolution: {integrity: sha512-/1D1UgxV0bdY8Xci6HkJbMImPA9X0jZ/XlZ1FJWIoR3oSF944Kf7yGYvSDILHc0XoUhXHw0xCzgxxCT5IzsB1A==}
     peerDependencies:
       react: '>=18.3.1 || ^19.0.0'
       react-dom: '>=18.3.1 || ^19.0.0'
@@ -2123,20 +2123,11 @@ packages:
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
 
-  '@tanstack/react-virtual@3.14.28':
-    resolution: {integrity: sha512-zoM4eddIVUsOsunOe26ur+h6YJQbvdzU10a2tKzIovThu5P4SvEyQ+cRx0mbeKfgnR0Mz7KR/NwrZ3GzVnUF/g==}
-    peerDependencies:
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
   '@tanstack/react-virtual@3.14.33':
     resolution: {integrity: sha512-/sxUrq4ln58KHfUhYX038qCpGuAh0FQK3p8U1q5gXoXK9PZOFp8llTrm62NqAWM+IBlm36IBaVGs1cnpP0L4Ow==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
-  '@tanstack/virtual-core@3.19.13':
-    resolution: {integrity: sha512-CyCvMm7m5JuvPW6eMPZkZBZk6diySrlUQNNRpQPiEnh2vakyghx82Hw3wW2THFUsl6xJ6uM4lSUaiA2T0oYW8w==}
 
   '@tanstack/virtual-core@3.19.18':
     resolution: {integrity: sha512-eCo0yRicea950qwaMAfBczxudYqCh0JSoBsbB0/B/U0mJVd57L2unCsynRSTB5nuiBI6gXCT79YO3tnE7hsasQ==}
@@ -3780,13 +3771,13 @@ packages:
 
 snapshots:
 
-  '@altinn/altinn-components@0.82.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@altinn/altinn-components@0.82.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@digdir/designsystemet-css': 1.25.0
       '@digdir/designsystemet-react': 1.25.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@digdir/designsystemet-theme': 1.11.0
       '@navikt/aksel-icons': 8.24.0
-      '@tanstack/react-virtual': 3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/react-virtual': 3.14.33(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       classnames: 2.5.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -5702,19 +5693,11 @@ snapshots:
 
   '@speed-highlight/core@1.2.24': {}
 
-  '@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@tanstack/virtual-core': 3.19.13
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
   '@tanstack/react-virtual@3.14.33(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/virtual-core': 3.19.18
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-
-  '@tanstack/virtual-core@3.19.13': {}
 
   '@tanstack/virtual-core@3.19.18': {}
 
