@@ -4,25 +4,10 @@ import "./SubsidyOverviewPage.scss";
 import "../../../styles/legacy-pages.scss";
 import type { SubsidyOverviewPageProps } from "./SubsidyOverviewPage.types";
 
-interface SubsidyData {
-  subsidyName: string;
-  subsidyIntro: string;
-  url: string;
-  filterId: string;
-  filterName: string;
-  purposes: string[];
-  industries: string[];
-}
-
-interface FilterOption {
-  id: string;
-  title: string;
-}
-
 const SubsidyOverviewPage = ({
   pageName,
   mainIntro,
-  subsidyApiUrl,
+  subsidyOverview,
   breadcrumb,
   translations: translationsProp,
 }: SubsidyOverviewPageProps) => {
@@ -40,12 +25,11 @@ const SubsidyOverviewPage = ({
     industryIndependent: "",
   };
 
-  const [subsidies, setSubsidies] = useState<SubsidyData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const subsidies = subsidyOverview?.subsidies ?? [];
+  const purposeOptions = subsidyOverview?.purposeOptions ?? [];
+  const industryOptions = subsidyOverview?.industryOptions ?? [];
   const [selectedPurposes, setSelectedPurposes] = useState<string[]>([]);
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
-  const [purposeOptions, setPurposeOptions] = useState<FilterOption[]>([]);
-  const [industryOptions, setIndustryOptions] = useState<FilterOption[]>([]);
   const [purposeFilterOpen, setPurposeFilterOpen] = useState(false);
   const [industryFilterOpen, setIndustryFilterOpen] = useState(false);
   const [showResults, setShowResults] = useState(false);
@@ -103,71 +87,6 @@ const SubsidyOverviewPage = ({
     setShowResults(false);
   }, [selectedPurposes, selectedIndustries]);
 
-  // Load subsidy data from API
-  useEffect(() => {
-    const loadSubsidies = async () => {
-      try {
-        if (!subsidyApiUrl) {
-          setSubsidies([]);
-          return;
-        }
-        const response = await fetch(subsidyApiUrl);
-        const data = await response.json();
-
-        if (data && typeof data === "object") {
-          const subs: any[] = Array.isArray((data as any).subsidiesList)
-            ? (data as any).subsidiesList
-            : [];
-
-          const list: SubsidyData[] = subs.map((s: any) => ({
-            subsidyName: s.subsidyName,
-            subsidyIntro: s.subsidyIntro,
-            url: s.url,
-            filterId: "",
-            filterName: "",
-            purposes: (s.purposes || []).map((p: any) => String(p)),
-            industries: (s.industries || []).map((i: any) => String(i)),
-          }));
-
-          const purposeList: FilterOption[] = Array.isArray(
-            (data as any).purposeList,
-          )
-            ? (data as any).purposeList.map((p: any) => ({
-                id: String(p.filterId),
-                title: String(p.filterName),
-              }))
-            : [];
-
-          const industryList: FilterOption[] = Array.isArray(
-            (data as any).industryList,
-          )
-            ? (data as any).industryList.map((i: any) => ({
-                id: String(i.filterId),
-                title: String(i.filterName),
-              }))
-            : [];
-
-          setSubsidies(list);
-          setPurposeOptions(purposeList);
-          setIndustryOptions(industryList);
-        } else if (Array.isArray(data)) {
-          setSubsidies(data as SubsidyData[]);
-        } else {
-          setSubsidies([]);
-        }
-      } catch (error) {
-        console.error("Failed to load subsidy data:", error);
-        setSubsidies([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadSubsidies();
-  }, [subsidyApiUrl]);
-
-  // purposeOptions and industryOptions are set from API response lists
-
   // Filter subsidies based on selected filters
   const filteredSubsidies = useMemo(() => {
     if (selectedPurposes.length === 0 && selectedIndustries.length === 0) {
@@ -221,20 +140,6 @@ const SubsidyOverviewPage = ({
   };
 
   // Removed load more; all results are visible
-
-  if (loading) {
-    return (
-      <div className="container">
-        <section id="content">
-          <div className="container">
-            <div className="a-loader">
-              <div className="loader loader-ellipsis"></div>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
-  }
 
   return (
     <section id="content" className="legacy-page" tabIndex={-1}>
@@ -436,11 +341,8 @@ const SubsidyOverviewPage = ({
                 <p>{translations.noHits}</p>
               ) : (
                 <>
-                  {visibleResults.map((subsidy: any, index: number) => (
-                    <article
-                      key={`${subsidy.filterId}-${index}`}
-                      className="subsidy-result"
-                    >
+                  {visibleResults.map((subsidy) => (
+                    <article key={subsidy.url} className="subsidy-result">
                       <h2>
                         <a href={subsidy.url}>{subsidy.subsidyName}</a>
                       </h2>
@@ -460,9 +362,9 @@ const SubsidyOverviewPage = ({
                       >
                         {translations.industryIndependent}:
                       </h2>
-                      {industryIndependentResults.map((subsidy: any, index: number) => (
+                      {industryIndependentResults.map((subsidy) => (
                         <article
-                          key={`alt-${subsidy.filterId}-${index}`}
+                          key={`alt-${subsidy.url}`}
                           className="subsidy-result"
                         >
                           <h2>

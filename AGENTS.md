@@ -10,6 +10,7 @@ each part is in its README; read the README of a part before you change it.
 | `astro-infoportal` | The frontend | Astro and React on Cloudflare Workers |
 | `cache-infoportal` | Edge cache in front of the frontend | Cloudflare Worker |
 | `cms-infoportal` | Proxy in front of Umbraco, which keeps the Delivery API private | Cloudflare Worker |
+| `snapshot-infoportal` | Copy of the site in R2, served when Azure or Umbraco is down | Cloudflare Worker and Workflow |
 | `umbraco-infoportal` | The CMS and its Delivery API | Umbraco on .NET 10 |
 | `umbraco-infoportal.Tests` | Tests for the CMS | xUnit |
 | `infrastructure` | Azure and Elastic Cloud | Terraform |
@@ -27,6 +28,7 @@ ran and what it gave:
 | --- | --- |
 | `astro-infoportal` | `pnpm install`, `pnpm exec biome check <changed files>`, `pnpm test`, `pnpm build` |
 | `cache-infoportal`, `cms-infoportal` | `pnpm install`, `pnpm exec vitest run` (`pnpm test` starts watch mode) |
+| `snapshot-infoportal` | `pnpm install`, `pnpm exec vitest run`, `pnpm typecheck` |
 | `umbraco-infoportal` | `dotnet build`, then `dotnet test` in `umbraco-infoportal.Tests` |
 
 - Biome already reports many errors on `main`. Check the files you change, and fix only what you introduce.

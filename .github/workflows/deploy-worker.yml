@@ -13,6 +13,7 @@ on:
           - astro-infoportal
           - cache-infoportal
           - cms-infoportal
+          - snapshot-infoportal
           - stats-infoportal
       environment:
         description: Environment
@@ -58,6 +59,8 @@ jobs:
             astro-infoportal) environments="at22 at23 tt02 prod" build=true wrangler_env='' d1='' ;;
             cache-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT d1='' ;;
             cms-infoportal) environments="at22 at23 tt02 prod" build=false wrangler_env=$ENVIRONMENT d1='' ;;
+            # Only where wrangler.jsonc sets up fallback. Deploy it before cache-infoportal, which binds to it.
+            snapshot-infoportal) environments="at22 tt02" build=false wrangler_env=$ENVIRONMENT d1='' ;;
             # One Worker, for prod's traffic only. Wrangler runs its build command itself.
             stats-infoportal) environments="prod" build=false wrangler_env='' d1=stats-infoportal ;;
             *)

@@ -104,14 +104,12 @@ export class SchemaPageTransformer implements IJSONTransformer {
       }
     }
 
-    const searchKind = (
-      await buildMunicipalitySearch(cmsPageData.route?.path, contentLocale)
-    ).kind;
-    const isCountySearch = searchKind === "county";
-    const hasMunicipalityOrCounty = searchKind !== null;
-    const apiSourceUrl = hasMunicipalityOrCounty
-      ? `/api/schema/municipalities?path=${encodeURIComponent(cmsPageData.route?.path ?? "")}&locale=${encodeURIComponent(locale)}`
-      : undefined;
+    const municipalitySearch = await buildMunicipalitySearch(
+      cmsPageData.route?.path,
+      contentLocale,
+    );
+    const isCountySearch = municipalitySearch.kind === "county";
+    const hasMunicipalityOrCounty = municipalitySearch.kind !== null;
 
     // The schema's `providers` is a Content Picker. The Delivery API only returns
     // reference metadata, so resolve each ref via path→id fallback before reading
@@ -267,7 +265,9 @@ export class SchemaPageTransformer implements IJSONTransformer {
       breadcrumb,
       areThereMunicipalities: hasMunicipalityOrCounty && !isCountySearch,
       areThereCounties: isCountySearch,
-      apiSourceUrl,
+      municipalityItems: hasMunicipalityOrCounty
+        ? municipalitySearch.items
+        : undefined,
       whatMunicipalityCountyText: hasMunicipalityOrCounty
         ? t(
             isCountySearch ? "schema.whatCounty" : "schema.whatMunicipality",

@@ -1,3 +1,5 @@
+import type { MunicipalityItem } from "../../../Models/Local/MunicipalityItem";
+
 export interface SchemaPageProps {
   componentName?: string;
   schemaPageNameText?: string;
@@ -25,7 +27,7 @@ export interface SchemaPageProps {
   breadcrumb?: any;
   areThereMunicipalities?: boolean;
   areThereCounties?: boolean;
-  apiSourceUrl?: string;
+  municipalityItems?: MunicipalityItem[];
   whatMunicipalityCountyText?: string;
   searchForMunicipalityCountyText?: string;
   noHitText?: string;
