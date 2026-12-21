@@ -69,6 +69,7 @@ const HelpPage = ({
                   id={accordion.anchorId}
                   heading={accordion.heading}
                   description={accordion.content}
+                  headingLevel="h3"
                 >
                   <CopyLinkButton
                     anchorId={accordion.anchorId}
