@@ -1,0 +1,24 @@
+.copy-link-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-size-2);
+
+  .ds-button {
+    --ds-icon-size: 1rem;
+    font-size: var(--ds-body-sm-font-size);
+    margin-inline-start: calc(-1 * var(--ds-size-4));
+  }
+
+  .ds-alert {
+    --dsc-alert-icon-size: 0px;
+    --dsc-alert-spacing: 0px;
+    --dsc-alert-padding-block: var(--ds-size-2);
+    --dsc-alert-padding-inline-end: var(--ds-size-3);
+    font-size: var(--ds-body-sm-font-size);
+
+    &::before {
+      content: none;
+    }
+  }
+}

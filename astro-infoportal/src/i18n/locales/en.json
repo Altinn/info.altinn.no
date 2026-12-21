@@ -239,6 +239,8 @@
   "help.currentVersionHeading": "Get help in the old version of Altinn",
   "help.helpContactBlockHeading": "Contact us",
   "help.tableOfContents": "Contents of this page",
+  "help.copyLink": "Copy link",
+  "help.linkCopied": "Link successfully copied",
 
   "doYouNeedHelp.helpPhone": "Phone number for Altinn support",
   "doYouNeedHelp.helpEmail": "Send email to",

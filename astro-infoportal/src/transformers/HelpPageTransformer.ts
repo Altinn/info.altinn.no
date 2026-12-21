@@ -33,6 +33,16 @@ function mapSection(item: any, usedIds: Set<string>) {
   };
 }
 
+function withAccordionAnchorIds(section: any, usedIds: Set<string>) {
+  return {
+    ...section,
+    accordions: section.accordions.map((accordion: any) => ({
+      ...accordion,
+      anchorId: makeUniqueSlug(slugify(accordion.heading), usedIds),
+    })),
+  };
+}
+
 export class HelpPageTransformer implements IJSONTransformer {
   public async Transform(cmsPageData: any, globalData?: any): Promise<any> {
     const props = cmsPageData?.properties ?? {};
@@ -51,9 +61,9 @@ export class HelpPageTransformer implements IJSONTransformer {
     ]);
 
     const usedIds = new Set<string>();
-    const sections = (props.helpSections?.items ?? []).map((item: any) =>
-      mapSection(item, usedIds),
-    );
+    const sections = (props.helpSections?.items ?? [])
+      .map((item: any) => mapSection(item, usedIds))
+      .map((section: any) => withAccordionAnchorIds(section, usedIds));
 
     return {
       componentName: "HelpPage",
@@ -61,6 +71,8 @@ export class HelpPageTransformer implements IJSONTransformer {
       leadText: props.leadText,
       sections,
       tableOfContentsLabel: t("help.tableOfContents", locale),
+      copyLinkLabel: t("help.copyLink", locale),
+      linkCopiedMessage: t("help.linkCopied", locale),
       breadcrumb,
       pageSidebarViewModel,
       isUserLoggedIn: false,

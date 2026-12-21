@@ -240,6 +240,8 @@
   "help.currentVersionHeading": "Få hjelp i gammel versjon av Altinn",
   "help.helpContactBlockHeading": "Ta kontakt, vi hjelper deg gjerne",
   "help.tableOfContents": "Innhold på siden",
+  "help.copyLink": "Kopier lenke til teksten",
+  "help.linkCopied": "Lenken er kopiert",
 
   "doYouNeedHelp.helpPhone": "Telefonnummer til Altinn brukerservice",
   "doYouNeedHelp.helpEmail": "Send epost til",
