@@ -3,7 +3,3 @@ export interface MunicipalityItem {
   url: string;
   parent: string;
 }
-
-export interface MunicipalityItems {
-  items: MunicipalityItem[];
-}

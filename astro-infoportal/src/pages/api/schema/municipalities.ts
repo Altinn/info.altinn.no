@@ -3,6 +3,9 @@ import { buildMunicipalitySearch } from "../../../api/umbraco/municipalitySearch
 
 export const prerender = false;
 
+// Only pages cached before the municipalities moved into the page props still call this. Remove it a day after
+// the deploy, when those pages have expired at the edge and in browsers.
+
 export const GET: APIRoute = async ({ url }) => {
   const path = url.searchParams.get("path");
   const locale = url.searchParams.get("locale") ?? "nb";
