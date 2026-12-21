@@ -6,9 +6,11 @@ import {
 } from "@altinn/altinn-components";
 import AccordionBlock from "../../Blocks/AccordionBlock/AccordionBlock";
 import BreadcrumbsView from "../../Layout/Breadcrumbs/BreadcrumbsView";
+import CopyLinkButton from "../../Shared/CopyLinkButton/CopyLinkButton";
 import RichTextArea from "../../Shared/RichTextArea/RichTextArea";
 import { UiText } from "../../Shared/UiLanguage/UiLanguage";
 import HelpPageToc from "./HelpPageToc";
+import { useOpenLinkedAccordion } from "./useOpenLinkedAccordion";
 import "./HelpPage.scss";
 import { Card } from "@digdir/designsystemet-react";
 import ContentArea from "/Components/Shared/ContentArea/ContentArea";
@@ -18,11 +20,15 @@ const HelpPage = ({
   leadText,
   sections,
   tableOfContentsLabel,
+  copyLinkLabel,
+  linkCopiedMessage,
   breadcrumb,
   contactBlocks,
   contactBlocksHeading,
   translatedContactBlocksHeading,
 }: any) => {
+  useOpenLinkedAccordion();
+
   return (
     <Article>
       {breadcrumb && <BreadcrumbsView {...breadcrumb} />}
@@ -57,14 +63,19 @@ const HelpPage = ({
 
           {section.accordions.length > 0 && (
             <Card color="neutral">
-              {section.accordions.map((accordion: any, index: number) => (
+              {section.accordions.map((accordion: any) => (
                 <AccordionBlock
-                  key={index}
+                  key={accordion.anchorId}
+                  id={accordion.anchorId}
                   heading={accordion.heading}
-                  headingLevel="h3"
-                  headingClassName="help-page__accordion-heading"
                   description={accordion.content}
-                />
+                >
+                  <CopyLinkButton
+                    anchorId={accordion.anchorId}
+                    label={copyLinkLabel}
+                    copiedMessage={linkCopiedMessage}
+                  />
+                </AccordionBlock>
               ))}
             </Card>
           )}
