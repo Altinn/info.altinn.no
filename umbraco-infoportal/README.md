@@ -112,8 +112,8 @@ Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, co
 
 Users sign in with Microsoft Entra ID, and their app roles decide their user groups. `umbraco-redaktor` gives
 `editor`, `umbraco-admin`, `umbraco-beredskapsvakt` and `umbraco-servicedesk` give the group of the same name, and any
-other `umbraco-<acronym>` gives the service owner's group `tjenester<Acronym>`. A user with none of them is refused. A
-user whose roles map only to groups that don't exist is let in, without groups.
+other `umbraco-<acronym>` gives the service owner's group `tjenester<Acronym>`. Groups that don't exist are left out,
+and a user left with no group is refused, with Umbraco's "unauthorized" sign-in error.
 
 To onboard a service owner, nobody needs to be an administrator in Umbraco:
 
@@ -124,7 +124,7 @@ To onboard a service owner, nobody needs to be an administrator in Umbraco:
 When the first of them signs in, Umbraco creates the group `tjenesterBrg`, "Tjenester BRG", like the groups made by hand
 before: the sections Content and Media, start node the service owner's page, all languages, and the permissions to
 edit and publish. When no published page, or more than one, has the acronym, it logs a warning, once until Umbraco restarts, and
-creates no group. Any error while creating the group is logged and the user signs in without it. Existing
+creates no group. Any error while creating the group is logged, and the sign-in goes on without the group. Existing
 groups are never changed, so some keep names that differ from their page's acronym today.
 
 Only DevOps should be administrators. Whenever a user joins the Administrators group, through the backoffice or the
