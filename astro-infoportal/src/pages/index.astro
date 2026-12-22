@@ -4,6 +4,7 @@ import AstroSiteLayout from '@layouts/AstroSiteLayout.astro';
 import { JSONTransformer } from '@transformers/JSONTransformer';
 import { getGlobalData } from '@constants/globalData';
 import { pageCacheControl } from '@constants/cache';
+import { buildCmsPageId } from '@constants/metadata';
 import { resolveEnvironment } from '@api/altinn/environments';
 import type { Locale } from '@i18n/index';
 
@@ -50,4 +51,4 @@ const pageData = await new JSONTransformer().Transform(umbracoPageData, globalDa
 Astro.response.headers.set("Cache-Control", pageCacheControl(Astro.url.hostname));
 ---
 
-<AstroSiteLayout pageData={pageData} />
+<AstroSiteLayout pageData={pageData} cmsPageId={buildCmsPageId(umbracoPageData, contentLocale)} />
