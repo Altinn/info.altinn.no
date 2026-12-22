@@ -48,7 +48,8 @@ public class MicrosoftEntraIdBackOfficeExternalLoginComposer : IComposer
         builder.Services.ConfigureOptions<MicrosoftEntraIdBackOfficeExternalLoginProviderOptions>();
         builder.Services.ConfigureOptions<ConfigureMicrosoftEntraIdAuthenticationOptions>();
         builder.Services.AddSingleton<IPackageManifestReader, MicrosoftEntraIdPackageManifestReader>();
-        builder.Services.AddScoped<ServiceOwnerUserGroupProvisioner>();
+        builder.Services.AddSingleton<IServiceOwnerPageReader, ServiceOwnerPageReader>();
+        builder.Services.AddSingleton<ServiceOwnerUserGroupProvisioner>();
 
         builder.AddBackOfficeExternalLogins(logins =>
         {

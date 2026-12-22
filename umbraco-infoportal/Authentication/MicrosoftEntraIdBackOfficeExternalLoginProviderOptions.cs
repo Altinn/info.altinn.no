@@ -51,7 +51,8 @@ public class MicrosoftEntraIdBackOfficeExternalLoginProviderOptions : IConfigure
 
                 var mappedGroups = EntraAppRoles.UserGroupAliases(loginInfo.Principal);
 
-                // Deny om ingen andre er roller er spesifisert
+                // Refuses users without any umbraco-* role. A user whose roles map only to groups that don't exist
+                // is let in, without groups.
                 if (!mappedGroups.Any())
                 {
                     return false;
