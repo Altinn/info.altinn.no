@@ -30,4 +30,15 @@ describe("JSONTransformer", () => {
     });
     expect(data.contentLocale).toBe("nb");
   });
+
+  it("includes the id of the Umbraco page", async () => {
+    const id = "11111111-2222-3333-4444-555555555555";
+    const data = await new JSONTransformer().Transform({ id }, {});
+    expect(data.pageId).toBe(id);
+  });
+
+  it("has no page id when the page is not from Umbraco", async () => {
+    const data = await new JSONTransformer().Transform(null, {});
+    expect(data.pageId).toBeUndefined();
+  });
 });

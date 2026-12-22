@@ -2,7 +2,11 @@
 import SiteLayout from "../Components/Layout/SiteLayout/SiteLayout";
 import ApplicationInsightsFilterJS from "../bundles/ApplicationInsightsFilterJS.astro";
 
-const { pageData, htmlLanguage, title, canonicalUrl, metaNoIndex, metaDescription, metaKeywords, seoScript, enableAppInsightsFiltering, cmsPageId } = Astro.props;
+const { pageData, htmlLanguage, title, canonicalUrl, metaNoIndex, metaDescription, metaKeywords, seoScript, enableAppInsightsFiltering } = Astro.props;
+
+// Siteimprove appends this to the backoffice's document edit URL to link to the page, so it has the same form as
+// the end of that URL.
+const cmsPageId = pageData.pageId && `${pageData.pageId}/${pageData.contentLocale}`;
 ---
 <!doctype html>
 <html class="ap-profile" lang={htmlLanguage || "nb"}>
