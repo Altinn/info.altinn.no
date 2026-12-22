@@ -108,40 +108,6 @@ The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while sea
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
 
-## Backoffice users and groups
-
-Users sign in with Microsoft Entra ID, and their app roles decide their user groups. `umbraco-redaktor` gives
-`editor`, `umbraco-admin`, `umbraco-beredskapsvakt` and `umbraco-servicedesk` give the group of the same name, and any
-other `umbraco-<acronym>` gives the service owner's group `tjenester<Acronym>`. Groups that don't exist are left out,
-and a user left with no group is refused, with Umbraco's "unauthorized" sign-in error.
-
-To onboard a service owner, nobody needs to be an administrator in Umbraco:
-
-1. An editor creates the service owner's page in Skjemaoversikt, fills in "Tjenesteeier akronym" with the acronym,
-   such as `brg`, and publishes it.
-2. The app role `umbraco-brg` is created in Entra ID and given to the service owner's editors. Use only letters and
-   digits after `umbraco-`: Umbraco would store any other character in the group's alias differently, so sign-in
-   could never find the group.
-
-When the first of them signs in, Umbraco creates the group `tjenesterBrg`, "Tjenester BRG", like the groups made by hand
-before: the sections Content and Media, start node the service owner's page, all languages, and the permissions to
-edit and publish. It creates no group, and logs why, when:
-
-- the role has other characters than letters and digits, which is an error;
-- not exactly one published page has the acronym, which is a warning;
-- the page with the acronym is already the start node of a group or a user, which is a warning. A service owner's
-  editors can publish any acronym on their own page, and this keeps them from pointing another service owner's group
-  at it. They
-  can still block another service owner's group by publishing the same acronym, which the warning shows.
-
-Each problem with a role, errors included, is logged once until Umbraco restarts, or until the problem changes. Any
-error while creating the group is logged, and the sign-in goes on without the group. Existing groups are never changed, so some keep names
-that differ from their page's acronym today, and an existing service owner that gets a second role needs its group
-made by an administrator.
-
-Only DevOps should be administrators. Whenever a user joins the Administrators group, through the backoffice or the
-role `umbraco-admin`, Umbraco logs an error, which alerts.
-
 ## Editor guides
 
 Guides and routine descriptions for editors are content in Umbraco, under a root node of the document type
