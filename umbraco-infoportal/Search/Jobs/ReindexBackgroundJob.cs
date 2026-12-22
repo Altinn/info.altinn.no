@@ -1,5 +1,8 @@
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Web;
+using Infoportal.Cms.Search.Models;
 using Infoportal.Cms.Search.Services;
 
 namespace Infoportal.Cms.Search.Jobs;
@@ -47,7 +50,6 @@ public class ReindexBackgroundJob : IHostedService
             using var scope = _scopeFactory.CreateScope();
             var contentService = scope.ServiceProvider.GetRequiredService<IContentService>();
             var searchService = scope.ServiceProvider.GetRequiredService<ISearchService>();
-            var extractor = scope.ServiceProvider.GetRequiredService<ContentTextExtractor>();
 
             // Build into fresh indices while searches keep using the current ones.
             _status = "creating indices";
@@ -79,7 +81,7 @@ public class ReindexBackgroundJob : IHostedService
 
                         try
                         {
-                            var documents = extractor.ExtractDocuments(content, culture);
+                            var documents = ExtractDocuments(scope.ServiceProvider, content, culture);
                             foreach (var document in documents)
                             {
                                 await searchService.IndexDocumentIntoAsync(targetIndices[culture], document, ct);
@@ -118,6 +120,17 @@ public class ReindexBackgroundJob : IHostedService
         {
             Interlocked.Exchange(ref _isRunning, 0);
         }
+    }
+
+    // Umbraco sets these up for a request, but not for a background job. They are needed to
+    // resolve links in rich text, and Umbraco caches the result, so the culture must be right.
+    private static List<SearchDocument> ExtractDocuments(
+        IServiceProvider services, IContent content, string culture)
+    {
+        using var context = services.GetRequiredService<IUmbracoContextFactory>().EnsureUmbracoContext();
+        services.GetRequiredService<IVariationContextAccessor>().VariationContext = new VariationContext(culture);
+
+        return services.GetRequiredService<ContentTextExtractor>().ExtractDocuments(content, culture);
     }
 
     // Drops any half-built indices so the current ones stay in use untouched.
