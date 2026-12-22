@@ -11,6 +11,7 @@ public class AlphabeticalSortingComposer : IComposer
     {
         builder.Services.Configure<AlphabeticalSortingOptions>(
             builder.Config.GetSection(AlphabeticalSortingOptions.SectionName));
+        builder.Services.AddSingleton<SortedParentFinder>();
         builder.Services.AddSingleton<ChildSorter>();
         builder.Services.AddSingleton<IDistributedBackgroundJob, AlphabeticalSortingJob>();
     }

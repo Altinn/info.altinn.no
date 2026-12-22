@@ -1,8 +1,6 @@
 using Infoportal.Cms.AlphabeticalSorting.Models;
 using NPoco.DatabaseTypes;
 using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Infrastructure.Scoping;
 
@@ -22,13 +20,11 @@ public class ChildSorter
         ORDER BY text COLLATE Norwegian_100_CI_AS, sortOrder, id
         """;
 
-    private readonly IEntityService _entityService;
     private readonly IContentService _contentService;
     private readonly IScopeProvider _scopeProvider;
 
-    public ChildSorter(IEntityService entityService, IContentService contentService, IScopeProvider scopeProvider)
+    public ChildSorter(IContentService contentService, IScopeProvider scopeProvider)
     {
-        _entityService = entityService;
         _contentService = contentService;
         _scopeProvider = scopeProvider;
     }
@@ -42,15 +38,9 @@ public class ChildSorter
         return scope.SqlContext.DatabaseType is SqlServerDatabaseType;
     }
 
-    public SortOutcome SortChildrenOf(Guid parentKey)
+    public SortOutcome SortChildrenOf(int parentId)
     {
-        IEntitySlim? parent = _entityService.Get(parentKey, UmbracoObjectTypes.Document);
-        if (parent is null || parent.Trashed)
-        {
-            return SortOutcome.ParentNotFound;
-        }
-
-        List<ChildPosition> alphabetical = ChildrenInAlphabeticalOrder(parent.Id);
+        List<ChildPosition> alphabetical = ChildrenInAlphabeticalOrder(parentId);
         if (IsInCurrentOrder(alphabetical))
         {
             return SortOutcome.AlreadySorted;
