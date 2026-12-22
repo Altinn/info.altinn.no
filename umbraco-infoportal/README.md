@@ -45,6 +45,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `MetaImport/`          | Import of form metadata                                                      |
 | `OperationalMessages/` | Backoffice dashboard "Ny driftsmelding": creates, publishes and puts a driftsmelding on the start page |
 | `EditorGuides/`        | Guides for editors, written in Umbraco and read on the dashboard "Veiledninger" and from the help menu (?) |
+| `AlphabeticalSorting/` | Nightly job that keeps the children of the nodes in `Resources/alphabetically-sorted-parents.csv` in alphabetical order |
 
 Inside an area, classes are sorted by **what kind of class** they are:
 
