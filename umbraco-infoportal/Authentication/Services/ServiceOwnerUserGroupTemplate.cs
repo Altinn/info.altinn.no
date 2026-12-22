@@ -41,7 +41,7 @@ public static class ServiceOwnerUserGroupTemplate
         {
             Alias = EntraAppRoles.ServiceOwnerUserGroupAlias(acronym),
             Name = "Tjenester " + acronym.ToUpperInvariant(),
-            Description = "Redaktørgruppe " + providerName,
+            Description = "Redaktørgruppe " + (string.IsNullOrWhiteSpace(providerName) ? acronym.ToUpperInvariant() : providerName),
             Icon = "icon-users",
             HasAccessToAllLanguages = true,
             StartContentId = providerPageId,

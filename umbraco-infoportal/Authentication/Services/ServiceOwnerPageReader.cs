@@ -2,7 +2,9 @@ using Infoportal.Cms.Authentication.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services.Navigation;
+using Umbraco.Cms.Core.Web;
 
 namespace Infoportal.Cms.Authentication.Services;
 
@@ -17,20 +19,30 @@ public class ServiceOwnerPageReader : IServiceOwnerPageReader
     private readonly IDocumentNavigationQueryService _navigation;
     private readonly IPublishedContentCache _contentCache;
     private readonly ILanguageService _languageService;
+    private readonly IUmbracoContextFactory _umbracoContextFactory;
+    private readonly ICoreScopeProvider _scopeProvider;
 
     public ServiceOwnerPageReader(
         IDocumentNavigationQueryService navigation,
         IPublishedContentCache contentCache,
-        ILanguageService languageService)
+        ILanguageService languageService,
+        IUmbracoContextFactory umbracoContextFactory,
+        ICoreScopeProvider scopeProvider)
     {
         _navigation = navigation;
         _contentCache = contentCache;
         _languageService = languageService;
+        _umbracoContextFactory = umbracoContextFactory;
+        _scopeProvider = scopeProvider;
     }
 
     public async Task<IReadOnlyList<ServiceOwnerPage>> ReadPublishedAsync()
     {
         var culture = await _languageService.GetDefaultIsoCodeAsync();
+
+        // The published cache needs an UmbracoContext and an ambient scope, and the Entra callback has neither.
+        using var umbracoContext = _umbracoContextFactory.EnsureUmbracoContext();
+        using var scope = _scopeProvider.CreateCoreScope(autoComplete: true);
         List<ServiceOwnerPage> pages = [];
         foreach (var key in ProviderPageKeys())
         {
@@ -59,9 +71,12 @@ public class ServiceOwnerPageReader : IServiceOwnerPageReader
             NameIn(content, culture),
             (content.GetProperty(ProviderAcronymAlias)?.GetSourceValue() as string)?.Trim());
 
-    // Outside a request for a page there is no culture to read a varying page's name in.
+    // Outside a request for a page there is no culture to read a varying page's name in, so the default language's
+    // name is used, or else the first other language's that has one.
     private static string NameIn(IPublishedContent content, string culture) =>
-        content.Cultures.TryGetValue(culture, out var cultureInfo) && !string.IsNullOrEmpty(cultureInfo.Name)
-            ? cultureInfo.Name
-            : content.Name;
+        content.Cultures
+            .OrderBy(entry => entry.Key == culture ? 0 : 1)
+            .Select(entry => entry.Value.Name)
+            .FirstOrDefault(name => !string.IsNullOrEmpty(name))
+        ?? content.Name;
 }

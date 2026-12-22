@@ -129,12 +129,13 @@ edit and publish. It creates no group, and logs why, when:
 
 - the role has other characters than letters and digits, which is an error;
 - not exactly one published page has the acronym, which is a warning;
-- the page with the acronym is already the start node of a group, which is a warning. A service owner's editors can
-  publish any acronym on their own page, and this keeps them from pointing another service owner's group at it. They
+- the page with the acronym is already the start node of a group or a user, which is a warning. A service owner's
+  editors can publish any acronym on their own page, and this keeps them from pointing another service owner's group
+  at it. They
   can still block another service owner's group by publishing the same acronym, which the warning shows.
 
-Each problem with a role is logged once until Umbraco restarts, or until the problem changes. Any error while creating
-the group is logged, and the sign-in goes on without the group. Existing groups are never changed, so some keep names
+Each problem with a role, errors included, is logged once until Umbraco restarts, or until the problem changes. Any
+error while creating the group is logged, and the sign-in goes on without the group. Existing groups are never changed, so some keep names
 that differ from their page's acronym today, and an existing service owner that gets a second role needs its group
 made by an administrator.
 

@@ -78,8 +78,8 @@ public class MicrosoftEntraIdBackOfficeExternalLoginProviderOptions : IConfigure
         if (existingGroups.Count == 0)
         {
             _logger.LogInformation(
-                "Refused Entra ID sign-in of user {UserKey}: none of the user groups their app roles map to exist ({MappedGroups})",
-                user.Key, string.Join(", ", mappedGroups));
+                "Refused Entra ID sign-in of {ProviderKey}: none of the user groups their app roles map to exist ({MappedGroups})",
+                loginInfo.ProviderKey, string.Join(", ", mappedGroups));
             return false;
         }
 

@@ -38,7 +38,7 @@ public class EntraUserSyncTests
             new ServiceCollection().AddSingleton(_userGroups).BuildServiceProvider(), _logger).Configure(options);
         var claims = roles.Select(role => new Claim(ClaimTypes.Role, role)).Append(new Claim("name", "New name"));
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
-        return options.AutoLinkOptions.OnExternalLogin!(_user, new ExternalLoginInfo(principal, "entra", "key", "Entra"));
+        return options.AutoLinkOptions.OnExternalLogin!(_user, new ExternalLoginInfo(principal, "entra", "entra-subject", "Entra"));
     }
 
     private IEnumerable<string?> Roles => _user.Roles.Select(role => role.RoleId);
@@ -58,7 +58,9 @@ public class EntraUserSyncTests
         Assert.False(SignIn("umbraco-nope", "umbraco-other"));
 
         Assert.Empty(Roles);
-        Assert.Contains("tjenesterNope", Assert.Single(_logger.Entries).Message);
+        var message = Assert.Single(_logger.Entries).Message;
+        Assert.Contains("tjenesterNope", message);
+        Assert.Contains("entra-subject", message);
     }
 
     [Fact]

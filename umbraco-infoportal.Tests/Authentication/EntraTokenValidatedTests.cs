@@ -27,6 +27,7 @@ public class EntraTokenValidatedTests
         var services = new ServiceCollection()
             .AddSingleton(new ServiceOwnerUserGroupProvisioner(
                 userGroups,
+                Substitute.For<IUserService>(),
                 pages,
                 new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings())),
                 new ListLogger<ServiceOwnerUserGroupProvisioner>()))

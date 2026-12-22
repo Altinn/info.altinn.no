@@ -9,6 +9,7 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Persistence.Querying;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
@@ -21,6 +22,7 @@ public class ServiceOwnerUserGroupProvisionerTests
     private static readonly ServiceOwnerPage Elhub = new(12485, Guid.NewGuid(), "Elhub", "ELH");
 
     private readonly IUserGroupService _userGroups = Substitute.For<IUserGroupService>();
+    private readonly IUserService _users = Substitute.For<IUserService>();
     private readonly IServiceOwnerPageReader _pages = Substitute.For<IServiceOwnerPageReader>();
     private readonly ListLogger<ServiceOwnerUserGroupProvisioner> _logger = new();
     private readonly ServiceOwnerUserGroupProvisioner _provisioner;
@@ -31,9 +33,11 @@ public class ServiceOwnerUserGroupProvisionerTests
             .Returns(call => Attempt.SucceedWithStatus(UserGroupOperationStatus.Success, call.Arg<IUserGroup>()));
         _userGroups.GetAsync(Arg.Any<string>()).Returns((IUserGroup?)null);
         GroupsStartAt(Brg.Id);
+        UsersStartAt();
         _pages.ReadPublishedAsync().Returns([Brg, Elhub]);
         _provisioner = new ServiceOwnerUserGroupProvisioner(
             _userGroups,
+            _users,
             _pages,
             new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings())),
             _logger);
@@ -51,6 +55,26 @@ public class ServiceOwnerUserGroupProvisionerTests
         var groups = pageIds.Select(GroupStartingAt).ToList();
         _userGroups.GetAllAsync(Arg.Any<int>(), Arg.Any<int>())
             .Returns(new PagedModel<IUserGroup> { Items = groups, Total = groups.Count });
+    }
+
+    private void UsersStartAt(params int[] pageIds)
+    {
+        var users = pageIds.Select(UserStartingAt).ToList();
+        _users.GetAll(
+                Arg.Any<long>(), Arg.Any<int>(), out Arg.Any<long>(), Arg.Any<string>(), Arg.Any<Direction>(),
+                Arg.Any<UserState[]?>(), Arg.Any<string[]?>(), Arg.Any<string[]?>(), Arg.Any<IQuery<IUser>?>())
+            .Returns(call =>
+            {
+                call[2] = (long)users.Count;
+                return users;
+            });
+    }
+
+    private static IUser UserStartingAt(int pageId)
+    {
+        var user = Substitute.For<IUser>();
+        user.StartContentIds.Returns([pageId]);
+        return user;
     }
 
     private static IUserGroup GroupStartingAt(int pageId)
@@ -185,5 +209,40 @@ public class ServiceOwnerUserGroupProvisionerTests
         await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
 
         Assert.Equal(2, _logger.At(LogLevel.Warning).Count());
+    }
+
+    [Fact]
+    public async Task A_page_that_is_a_users_start_node_gets_no_group()
+    {
+        UsersStartAt(Elhub.Id);
+
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+
+        await _userGroups.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
+        Assert.Contains("start node of a group or a user", Assert.Single(_logger.At(LogLevel.Warning)));
+    }
+
+    [Fact]
+    public async Task A_creation_that_keeps_failing_logs_one_error()
+    {
+        _userGroups.CreateAsync(Arg.Any<IUserGroup>(), Arg.Any<Guid>(), Arg.Any<Guid[]?>())
+            .Returns(call => Attempt.FailWithStatus(UserGroupOperationStatus.MissingUser, call.Arg<IUserGroup>()));
+
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+
+        Assert.Contains("MissingUser", Assert.Single(_logger.At(LogLevel.Error)));
+    }
+
+    [Fact]
+    public async Task A_creation_that_keeps_throwing_logs_one_error()
+    {
+        _userGroups.CreateAsync(Arg.Any<IUserGroup>(), Arg.Any<Guid>(), Arg.Any<Guid[]?>())
+            .ThrowsAsync(new InvalidOperationException("database down"));
+
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+
+        Assert.Single(_logger.At(LogLevel.Error));
     }
 }

@@ -36,4 +36,12 @@ public class ServiceOwnerUserGroupTemplateTests
         Assert.Equal(15, group.Permissions.Count);
         Assert.Empty(group.GranularPermissions);
     }
+
+    [Fact]
+    public void A_page_without_a_name_gives_the_acronym_in_the_description()
+    {
+        var group = ServiceOwnerUserGroupTemplate.Create(ShortStringHelper, "elh", 12485, string.Empty);
+
+        Assert.Equal("Redaktørgruppe ELH", group.Description);
+    }
 }
