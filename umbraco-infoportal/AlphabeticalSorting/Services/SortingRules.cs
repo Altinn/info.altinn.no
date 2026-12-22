@@ -27,7 +27,11 @@ public static class SortingRules
     /// </summary>
     public static readonly Guid SharedBlocksKey = Guid.Parse("e56f85d0-e833-4e02-976a-2d11fe4d598c");
 
-    public static readonly string[] SharedBlocksFolderTypes = ["sysContentFolder", "sysContentAssetFolder"];
+    /// <summary>
+    /// Folder types sorted under "Delte blokker" only. Folders of type sysContentAssetFolder are sorted everywhere,
+    /// through <see cref="SortedTypes"/>, so they are not listed here.
+    /// </summary>
+    public static readonly string[] SharedBlocksFolderTypes = ["sysContentFolder"];
 
     /// <summary>
     /// Nodes that keep the order editors gave their children, although a rule above matches them: the category

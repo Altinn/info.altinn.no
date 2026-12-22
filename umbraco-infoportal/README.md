@@ -57,7 +57,7 @@ Inside an area, classes are sorted by **what kind of class** they are:
 | `Services/`                | Business logic and clients for external systems          | Plain classes, injected through DI     |
 | `Models/`                  | DTOs, request/response records                           | Data only, no logic                    |
 | `NotificationHandlers/`    | Reactions to Umbraco events (publish, move, startup ...) | `: INotificationHandler<T>`            |
-| `Jobs/`                    | Long-running background work                             | `: IHostedService` / `BackgroundService` |
+| `Jobs/`                    | Long-running background work, and scheduled jobs that run on one server | `: IHostedService` / `BackgroundService` / `IDistributedBackgroundJob` |
 | `PropertyValueConverters/` | Delivery API property converters                         | `: IPropertyValueConverter`            |
 | `Filters/`                 | Delivery API query filters and index fields              | `: IFilterHandler, IContentIndexHandler` |
 | `Resources/`               | Embedded files (word lists, ...)                         | `<EmbeddedResource>` in the csproj     |
