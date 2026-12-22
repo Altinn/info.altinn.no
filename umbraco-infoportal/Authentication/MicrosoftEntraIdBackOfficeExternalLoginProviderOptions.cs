@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Api.Management.Security;
 using Umbraco.Cms.Core;
-using System.Security.Claims;
-using System.Text.RegularExpressions;
+using Infoportal.Cms.Authentication.Services;
 
 namespace Infoportal.Cms.Authentication;
 
@@ -50,34 +49,7 @@ public class MicrosoftEntraIdBackOfficeExternalLoginProviderOptions : IConfigure
                     user.Name = nameClaim.Value;
                 }
 
-                // Hent App Roles fra Entra
-                var roles = loginInfo.Principal
-                    .FindAll(ClaimTypes.Role)
-                    .Select(r => r.Value)
-                    .ToList();
-
-                var mappedGroups = new List<string>();
-
-                var regex = new Regex(@"^umbraco-(.+)$");
-
-                foreach (var role in roles)
-                {
-                    var match = regex.Match(role);
-
-                    if (match.Success)
-                    {
-                        var shortname = match.Groups[1].Value;
-
-                        var umbracoUserGroup = shortname switch
-                        {
-                            "redaktor" => "editor",
-                            "admin" or "beredskapsvakt" or "servicedesk" => shortname,
-                            _ => "tjenester" + char.ToUpper(shortname[0]) + shortname[1..]
-                        };
-
-                        mappedGroups.Add(umbracoUserGroup);
-                    }
-                }             
+                var mappedGroups = EntraAppRoles.UserGroupAliases(loginInfo.Principal);
 
                 // Deny om ingen andre er roller er spesifisert
                 if (!mappedGroups.Any())

@@ -30,7 +30,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `Hosting/`             | Key Vault, Kestrel, reverse proxy headers and BackOfficeHost override         |
 | `Telemetry/`           | OpenTelemetry tracing                                                        |
 | `MediaStorage/`        | Media files and image cache in Azure Blob Storage                            |
-| `Authentication/`      | Microsoft Entra ID login to the backoffice                                   |
+| `Authentication/`      | Microsoft Entra ID login to the backoffice, service owner user groups, alert on new administrators |
 | `Search/`              | Elasticsearch indexing on publish, full reindex, search queries              |
 | `CachePurge/`          | Purges Cloudflare cache for affected URLs when content changes               |
 | `PropertyConversions/` | Turns stored property values (rich text, block lists) into the JSON Astro gets |
@@ -107,6 +107,26 @@ GET  http://localhost:43450/umbraco/management/api/v1/search/reindex/status
 The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while search keeps using the current ones, then atomically points the `infoportal-nb`/`-nn`/`-en` aliases at the new indices and deletes the old ones. Publishes made during the reindex are written to both.
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
+
+## Backoffice users and groups
+
+Users sign in with Microsoft Entra ID, and their app roles decide their user groups. `umbraco-redaktor` gives
+`editor`, `umbraco-admin`, `umbraco-beredskapsvakt` and `umbraco-servicedesk` give the group of the same name, and any
+other `umbraco-<acronym>` gives the service owner's group `tjenester<Acronym>`. A user with none of them is refused.
+
+To onboard a service owner, nobody needs to be an administrator in Umbraco:
+
+1. An editor creates the service owner's page in Skjemaoversikt, and fills in "Tjenesteeier akronym" with the
+   acronym, such as `brg`.
+2. The app role `umbraco-brg` is created in Entra ID and given to the service owner's editors.
+
+When the first of them signs in, Umbraco creates the group `tjenesterBrg`, "Tjenester BRG", like the groups made by hand
+before: the sections Content and Media, start node the service owner's page, all languages, and the permissions to
+edit and publish. When no page, or more than one, has the acronym, it logs a warning and creates no group. Existing
+groups are never changed, so some keep names that differ from their page's acronym today.
+
+Only DevOps should be administrators. Whenever a user joins the Administrators group, through the backoffice or the
+role `umbraco-admin`, Umbraco logs an error, which alerts.
 
 ## Editor guides
 

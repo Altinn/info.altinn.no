@@ -1,7 +1,10 @@
+using Infoportal.Cms.Authentication.NotificationHandlers;
+using Infoportal.Cms.Authentication.Services;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Api.Management.Security;
 using Umbraco.Cms.Core.Composing;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Manifest;
 
 namespace Infoportal.Cms.Authentication;
@@ -27,6 +30,9 @@ public class MicrosoftEntraIdBackOfficeExternalLoginComposer : IComposer
 
         var shouldEnable = explicitEnabled ?? hasRequiredConfiguration;
 
+        builder.AddNotificationHandler<UserSavingNotification, AdministratorAddedAlertHandler>();
+        builder.AddNotificationHandler<UserSavedNotification, AdministratorAddedAlertHandler>();
+
         if (!shouldEnable)
         {
             return;
@@ -42,6 +48,7 @@ public class MicrosoftEntraIdBackOfficeExternalLoginComposer : IComposer
         builder.Services.ConfigureOptions<MicrosoftEntraIdBackOfficeExternalLoginProviderOptions>();
         builder.Services.ConfigureOptions<ConfigureMicrosoftEntraIdAuthenticationOptions>();
         builder.Services.AddSingleton<IPackageManifestReader, MicrosoftEntraIdPackageManifestReader>();
+        builder.Services.AddScoped<ServiceOwnerUserGroupProvisioner>();
 
         builder.AddBackOfficeExternalLogins(logins =>
         {
