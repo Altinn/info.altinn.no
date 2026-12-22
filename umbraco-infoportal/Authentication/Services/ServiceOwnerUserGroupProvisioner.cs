@@ -5,14 +5,15 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
+using Umbraco.Extensions;
 
 namespace Infoportal.Cms.Authentication.Services;
 
 /// <summary>
 /// Creates the user group of a service owner the first time one of its editors signs in with Entra ID, so that
 /// onboarding a service owner needs no administrator in Umbraco. The service owner must already have a published page
-/// in Skjemaoversikt whose acronym matches the app role: <c>umbraco-brg</c> needs a page with the acronym <c>brg</c>.
-/// Failures are logged and never stop the sign-in.
+/// in Skjemaoversikt whose acronym matches the app role, <c>umbraco-brg</c> needs a page with the acronym <c>brg</c>,
+/// and no group may start at that page yet. Failures are logged and never stop the sign-in.
 /// </summary>
 public class ServiceOwnerUserGroupProvisioner
 {
@@ -24,8 +25,8 @@ public class ServiceOwnerUserGroupProvisioner
     private readonly IShortStringHelper _shortStringHelper;
     private readonly ILogger<ServiceOwnerUserGroupProvisioner> _logger;
 
-    // Roles without a page come back on every sign-in, so their warning is logged once per process.
-    private readonly ConcurrentDictionary<string, bool> _reportedAcronyms = new(StringComparer.OrdinalIgnoreCase);
+    // A role whose group can't be created comes back on every sign-in, so each problem with it is logged once per process.
+    private readonly ConcurrentDictionary<string, string> _reportedProblems = new(StringComparer.OrdinalIgnoreCase);
 
     public ServiceOwnerUserGroupProvisioner(
         IUserGroupService userGroupService,
@@ -62,12 +63,20 @@ public class ServiceOwnerUserGroupProvisioner
 
     private async Task EnsureUserGroupAsync(string acronym, string alias)
     {
+        if (!IsStoredAsIs(alias))
+        {
+            ReportOnce(acronym, "alias", () => _logger.LogError(
+                "No user group can be created for the Entra app role umbraco-{Acronym}: Umbraco would store the alias {Alias} differently, and sign-in would never find it. Use only letters and digits in the role",
+                acronym, alias));
+            return;
+        }
+
         if (await _userGroupService.GetAsync(alias) is not null)
         {
             return;
         }
 
-        var page = await FindPageAsync(acronym);
+        var page = await FindUnclaimedPageAsync(acronym);
         if (page is null)
         {
             return;
@@ -78,26 +87,49 @@ public class ServiceOwnerUserGroupProvisioner
         LogCreation(result.Status, alias, page);
     }
 
-    private async Task<ServiceOwnerPage?> FindPageAsync(string acronym)
+    // Umbraco cleans every alias it stores, so an alias that cleaning would change can't be looked up again.
+    private bool IsStoredAsIs(string alias) =>
+        alias.ToCleanString(_shortStringHelper, CleanStringType.Alias | CleanStringType.UmbracoCase) == alias;
+
+    private async Task<ServiceOwnerPage?> FindUnclaimedPageAsync(string acronym)
     {
         var matches = (await _pageReader.ReadPublishedAsync())
             .Where(page => string.Equals(page.Acronym, acronym, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        if (matches.Count == 1)
+        if (matches.Count != 1)
         {
-            return matches[0];
-        }
-
-        if (_reportedAcronyms.TryAdd(acronym, true))
-        {
-            // The user signs in without this group.
-            _logger.LogWarning(
+            ReportOnce(acronym, $"count {matches.Count}", () => _logger.LogWarning(
                 "No user group was created for the Entra app role umbraco-{Acronym}: found {Count} published service owner pages with the acronym {Acronym}, expected one",
-                acronym, matches.Count, acronym);
+                acronym, matches.Count, acronym));
+            return null;
         }
 
-        return null;
+        var page = matches[0];
+        if (await IsStartNodeOfAGroupAsync(page))
+        {
+            // A service owner's editors can publish any acronym on their own page, which is their group's start node.
+            ReportOnce(acronym, $"claimed {page.Id}", () => _logger.LogWarning(
+                "No user group was created for the Entra app role umbraco-{Acronym}: the page {ProviderName} ({ProviderPageKey}) with that acronym is already the start node of another group",
+                acronym, page.Name, page.Key));
+            return null;
+        }
+
+        return page;
+    }
+
+    private async Task<bool> IsStartNodeOfAGroupAsync(ServiceOwnerPage page) =>
+        (await _userGroupService.GetAllAsync(0, int.MaxValue)).Items.Any(group => group.StartContentId == page.Id);
+
+    private void ReportOnce(string acronym, string problem, Action log)
+    {
+        if (_reportedProblems.TryGetValue(acronym, out var reported) && reported == problem)
+        {
+            return;
+        }
+
+        _reportedProblems[acronym] = problem;
+        log();
     }
 
     private void LogCreation(UserGroupOperationStatus status, string alias, ServiceOwnerPage page)

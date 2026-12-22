@@ -7,8 +7,7 @@ using Umbraco.Cms.Core.Services.Navigation;
 namespace Infoportal.Cms.Authentication.Services;
 
 /// <summary>
-/// Reads the service owner pages from the published cache. Only published values count, as the editors of a service
-/// owner can save drafts of its page, and a draft acronym must not decide which page a new group starts at.
+/// Reads the service owner pages from the published cache, so that a page and its acronym count only once published.
 /// </summary>
 public class ServiceOwnerPageReader : IServiceOwnerPageReader
 {

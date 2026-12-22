@@ -7,6 +7,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -29,6 +30,7 @@ public class ServiceOwnerUserGroupProvisionerTests
         _userGroups.CreateAsync(Arg.Any<IUserGroup>(), Arg.Any<Guid>(), Arg.Any<Guid[]?>())
             .Returns(call => Attempt.SucceedWithStatus(UserGroupOperationStatus.Success, call.Arg<IUserGroup>()));
         _userGroups.GetAsync(Arg.Any<string>()).Returns((IUserGroup?)null);
+        GroupsStartAt(Brg.Id);
         _pages.ReadPublishedAsync().Returns([Brg, Elhub]);
         _provisioner = new ServiceOwnerUserGroupProvisioner(
             _userGroups,
@@ -42,6 +44,21 @@ public class ServiceOwnerUserGroupProvisionerTests
 
     private void GroupExists(string alias) =>
         _userGroups.GetAsync(alias).Returns(Substitute.For<IUserGroup>());
+
+    private void GroupsStartAt(params int[] pageIds)
+    {
+        // Built before Returns: configuring a substitute inside another's Returns confuses NSubstitute.
+        var groups = pageIds.Select(GroupStartingAt).ToList();
+        _userGroups.GetAllAsync(Arg.Any<int>(), Arg.Any<int>())
+            .Returns(new PagedModel<IUserGroup> { Items = groups, Total = groups.Count });
+    }
+
+    private static IUserGroup GroupStartingAt(int pageId)
+    {
+        var group = Substitute.For<IUserGroup>();
+        group.StartContentId.Returns(pageId);
+        return group;
+    }
 
     [Fact]
     public async Task A_missing_group_is_created_as_the_super_user_at_the_page_with_the_acronym_in_any_case()
@@ -88,7 +105,7 @@ public class ServiceOwnerUserGroupProvisionerTests
     [Fact]
     public async Task Two_pages_with_the_acronym_warn_and_create_nothing()
     {
-        _pages.ReadPublishedAsync().Returns([Brg, Brg with { Id = 1, Key = Guid.NewGuid(), Name = "Draft taken over" }]);
+        _pages.ReadPublishedAsync().Returns([Brg, Brg with { Id = 1, Key = Guid.NewGuid(), Name = "Published by another owner" }]);
 
         await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-brg"));
 
@@ -99,6 +116,7 @@ public class ServiceOwnerUserGroupProvisionerTests
     [Fact]
     public async Task A_failed_creation_is_logged_as_an_error_and_does_not_stop_the_sign_in()
     {
+        GroupsStartAt();
         _userGroups.CreateAsync(Arg.Any<IUserGroup>(), Arg.Any<Guid>(), Arg.Any<Guid[]?>())
             .ThrowsAsync(new InvalidOperationException("database down"));
 
@@ -117,5 +135,55 @@ public class ServiceOwnerUserGroupProvisionerTests
         await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
 
         Assert.Empty(_logger.At(LogLevel.Error));
+    }
+
+    [Fact]
+    public async Task A_page_that_is_already_a_group_start_node_gets_no_second_group()
+    {
+        _pages.ReadPublishedAsync().Returns([Brg with { Acronym = "xyz" }]);
+
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-xyz"));
+
+        await _userGroups.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
+        Assert.Contains("already the start node", Assert.Single(_logger.At(LogLevel.Warning)));
+    }
+
+    [Theory]
+    [InlineData("nav-x")]
+    [InlineData("tøy")]
+    [InlineData("a b")]
+    public async Task A_role_whose_alias_Umbraco_would_change_logs_an_error_once_and_creates_nothing(string acronym)
+    {
+        _pages.ReadPublishedAsync().Returns([Elhub with { Acronym = acronym }]);
+
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-" + acronym));
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-" + acronym));
+
+        await _userGroups.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
+        Assert.Contains("would store the alias", Assert.Single(_logger.At(LogLevel.Error)));
+    }
+
+    [Theory]
+    [InlineData("k3030")]
+    [InlineData("aOrdningen")]
+    public async Task Letters_and_digits_make_aliases_that_Umbraco_stores_as_they_are(string acronym)
+    {
+        _pages.ReadPublishedAsync().Returns([Elhub with { Acronym = acronym }]);
+
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-" + acronym));
+
+        await _userGroups.Received(1).CreateAsync(Arg.Any<IUserGroup>(), Arg.Any<Guid>(), Arg.Any<Guid[]?>());
+    }
+
+    [Fact]
+    public async Task A_new_problem_with_the_same_role_is_logged_again()
+    {
+        _pages.ReadPublishedAsync().Returns([]);
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+
+        _pages.ReadPublishedAsync().Returns([Elhub, Elhub with { Id = 1 }]);
+        await _provisioner.EnsureUserGroupsAsync(WithRoles("umbraco-elh"));
+
+        Assert.Equal(2, _logger.At(LogLevel.Warning).Count());
     }
 }
