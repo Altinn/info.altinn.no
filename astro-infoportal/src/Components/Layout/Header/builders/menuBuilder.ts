@@ -107,7 +107,7 @@ export const buildMenuItems = (
   // Profile and its shortcuts sit right under the apps, as in the Arbeidsflate menu.
   if (isLoggedIn) {
     const profileItems = [
-      { id: "logged-in", page: pages.profilePage, icon: PersonCircleIcon },
+      { id: "profile", page: pages.profilePage, icon: PersonCircleIcon },
       // As in Arbeidsflate: hidden when you can only act for yourself.
       ...(hasOnlySelfParty
         ? []

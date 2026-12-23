@@ -17,7 +17,7 @@ describe("buildMenuItems", () => {
     expect(items.map((item) => item.className)).toEqual([
       "global-menu__item global-menu__item--inbox",
       "global-menu__item global-menu__item--schemaoverview",
-      "global-menu__item global-menu__item--logged-in",
+      "global-menu__item global-menu__item--profile",
       "global-menu__item global-menu__item--help",
     ]);
   });
