@@ -193,8 +193,8 @@ public class AffectedUrlResolver
             CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro", "lastChanged"],
         },
 
-        // The contact form pages carry the support address of the contactFormBlocks in the contactFormPage,
-        // which can be blocks in the page or content nodes it references.
+        // The contact form pages carry the support address of the contactFormBlock nodes that the contactFormPage
+        // picks in formTypeArea.
         ["contactFormPage"] = new ContentTypeRule
         {
             StaticUrls = ContactFormUrls,

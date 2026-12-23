@@ -131,8 +131,9 @@ sending a flood of email:
   a support address that is not verified yet use up the hour too. When the limit is reached, or the count can't be read,
   the form shows its error message until the next hour, and the Worker logs `hourly email limit reached`. Set the limit
   to `"0"` to stop all email.
-- **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender can't use up the hour's
-  emails for everyone at once.
+- **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender needs about 20 minutes to
+  use up the hour's emails, rather than seconds. It can still do so, and the form then stops for everyone until the
+  next hour: that is the cost of a limit for the whole environment.
 
 The Durable Object is why `wrangler.jsonc` sets `main` to `src/worker.ts`: the Worker's entry must export the class.
 Wrangler creates it on deploy, from `migrations`.

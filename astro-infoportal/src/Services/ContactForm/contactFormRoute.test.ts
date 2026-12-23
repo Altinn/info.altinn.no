@@ -1,6 +1,51 @@
 import { env } from "cloudflare:workers";
 import { POST } from "@pages/api/contactform/send";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRecipientToken } from "./recipientToken";
+
+const HOUR_MS = 60 * 60 * 1000;
+const tokenKeys = btoa(String.fromCharCode(...new Uint8Array(32).fill(5)));
+const bindings = env as Record<string, unknown>;
+
+async function postValidForm(tokenAgeMs: number) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    name: "Test Testesen",
+    email: "test@example.com",
+    subject: "Innboks",
+    message: "Hei",
+  })) {
+    form.append(name, value);
+  }
+  form.append(
+    "recipientToken",
+    await createRecipientToken(
+      "support@example.com",
+      tokenKeys,
+      Date.now() - tokenAgeMs,
+    ),
+  );
+  const request = new Request("https://info.altinn.no/api/contactform/send", {
+    method: "POST",
+    body: form,
+  });
+  return POST({ request, url: new URL(request.url) } as any);
+}
+
+function useCloudflareBindings() {
+  const take = vi.fn(async () => true);
+  const idFromName = vi.fn((name: string) => name);
+  const send = vi.fn(async () => ({ messageId: "id-1" }));
+  Object.assign(bindings, {
+    SEND_CONTACT_FORM_VIA_CLOUDFLARE: "true",
+    CONTACT_FORM_TOKEN_KEYS: tokenKeys,
+    CONTACT_FORM_MAX_EMAILS_PER_HOUR: "7",
+    CONTACT_FORM_TOKEN_MAX_AGE_HOURS: "2",
+    CONTACT_FORM_QUOTA: { idFromName, get: () => ({ take }) },
+    CONTACT_FORM_EMAIL: { send },
+  });
+  return { take, idFromName, send };
+}
 
 function call() {
   const request = new Request("https://info.altinn.no/api/contactform/send", {
@@ -12,8 +57,33 @@ function call() {
 
 describe("POST /api/contactform/send", () => {
   afterEach(() => {
-    delete env.SEND_CONTACT_FORM_VIA_CLOUDFLARE;
+    for (const name of Object.keys(bindings)) {
+      delete bindings[name];
+    }
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("counts the email in the environment's quota with the configured limit, and sends it", async () => {
+    const { take, idFromName, send } = useCloudflareBindings();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const response = await postValidForm(HOUR_MS);
+
+    expect(response.status).toBe(200);
+    expect(idFromName).toHaveBeenCalledWith("environment");
+    expect(take).toHaveBeenCalledWith(7);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("reads the token's maximum age in hours", async () => {
+    const { send } = useCloudflareBindings();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await postValidForm(3 * HOUR_MS);
+
+    expect(response.status).toBe(400);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("goes to Umbraco while the flag is off", async () => {

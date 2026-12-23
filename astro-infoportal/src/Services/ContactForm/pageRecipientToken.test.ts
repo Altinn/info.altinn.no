@@ -17,51 +17,57 @@ describe("pageRecipientToken", () => {
     );
   });
 
-  describe("while the form goes through Umbraco", () => {
-    it("gives no token without a support address", async () => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
+  it.each([
+    ["no support address", "", keys],
+    ["an address that is not one address", "a@x.no,b@x.no", keys],
+    ["no keys", "support@example.com", undefined],
+  ])(
+    "gives no token, and logs nothing, with %s while the form goes through Umbraco",
+    async (_, address, configuredKeys) => {
+      const warn = vi.spyOn(console, "warn");
+      const error = vi.spyOn(console, "error");
 
-      expect(await pageRecipientToken("", keys, false)).toBe("");
-      expect(await pageRecipientToken(undefined, keys, false)).toBe("");
-    });
+      expect(await pageRecipientToken(address, configuredKeys, false)).toBe("");
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    },
+  );
 
-    it("gives no token without keys", async () => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("gives no token while the form goes through Umbraco when the first key can't be used, which the key import logs", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-      expect(
-        await pageRecipientToken("support@example.com", undefined, false),
-      ).toBe("");
-      expect(await pageRecipientToken("support@example.com", "", false)).toBe(
-        "",
-      );
-    });
-
-    it("gives no token, and logs, when the address is not one email address", async () => {
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      expect(
-        await pageRecipientToken("a@example.com,b@example.com", keys, false),
-      ).toBe("");
-      expect(error).toHaveBeenCalledOnce();
-    });
-  });
-
-  describe("while the form goes through Cloudflare", () => {
-    it.each([
-      ["no support address", "", keys],
-      ["no keys", "support@example.com", ""],
-      ["an address that is not one address", "a@x.no,b@x.no", keys],
-      ["a first key that can't be used", "support@example.com", "not-a-key"],
-    ])(
-      "fails the page, so it is not cached, with %s",
-      async (_, address, configuredKeys) => {
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        vi.spyOn(console, "error").mockImplementation(() => {});
-
-        await expect(
-          pageRecipientToken(address, configuredKeys, true),
-        ).rejects.toThrow();
-      },
+    expect(
+      await pageRecipientToken("support@example.com", "not-a-key", false),
+    ).toBe("");
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("is not a base64 AES key"),
     );
   });
+
+  it.each([
+    ["no support address", ""],
+    ["an address that is not one address", "a@x.no; b@x.no"],
+  ])(
+    "renders the page without a token, and logs, with %s while the form goes through Cloudflare",
+    async (_, address) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(await pageRecipientToken(address, keys, true)).toBe("");
+      expect(error).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ["no keys", undefined],
+    ["a first key that can't be used", "not-a-key"],
+  ])(
+    "fails the page, so it is not cached, with %s while the form goes through Cloudflare",
+    async (_, configuredKeys) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(
+        pageRecipientToken("support@example.com", configuredKeys, true),
+      ).rejects.toThrow();
+    },
+  );
 });
