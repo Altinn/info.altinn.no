@@ -32,6 +32,7 @@ type Errors = Partial<Record<FieldName, string>>;
 interface ContactPageFormProps {
   variant: ContactPageVariant;
   schemaId: string;
+  recipientToken: string;
   showAttachment: boolean;
   texts: ContactPageTexts;
   onSent: () => void;
@@ -95,6 +96,7 @@ const formatFileSize = (bytes: number) => {
 const ContactPageForm = ({
   variant,
   schemaId,
+  recipientToken,
   showAttachment,
   texts,
   onSent,
@@ -227,6 +229,7 @@ const ContactPageForm = ({
       formData.append("message", values.message);
       formData.append("location", location);
       formData.append("schemaId", schemaId);
+      formData.append("recipientToken", recipientToken);
       formData.append("language", document.documentElement.lang || "nb");
       if (attachment) formData.append("attachment", attachment);
 

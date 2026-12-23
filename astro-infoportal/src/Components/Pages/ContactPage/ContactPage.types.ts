@@ -41,6 +41,7 @@ export interface ContactPageTexts {
 export interface ContactPageProps {
   variant: ContactPageVariant;
   schemaId: string;
+  recipientToken: string;
   showAttachment: boolean;
   breadcrumb?: any;
   texts: ContactPageTexts;

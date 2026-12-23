@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { createRecipientToken, readRecipientToken } from "./recipientToken";
+
+const key = (fill: number) =>
+  btoa(String.fromCharCode(...new Uint8Array(32).fill(fill)));
+const currentKey = key(1);
+const oldKey = key(2);
+
+describe("recipient token", () => {
+  it("gives back the recipient it was made for", async () => {
+    const token = await createRecipientToken("support@example.com", currentKey);
+
+    expect(await readRecipientToken(token, currentKey)).toBe(
+      "support@example.com",
+    );
+  });
+
+  it("does not show the recipient", async () => {
+    const token = await createRecipientToken("support@example.com", currentKey);
+
+    expect(token).not.toContain("support");
+    expect(
+      atob(
+        token
+          .replace(/-/g, "+")
+          .replace(/_/g, "/")
+          .padEnd(Math.ceil(token.length / 4) * 4, "="),
+      ),
+    ).not.toContain("support");
+  });
+
+  it("is made with the first key and still read with an older one", async () => {
+    const madeBeforeKeyChange = await createRecipientToken(
+      "support@example.com",
+      oldKey,
+    );
+    const keysAfterChange = `${currentKey},${oldKey}`;
+
+    expect(await readRecipientToken(madeBeforeKeyChange, keysAfterChange)).toBe(
+      "support@example.com",
+    );
+    const madeAfter = await createRecipientToken(
+      "support@example.com",
+      keysAfterChange,
+    );
+    expect(await readRecipientToken(madeAfter, currentKey)).toBe(
+      "support@example.com",
+    );
+  });
+
+  it("is rejected when made with a key that is no longer configured", async () => {
+    const token = await createRecipientToken("support@example.com", oldKey);
+
+    expect(await readRecipientToken(token, currentKey)).toBeNull();
+  });
+
+  it("is rejected when changed", async () => {
+    const token = await createRecipientToken("support@example.com", currentKey);
+    // Not the last character, whose lowest bits may be padding that decoding ignores.
+    const changed = token[20] === "A" ? "B" : "A";
+    const tampered = token.slice(0, 20) + changed + token.slice(21);
+
+    expect(await readRecipientToken(tampered, currentKey)).toBeNull();
+  });
+
+  it("is rejected when it is not a token", async () => {
+    expect(
+      await readRecipientToken("attacker@example.com", currentKey),
+    ).toBeNull();
+    expect(await readRecipientToken("abc", currentKey)).toBeNull();
+  });
+
+  it("can not be made without a key", async () => {
+    await expect(
+      createRecipientToken("support@example.com", " "),
+    ).rejects.toThrow();
+  });
+});

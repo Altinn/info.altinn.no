@@ -38,6 +38,14 @@ public class AffectedUrlResolver
     private static readonly string[] SubsidyOverviewUrls =
         ["/starte-og-drive/stotteordninger/", "/nn/starte-og-drive/stotteordningar/", "/en/start-and-run-business/support-schemes/"];
 
+    // Astro routes that render the contact forms, with the support address each one sends to.
+    public static readonly string[] ContactFormUrls =
+    [
+        "/hjelp/skriv-til-oss/altinn/", "/hjelp/skriv-til-oss/bedrift/",
+        "/nn/hjelp/skriv-til-oss/altinn/", "/nn/hjelp/skriv-til-oss/bedrift/",
+        "/en/help/write-to-us/altinn/", "/en/help/write-to-us/business/",
+    ];
+
     // CrossPagePurgeOnDirtyProperties lists the properties OTHER pages render about this type
     // (see astro-infoportal transformers). OrdinalIgnoreCase matches RuleMapAliasValidator.
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
@@ -201,6 +209,17 @@ public class AffectedUrlResolver
             StaticUrls = ["/", "/nn/", "/en/"],
             IncludeNearestAncestorOfType = "sectionPage",
             CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro", "lastChanged"],
+        },
+
+        // The contact form pages carry the support address of the contactFormBlocks in the contactFormPage,
+        // which can be blocks in the page or content nodes it references.
+        ["contactFormPage"] = new ContentTypeRule
+        {
+            StaticUrls = ContactFormUrls,
+        },
+        ["contactFormBlock"] = new ContentTypeRule
+        {
+            StaticUrls = ContactFormUrls,
         },
 
         // No gate — nearly every property feeds the archive + home renders.

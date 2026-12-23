@@ -70,6 +70,17 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
     }
 
+    [Theory]
+    [InlineData("contactFormPage")]
+    [InlineData("contactFormBlock")]
+    public void Changes_to_a_support_address_purge_the_contact_form_pages(string alias)
+    {
+        ContentTypeRule rule = AffectedUrlResolver.Rules[alias];
+
+        Assert.Equal(AffectedUrlResolver.ContactFormUrls, rule.StaticUrls);
+        Assert.Empty(rule.CrossPagePurgeOnDirtyProperties);
+    }
+
     private static HashSet<string> PropertiesOf(string alias)
     {
         HashSet<string> properties = new(StringComparer.Ordinal);

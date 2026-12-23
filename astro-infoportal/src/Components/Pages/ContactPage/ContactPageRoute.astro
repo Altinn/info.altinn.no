@@ -1,4 +1,5 @@
 ---
+import { env } from "cloudflare:workers";
 import AstroSiteLayout from "@layouts/AstroSiteLayout.astro";
 import { JSONTransformer } from "@transformers/JSONTransformer";
 import { getContactFormBlocks } from "@transformers/contactFormData";
@@ -8,6 +9,7 @@ import { resolvePickerUrl } from "@constants/startPageLinks";
 import { t, type Locale } from "@i18n/index";
 import { resolveEnvironment } from "@api/altinn/environments";
 import { fetchUmbracoStartPage } from "@api/umbraco/client";
+import { createRecipientToken } from "@services/ContactForm/recipientToken";
 import type { ContactPageVariant } from "./ContactPage.types";
 
 interface Props {
@@ -23,6 +25,22 @@ const contactFormBlock = (await getContactFormBlocks(locale)).find(
   (block) => block.startCompanyFormat === isBusiness,
 );
 
+const recipientToken = await tokenFor(contactFormBlock?.supportEmail);
+
+// The page still renders without a token: the form then fails to send only when it goes through Cloudflare.
+async function tokenFor(supportEmail: string | undefined): Promise<string> {
+  const keys = env.CONTACT_FORM_TOKEN_KEYS;
+  if (!supportEmail || !keys) {
+    return "";
+  }
+  try {
+    return await createRecipientToken(supportEmail, keys);
+  } catch (error) {
+    console.error(`[contactform] failed to create the recipient token: ${error}`);
+    return "";
+  }
+}
+
 const helpPage = startPageData?.properties?.helpPage;
 const helpPageItem = Array.isArray(helpPage) ? helpPage[0] : helpPage;
 const currentPath = contactPagePaths[locale][variant];
@@ -33,6 +51,7 @@ const contactPageData = {
   properties: {
     variant,
     schemaId: contactFormBlock?.schemaId ?? "",
+    recipientToken,
     showAttachment: !isBusiness,
     breadcrumb: {
       breadcrumbs: [

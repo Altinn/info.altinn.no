@@ -35,7 +35,8 @@ The storage format shared with `cache-infoportal` is described in [`src/keys.ts`
 ## Limitations
 
 - No alerting when `snapshot:current` gets old (for example after several failed nightly runs).
-- Search pages with a query, contact forms and login need the live site (see [`FALLBACK.md`](./FALLBACK.md)).
+- Search pages with a query and login need the live site, and so do contact forms where Astro does not send them
+  itself (see [`FALLBACK.md`](./FALLBACK.md)).
 - Old URLs that only exist in Umbraco's redirect tables are not in the snapshot.
 - Umbraco media is only captured when a page, CSS or JavaScript file links to it (in the size the page asks for).
 

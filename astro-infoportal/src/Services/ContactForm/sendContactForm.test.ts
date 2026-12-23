@@ -1,0 +1,212 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ContactFormEmail } from "./contactFormEmail";
+import { createRecipientToken } from "./recipientToken";
+import {
+  type ContactFormDependencies,
+  sendContactForm,
+} from "./sendContactForm";
+
+const tokenKeys = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+
+function validForm(overrides: Record<string, string | File> = {}): FormData {
+  const form = new FormData();
+  const fields: Record<string, string | File> = {
+    name: "Test Testesen",
+    email: "test@example.com",
+    phone: "12345678",
+    organizationNumber: "123456789",
+    subject: "Innboks",
+    message: "Jeg finner ikke <meldingen> min",
+    location: "",
+    ...overrides,
+  };
+  for (const [name, value] of Object.entries(fields)) form.append(name, value);
+  return form;
+}
+
+async function withToken(form: FormData, recipient = "support@example.com") {
+  form.append(
+    "recipientToken",
+    await createRecipientToken(recipient, tokenKeys),
+  );
+  return form;
+}
+
+function post(form: FormData, ip = "192.0.2.1"): Request {
+  return new Request("https://info.altinn.no/api/contactform/send", {
+    method: "POST",
+    body: form,
+    headers: { "cf-connecting-ip": ip },
+  });
+}
+
+function dependencies(overrides: Partial<ContactFormDependencies> = {}) {
+  const sent: ContactFormEmail[] = [];
+  const deps: ContactFormDependencies = {
+    email: {
+      send: vi.fn(async (message: ContactFormEmail) => {
+        sent.push(message);
+        return { messageId: "id-1" };
+      }),
+    },
+    tokenKeys,
+    fromAddress: "noreply@example.com",
+    ...overrides,
+  };
+  return { deps, sent };
+}
+
+describe("sendContactForm", () => {
+  it("sends the form to the recipient in the token, with replies going to the sender", async () => {
+    const { deps, sent } = dependencies();
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      from: "noreply@example.com",
+      to: "support@example.com",
+      replyTo: "test@example.com",
+      subject: "Innboks",
+    });
+    expect(sent[0].html).toContain(
+      "Spørsmål: Jeg finner ikke &lt;meldingen&gt; min<br/>",
+    );
+    expect(sent[0].html).toContain("Organisasjonsnummer: 123456789");
+    expect(sent[0].text).toContain("E-post: test@example.com");
+    expect(sent[0].attachments).toBeUndefined();
+  });
+
+  it("attaches the uploaded file with its own content type", async () => {
+    const { deps, sent } = dependencies();
+    const file = new File(["a,b"], "rapport.csv", { type: "text/csv" });
+
+    const response = await sendContactForm(
+      post(await withToken(validForm({ attachment: file }))),
+      deps,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sent[0].attachments).toEqual([
+      {
+        content: expect.any(ArrayBuffer),
+        filename: "rapport.csv",
+        type: "text/csv",
+        disposition: "attachment",
+      },
+    ]);
+    expect(new TextDecoder().decode(sent[0].attachments?.[0].content)).toBe(
+      "a,b",
+    );
+  });
+
+  it("sends nothing without a token, since anyone could then choose the recipient", async () => {
+    const { deps, sent } = dependencies();
+    const form = validForm({ recipientToken: "attacker@example.com" });
+
+    const response = await sendContactForm(post(form), deps);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing when no key is configured", async () => {
+    const { deps, sent } = dependencies({ tokenKeys: "" });
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(400);
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([
+    ["the honeypot is filled in", { location: "Oslo" }],
+    ["the name is too short", { name: "A" }],
+    ["the email is not an address", { email: "test" }],
+    ["the phone is not 8 digits", { phone: "1234" }],
+    [
+      "the organisation number is not 9 digits",
+      { organizationNumber: "12345" },
+    ],
+    ["the subject has a line break", { subject: "Hei\r\nBcc: x@example.com" }],
+    ["the message is empty", { message: "   " }],
+    [
+      "the file type is not allowed",
+      { attachment: new File(["x"], "program.exe") },
+    ],
+    [
+      "the file is larger than 15 MB",
+      {
+        attachment: new File(
+          [new Uint8Array(15 * 1024 * 1024 + 1)],
+          "stor.pdf",
+        ),
+      },
+    ],
+  ])("sends nothing when %s", async (_, overrides) => {
+    const { deps, sent } = dependencies();
+
+    const response = await sendContactForm(
+      post(await withToken(validForm(overrides))),
+      deps,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("accepts the form without the optional phone and organisation number", async () => {
+    const { deps, sent } = dependencies();
+
+    const response = await sendContactForm(
+      post(await withToken(validForm({ phone: "", organizationNumber: "" }))),
+      deps,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("sends nothing when the sender has posted too often, counted per IP address", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const { deps, sent } = dependencies({ rateLimiter: { limit } });
+
+    const response = await sendContactForm(
+      post(await withToken(validForm()), "198.51.100.7"),
+      deps,
+    );
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(limit).toHaveBeenCalledWith({ key: "198.51.100.7" });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("answers with an error the form shows when Email Service fails", async () => {
+    const failing = Object.assign(new Error("not onboarded"), {
+      code: "E_SENDER_DOMAIN_NOT_AVAILABLE",
+    });
+    const { deps } = dependencies({
+      email: { send: vi.fn().mockRejectedValue(failing) },
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ success: false });
+  });
+});

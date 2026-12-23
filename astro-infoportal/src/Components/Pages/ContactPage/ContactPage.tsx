@@ -25,6 +25,7 @@ const TextWithPhone = ({ text, phone }: { text: string; phone: string }) => {
 const ContactPage = ({
   variant,
   schemaId,
+  recipientToken,
   showAttachment,
   breadcrumb,
   texts,
@@ -74,6 +75,7 @@ const ContactPage = ({
           <ContactPageForm
             variant={variant}
             schemaId={schemaId}
+            recipientToken={recipientToken}
             showAttachment={showAttachment}
             texts={texts}
             onSent={() => setIsSent(true)}

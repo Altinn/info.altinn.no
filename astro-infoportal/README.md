@@ -93,3 +93,44 @@ To check that the new version is running, request a page with a cache buster and
 ```bash
 curl -s "https://info.altinn.no/?cb=$RANDOM" | grep -o "something-you-know-is-new"
 ```
+
+## Contact form
+
+The contact forms (`/hjelp/skriv-til-oss/altinn/` and `/hjelp/skriv-til-oss/bedrift/`, also in nn and en) post to
+`/api/contactform/send`. Where `SEND_CONTACT_FORM_VIA_CLOUDFLARE` is `"true"`, Astro sends the email itself with
+[Cloudflare Email Service](https://developers.cloudflare.com/email-service/), so the form works when Umbraco is down,
+also from the snapshot in fallback mode. Otherwise Astro passes the post on to Umbraco's `ContactForm`, as before.
+
+The support address comes from the `supportEmail` of the `contactFormBlock` in Umbraco. When Astro renders the page,
+it encrypts the address into a token in the page (`src/Services/ContactForm/recipientToken.ts`), and the endpoint
+sends only to the address in a valid token. So no one can use the endpoint to send to an address of their own, and
+the address is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock`
+is published, so a changed address reaches the page.
+
+The endpoint allows 5 posts a minute from one IP address (`CONTACT_FORM_RATE_LIMITER`) and checks the fields and the
+attachment with the same rules as the form.
+
+### Turn it on in an environment
+
+1. Onboard the sender domain of `CONTACT_FORM_FROM_ADDRESS` to Email Service in the Cloudflare account. If it changes,
+   change `allowed_sender_addresses` of `CONTACT_FORM_EMAIL` in `wrangler.jsonc` too.
+2. Add each support address as a
+   [verified destination address](https://developers.cloudflare.com/email-service/configuration/destination-addresses/).
+   Mail to verified addresses may be up to 25 MiB, which an attachment of 15 MB needs once it is base64 encoded, and
+   does not count toward the daily sending limit.
+3. Make a key and store it as a secret:
+
+   ```bash
+   openssl rand -base64 32 | pnpm wrangler secret put CONTACT_FORM_TOKEN_KEYS --env at22
+   ```
+
+4. Deploy, and wait until the contact pages carry a token. Pages cached before the secret existed have none, so purge
+   the six contact page URLs.
+5. Set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"true"` for the environment in `wrangler.jsonc`, deploy, and send a test
+   message from each form.
+
+To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
+until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.
+
+Locally, put `CONTACT_FORM_TOKEN_KEYS` in `.dev.vars`. `astro dev` does not deliver email: Wrangler's local simulator
+logs it instead.
