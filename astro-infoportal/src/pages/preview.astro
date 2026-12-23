@@ -8,27 +8,24 @@ import { buildMetadata } from '@constants/metadata';
 import { resolveEnvironment } from '@api/altinn/environments';
 import { isConstructorDeclaration } from 'typescript';
 import { responseSentSymbol } from 'astro/dist/core/constants';
+import { isWellFormedPreviewSecret, previewSecretMatches } from '@utils/previewSecret';
 
 const guid = Astro.url.searchParams.get("id");
 const locale = Astro.url.searchParams.get("locale");
+const secret = Astro.url.searchParams.get("secret");
 const altinnEndpoints = resolveEnvironment(Astro.url.hostname);
+
+if (!isWellFormedPreviewSecret(secret)) {
+  return new Response(null, { status: 404 });
+}
 
 const [pageResult] = await Promise.allSettled([
   fetchUmbracoContentById(guid, locale, true),
 ]);
 
-let umbracoPageData = pageResult.value;
+let umbracoPageData = pageResult.status === "fulfilled" ? pageResult.value : undefined;
 
-const secret = Astro.url.searchParams.get("secret");
-
-if (!secret) {
-  return new Response(null, { status: 404 });
-}
-
-const contentUpdatedFromUrl = Number(secret);
-const contentUpdatedFromApi = new Date(umbracoPageData.updateDate).getTime();
-
-if (Math.abs(contentUpdatedFromApi - contentUpdatedFromUrl) > 100) {
+if (!previewSecretMatches(secret, umbracoPageData?.updateDate)) {
   return new Response(null, { status: 404 });
 }
 
