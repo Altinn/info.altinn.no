@@ -29,6 +29,25 @@ UMBRACO_API_URL=http://localhost:43450/
 
 `.dev.vars` is git-ignored and overrides `vars` from `wrangler.jsonc` during local development only. Restart `pnpm dev` after changing it.
 
+### The start page in Workers KV
+
+The header, footer and banner of every page come from the Umbraco start page. The Worker keeps a copy of it per locale
+in the `GLOBAL_DATA_KV` namespace, refreshes a copy after an hour and serves an older copy when Umbraco cannot be
+reached. Wrangler creates the namespace on the first deploy of each environment.
+
+Umbraco deletes the copies with `DELETE /api/global-data` when the start page, or a node it picks such as the banner,
+is published. The call needs `Authorization: Bearer <token>`, where the token is the Worker secret
+`GLOBAL_DATA_PURGE_TOKEN` and the Key Vault secret `Cloudflare--GlobalDataPurgeToken` for Umbraco. Until the Worker
+has the secret, it keeps no copies and asks Umbraco on every render, as before.
+
+To turn it on in an environment, generate a token and:
+
+1. Add it to the environment's Key Vault as `Cloudflare--GlobalDataPurgeToken`, and restart Umbraco once the
+   `global-data` secret has synced.
+2. Set it on the Worker with `pnpm wrangler secret put GLOBAL_DATA_PURGE_TOKEN --env <env>`.
+
+Locally, `pnpm dev` simulates the namespace. To try it, set `GLOBAL_DATA_PURGE_TOKEN` in `.dev.vars`.
+
 ## Building for Production
 
 To create a production build and preview it locally:

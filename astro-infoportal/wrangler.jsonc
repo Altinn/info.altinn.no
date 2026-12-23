@@ -15,6 +15,10 @@
 		"binding": "ASSETS",
 		"directory": "./dist"
 	},
+	// Copies of the start page for the header, footer and banner (src/api/umbraco/startPageCache.ts). Without an id,
+	// Wrangler creates the namespace on the first deploy, as for Astro's SESSION. Bindings are not inherited, so each
+	// env repeats it.
+	"kv_namespaces": [{ "binding": "GLOBAL_DATA_KV" }],
 	"preview_urls": false,
 	"workers_dev": false,
 	"vars": {
@@ -29,6 +33,7 @@
 	"env": {
 		"prod": {
 			"name": "astro-infoportal-prod",
+			"kv_namespaces": [{ "binding": "GLOBAL_DATA_KV" }],
 			"vars": {
 				"UMBRACO_API_URL": "https://infoportal.prod.dis-core.altinn.cloud/",
 				"ELASTICSEARCH_URL": "https://infoportal-search-prod-adac85.es.germanywestcentral.azure.elastic.cloud",
@@ -41,6 +46,7 @@
 		},
 		"at22": {
 			"name": "astro-infoportal-at22",
+			"kv_namespaces": [{ "binding": "GLOBAL_DATA_KV" }],
 			"vars": {
 				"UMBRACO_API_URL": "https://infoportal.at22.dis-core.altinn.cloud/",
 				"ELASTICSEARCH_URL": "https://infoportal-search-at22-f6bd85.es.germanywestcentral.azure.elastic.cloud",
@@ -53,6 +59,7 @@
 		},
 		"at23": {
 			"name": "astro-infoportal-at23",
+			"kv_namespaces": [{ "binding": "GLOBAL_DATA_KV" }],
 			"vars": {
 				"UMBRACO_API_URL": "https://infoportal.at23.dis-core.altinn.cloud/",
 				"ELASTICSEARCH_URL": "https://infoportal-search-at22-f6bd85.es.germanywestcentral.azure.elastic.cloud",
@@ -65,6 +72,7 @@
 		},
 		"tt02": {
 			"name": "astro-infoportal-tt02",
+			"kv_namespaces": [{ "binding": "GLOBAL_DATA_KV" }],
 			"vars": {
 				"UMBRACO_API_URL": "https://infoportal.tt02.dis-core.altinn.cloud/",
 				"ELASTICSEARCH_URL": "https://infoportal-search-tt02-ec939c.es.germanywestcentral.azure.elastic.cloud",

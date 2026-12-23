@@ -7,3 +7,5 @@
  * Wired up as a vitest alias; see vitest.config.ts.
  */
 export const env: Record<string, string | undefined> = {};
+
+export function waitUntil(_work: Promise<unknown>): void {}

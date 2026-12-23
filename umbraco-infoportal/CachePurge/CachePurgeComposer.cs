@@ -19,6 +19,12 @@ public class CachePurgeComposer : IComposer
                 http.Timeout = TimeSpan.FromSeconds(opts.TimeoutSeconds);
             })
             .AddStandardResilienceHandler();
+        builder.Services
+            .AddHttpClient<IGlobalDataCachePurgeService, GlobalDataCachePurgeService>((sp, http) =>
+            {
+                http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<CloudflareOptions>>().Value.TimeoutSeconds);
+            })
+            .AddStandardResilienceHandler();
 
         builder.Services.AddSingleton<IContentChangeTracker, ContentChangeTracker>();
         builder.Services.AddScoped<ContentUrlResolver>();

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { getCachedStartPage } from "./startPageCache";
 
 export const UMBRACO_API_URL =
   env.UMBRACO_API_URL || "https://infoportal.at22.dis-core.altinn.cloud/";
@@ -424,6 +425,11 @@ export async function fetchUmbracoAncestors(path: string, culture?: string, isPr
 }
 
 export async function fetchUmbracoStartPage(locale?: string, isPreview?: boolean) {
+  if (isPreview) return fetchStartPageFromUmbraco(locale, isPreview);
+  return getCachedStartPage(locale ?? "nb", () => fetchStartPageFromUmbraco(locale));
+}
+
+async function fetchStartPageFromUmbraco(locale?: string, isPreview?: boolean) {
   const params = new URLSearchParams({
     filter: "contentType:startPage",
     take: "1",

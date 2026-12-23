@@ -18,6 +18,7 @@ public enum CachePurgeReason
 public class CachePurgeDispatcher
 {
     private static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
+    private const string StartPageAlias = "startPage";
 
     private readonly AffectedUrlResolver _resolver;
     private readonly EnvironmentResolver _envResolver;
@@ -44,11 +45,13 @@ public class CachePurgeDispatcher
         HashSet<string> urls = new(StringComparer.Ordinal);
         bool forcePurgeEverything = false;
         bool anyIndexable = false;
+        bool anyStartPage = false;
         List<int> contentIds = [];
 
         foreach (IContent content in entities.Where(IsOnSite))
         {
             contentIds.Add(content.Id);
+            if (content.ContentType.Alias.Equals(StartPageAlias, StringComparison.OrdinalIgnoreCase)) anyStartPage = true;
             if (ContentTextExtractor.IsIndexable(content.ContentType.Alias)) anyIndexable = true;
             try
             {
@@ -67,9 +70,15 @@ public class CachePurgeDispatcher
                 ? BuildSearchPrefixes()
                 : [];
 
-        if (urls.Count == 0 && !forcePurgeEverything && searchPrefixes.Length == 0) return;
+        if (urls.Count == 0 && !forcePurgeEverything && searchPrefixes.Length == 0 && !anyStartPage) return;
 
-        SchedulePurge(urls.ToArray(), forcePurgeEverything, searchPrefixes, contentIds.ToArray(), reason);
+        // The frontend's copy of the start page holds every start page property, not only those that escalate to
+        // purge_everything. A node without a URL, such as the banner it picks, escalates and so purges the copy too.
+        PurgeRequest request = new(urls.ToArray(), forcePurgeEverything, searchPrefixes, contentIds.ToArray(), reason)
+        {
+            PurgeGlobalData = anyStartPage,
+        };
+        SchedulePurge(request);
     }
 
     // Editor guides are read in the backoffice only. Without this they have no URL and no rule, which escalates to
@@ -78,7 +87,7 @@ public class CachePurgeDispatcher
 
     public void DispatchPurgeEverything(CachePurgeReason reason)
     {
-        SchedulePurge([], forcePurgeEverything: true, searchPrefixes: [], contentIds: [], reason);
+        SchedulePurge(new PurgeRequest([], ForcePurgeEverything: true, SearchPrefixes: [], ContentIds: [], reason));
     }
 
     private string[] BuildSearchPrefixes()
@@ -92,47 +101,84 @@ public class CachePurgeDispatcher
         return SearchPaths.Select(p => $"{uri.Authority}{p}").ToArray();
     }
 
-    private void SchedulePurge(string[] urls, bool forcePurgeEverything, string[] searchPrefixes, int[] contentIds, CachePurgeReason reason)
+    private void SchedulePurge(PurgeRequest request)
     {
-        int threshold = _options.CurrentValue.AffectedUrlThreshold;
+        CloudflareOptions opts = _options.CurrentValue;
+        bool purgeEverything = request.ForcePurgeEverything || request.Urls.Length > opts.AffectedUrlThreshold;
+        TimeSpan propagation = TimeSpan.FromSeconds(Math.Max(0, opts.GlobalDataPropagationSeconds));
 
         _ = Task.Run(async () =>
         {
             // Fresh scope — the notification-handling scope may be disposed by now.
             using IServiceScope scope = _scopeFactory.CreateScope();
-            ICloudflareCachePurgeService purge = scope.ServiceProvider.GetRequiredService<ICloudflareCachePurgeService>();
             ILogger<CachePurgeDispatcher> logger = scope.ServiceProvider.GetRequiredService<ILogger<CachePurgeDispatcher>>();
 
-            try
+            if (request.PurgeGlobalData || purgeEverything)
             {
-                if (forcePurgeEverything || urls.Length > threshold)
-                {
-                    logger.LogWarning(
-                        "Cache purge ({Reason}): purge_everything (force={Force}, threshold={Threshold}, {Count} collected URLs discarded)",
-                        reason, forcePurgeEverything, threshold, urls.Length);
-                    await purge.PurgeEverythingAsync();
-                }
-                else
-                {
-                    if (urls.Length > 0)
-                    {
-                        logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs", reason, urls.Length);
-                        await purge.PurgeUrlsAsync(urls);
-                    }
-                    if (searchPrefixes.Length > 0)
-                    {
-                        logger.LogInformation("Cache purge ({Reason}): purging {Count} search prefixes", reason, searchPrefixes.Length);
-                        await purge.PurgePrefixesAsync(searchPrefixes);
-                    }
-                }
+                IGlobalDataCachePurgeService globalData = scope.ServiceProvider.GetRequiredService<IGlobalDataCachePurgeService>();
+                if (await TryPurgeGlobalDataAsync(globalData, logger, request)) await Task.Delay(propagation);
             }
-            catch (Exception ex)
-            {
-                // SECURITY: log content IDs only, not URLs — they'd land in Loki and could leak draft slugs / future unlisted paths.
-                logger.LogError(ex,
-                    "Cloudflare cache purge failed ({Reason}): {Count} URLs, contentIds=[{Ids}]",
-                    reason, urls.Length, string.Join(",", contentIds));
-            }
+
+            ICloudflareCachePurgeService purge = scope.ServiceProvider.GetRequiredService<ICloudflareCachePurgeService>();
+            await PurgePagesAsync(purge, logger, request, purgeEverything, opts.AffectedUrlThreshold);
         });
+    }
+
+    private static async Task<bool> TryPurgeGlobalDataAsync(
+        IGlobalDataCachePurgeService globalData, ILogger logger, PurgeRequest request)
+    {
+        try
+        {
+            bool purged = await globalData.PurgeAsync();
+            if (purged) logger.LogInformation("Cache purge ({Reason}): purged the frontend's global data", request.Reason);
+            return purged;
+        }
+        catch (Exception ex)
+        {
+            // Pages are purged anyway. The frontend refreshes its copy within an hour.
+            logger.LogError(ex, "Global data purge failed ({Reason}): contentIds=[{Ids}]",
+                request.Reason, string.Join(",", request.ContentIds));
+            return false;
+        }
+    }
+
+    private static async Task PurgePagesAsync(
+        ICloudflareCachePurgeService purge, ILogger logger, PurgeRequest request, bool purgeEverything, int threshold)
+    {
+        string[] urls = request.Urls;
+        try
+        {
+            if (purgeEverything)
+            {
+                logger.LogWarning(
+                    "Cache purge ({Reason}): purge_everything (force={Force}, threshold={Threshold}, {Count} collected URLs discarded)",
+                    request.Reason, request.ForcePurgeEverything, threshold, urls.Length);
+                await purge.PurgeEverythingAsync();
+                return;
+            }
+            if (urls.Length > 0)
+            {
+                logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs", request.Reason, urls.Length);
+                await purge.PurgeUrlsAsync(urls);
+            }
+            if (request.SearchPrefixes.Length > 0)
+            {
+                logger.LogInformation("Cache purge ({Reason}): purging {Count} search prefixes", request.Reason, request.SearchPrefixes.Length);
+                await purge.PurgePrefixesAsync(request.SearchPrefixes);
+            }
+        }
+        catch (Exception ex)
+        {
+            // SECURITY: log content IDs only, not URLs — they'd land in Loki and could leak draft slugs / future unlisted paths.
+            logger.LogError(ex,
+                "Cloudflare cache purge failed ({Reason}): {Count} URLs, contentIds=[{Ids}]",
+                request.Reason, urls.Length, string.Join(",", request.ContentIds));
+        }
+    }
+
+    private sealed record PurgeRequest(
+        string[] Urls, bool ForcePurgeEverything, string[] SearchPrefixes, int[] ContentIds, CachePurgeReason Reason)
+    {
+        public bool PurgeGlobalData { get; init; }
     }
 }
