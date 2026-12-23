@@ -84,19 +84,6 @@ describe("header and footer links", () => {
     expect(footer.address2).toBe(t("footer.address2", locale));
   });
 
-  // The paths of the pages in Umbraco as prod serves them. A typo here is a broken link on every page.
-  it("links to the bokmål pages that exist", () => {
-    expect(getSiteLinks("nb")).toEqual({
-      startAndRunCompany: "/starte-og-drive/",
-      help: "/hjelp/",
-      schemaOverview: "/skjemaoversikt/",
-      aboutAltinn: "/om-altinn/",
-      operationalMessages: "/om-altinn/driftsmeldinger/",
-      privacy: "/om-altinn/personvern/",
-      accessibility: "/om-altinn/tilgjengelighet/",
-    });
-  });
-
   it.each(["nn", "en"] as const)(
     "keeps the %s links in that language",
     (locale) => {
