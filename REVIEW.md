@@ -9,7 +9,9 @@ A review should tell the author what must change before the pull request can mer
 reads and acts on every finding, so a finding that does not matter costs more than it gives.
 
 A review with no findings is a good result. When the change is ready, say so in a sentence. Don't lower the bar to
-have something to report, and don't search longer or wider because the first pass found nothing.
+have something to report. But before you conclude that nothing goes wrong, look for what does: for each input,
+setting and dependency the change adds or changes, what happens when it is missing, malformed, too large or fails.
+Check what the code does, not whether it matches what its description says it does.
 
 The same change reviewed twice should give the same findings. The bar below is meant to make that so: it depends on
 what the code does, not on how hard the reviewer looks.
@@ -88,6 +90,12 @@ These are the places where a mistake reaches users, and where it is hard to see 
   content, a change to that content must purge the page. A new such dependency in Astro needs a matching rule here.
 - **Astro transformers and Umbraco calls.** What the page shows when a call to Umbraco fails. An empty list that
   gets cached is worse than an error, because the error is not cached.
+- **Endpoints, forms and anything else that takes input from the public.** Each input that is missing, malformed,
+  too large or hostile, also when sent from a script rather than the browser. That a limit, such as a size or a rate
+  limit, applies before the work it is meant to save. That the client gets an answer it can handle when something
+  behind the endpoint fails, rather than a bare 500.
+- **Secrets, variables and bindings.** What a value of `0`, an empty value or a mistyped one does, and a key change
+  with one of several keys wrong. What happens when a binding or an outside service throws.
 - **`cms-infoportal`.** It keeps the Delivery API private. A change must not open a path, a header or a preview
   token to the public.
 - **Cloudflare Workflows.** Code outside `step.do()` runs again on every resume, so it must be deterministic. A step

@@ -21,15 +21,20 @@ the team's reviewers would otherwise find after it.
 1. **Start fresh reviewers.** A subagent, such as Claude Code's `general-purpose` agent, or on a harness without
    subagents a new session, such as `claude -p` or `codex exec`. Never review in the session that wrote the code. Give
    a reviewer none of your reasoning, your summary of the change or the findings you fixed: a reviewer handed a
-   conclusion tends to confirm it. The person's own words for the task are not your summary.
+   conclusion tends to confirm it. The person's own words for the task are not your summary. The pull request's
+   description and the commit messages are: a reviewer who reads that "the server checks match Umbraco's" checks
+   that they match, instead of looking for what breaks.
 2. **Brief each reviewer with only this:**
    - the worktree, the branch and the diff, as `git diff origin/main...HEAD`;
-   - what the change is for: the issue, or when there is none, the task as the person gave it, in their words, and
-     the pull request when there is one;
+   - what the change is for: the issue, or when there is none, the task as the person gave it, in their words;
+   - to review the code, and not to read the pull request's description or the commit messages;
    - to read `AGENTS.md` and `REVIEW.md` in full, and follow `REVIEW.md`: its bar for a finding, its severities, at
      most three Nits, and its format;
+   - to show a finding with a test or a command where it can, and to look for what goes wrong before it concludes
+     that nothing does;
    - to read only: no edits, commits, pushes or comments, no servers on the ports you use, such as Astro's `4321` and
-     Umbraco's `43450`, and to remove the build output it makes;
+     Umbraco's `43450`, to keep scratch files out of the worktree, since other reviewers work in it at the same time,
+     and to remove the build output it makes;
    - what you have declined, with the reason, so that it is not raised again, as `REVIEW.md` asks;
    - its scope, as below.
 3. **Choose the scope.** A change to one part, one of the folders in the table in `AGENTS.md`, gets one reviewer on
@@ -39,6 +44,18 @@ the team's reviewers would otherwise find after it.
    from other content gets a matching cache purge rule in `umbraco-infoportal/CachePurge`, what `cache-infoportal`
    and `snapshot-infoportal` keep at the edge and for how long, what `cms-infoportal` lets through, and the order of
    deploys.
+
+   When the change adds or changes code that takes input or depends on something that can fail, such as an endpoint,
+   a form, a secret or variable, a binding or an outside service, add in every round one reviewer who tries to break
+   it. Name the files, and ask, for each input and dependency, what happens when it is missing, empty, malformed,
+   huge, repeated, hostile or throws: each field and file, each variable and secret, also `0` and one of several
+   keys mistyped, each binding or service failing, the clock, and requests at the same time. Ask it to look for
+   errors the caller can't handle, limits that are used up without effect, memory or CPU that one request can
+   exhaust, injection, and where the browser and the server disagree.
+
+   When the harness has a review command of its own, such as Claude Code's `/code-review` with the branch or the pull
+   request, also run it in every round, alongside the reviewers. It works from another recipe and finds other things.
+   Check its findings like the others, and weigh them by `REVIEW.md`'s bar, not by the command's own.
 4. **Check each finding before you act on it,** as `REVIEW.md` asks of the reviewer: read the code it depends on, and
    run the test or the page that settles it. A reviewer can be wrong, and sounds as sure either way.
    - It holds: fix it at the root cause, with a test where `REVIEW.md` asks for one, and run the checks again.
