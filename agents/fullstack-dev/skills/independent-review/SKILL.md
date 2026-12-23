@@ -14,7 +14,7 @@ the team's reviewers would otherwise find after it.
 - When the checks `AGENTS.md` lists pass, before `gh pr create`.
 - Before you push fixes to an open pull request, such as answers to review comments.
 - For every change to code, config, the uSync document types or the agent definitions. A change to text only, such as
-  docs, gets one reviewer on the whole change.
+  docs, gets one reviewer on the whole change, and not the review command or the reviewer who tries to break it.
 
 ## A round
 
@@ -22,8 +22,8 @@ the team's reviewers would otherwise find after it.
    subagents a new session, such as `claude -p` or `codex exec`. Never review in the session that wrote the code. Give
    a reviewer none of your reasoning, your summary of the change or the findings you fixed: a reviewer handed a
    conclusion tends to confirm it. The person's own words for the task are not your summary. The pull request's
-   description and the commit messages are: a reviewer who reads first that "the server checks match Umbraco's"
-   checks that they match, instead of looking for what breaks.
+   description and the commit messages are, until the reviewer has formed its own view of the code: a reviewer who
+   reads first that "the server checks match Umbraco's" checks that they match, instead of looking for what breaks.
 2. **Brief each reviewer with only this:**
    - the worktree, the branch and the diff, as `git diff origin/main...HEAD`;
    - what the change is for: the issue, or when there is none, the task as the person gave it, in their words, and
@@ -35,8 +35,9 @@ the team's reviewers would otherwise find after it.
    - to show a finding with a test or a command where it can, and to look for what goes wrong before it concludes
      that nothing does;
    - to read only: no edits, commits, pushes or comments, no servers on the ports you use, such as Astro's `4321` and
-     Umbraco's `43450`, to keep scratch files out of the worktree, since other reviewers work in it at the same time,
-     and to remove the build output it makes;
+     Umbraco's `43450`, and to remove the build output it makes. Other reviewers work in the same worktree at the
+     same time, so also to keep scratch files out of it, not to install or restore packages in it, and not to copy
+     or link its `node_modules` into a copy, which breaks the worktree when the copy is deleted;
    - what you have declined, with the reason, so that it is not raised again, as `REVIEW.md` asks;
    - its scope, as below.
 3. **Choose the scope.** A change to one part, one of the folders in the table in `AGENTS.md`, gets one reviewer on
