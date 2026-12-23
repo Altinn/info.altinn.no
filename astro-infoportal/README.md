@@ -121,6 +121,29 @@ sending a flood of email:
 The Durable Object is why `wrangler.jsonc` sets `main` to `src/worker.ts`: the Worker's entry must export the class.
 Wrangler creates it on deploy, from `migrations`.
 
+### Rolling back past the Durable Object
+
+The first deploy with the `v1` migration creates `ContactFormQuota` in the environment, also while the flag is off.
+After that, Cloudflare refuses `wrangler rollback` to a version from before the migration, and a deploy of older code
+fails, because that code doesn't export the class. Rolling back between versions that have the same migrations works
+as usual.
+
+So when something else in a later change breaks, revert that change and keep `src/worker.ts`, `ContactFormQuota` and
+their configuration. To go back to code without the Durable Object, deploy that code with a `wrangler.jsonc` that:
+
+1. has no `durable_objects` binding, and
+2. keeps the `v1` migration and adds one that deletes the class, at the top level and in each env:
+
+   ```jsonc
+   "migrations": [
+     { "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] },
+     { "tag": "v2", "deleted_classes": ["ContactFormQuota"] }
+   ],
+   ```
+
+This deletes the hour's count, which is all the class stores. Adding the class again later needs a new tag, such as
+`v3` with `new_sqlite_classes`.
+
 ### Turn it on in an environment
 
 1. Onboard the sender domain of `CONTACT_FORM_FROM_ADDRESS` to Email Service in the Cloudflare account. If it changes,

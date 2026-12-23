@@ -13,6 +13,10 @@ import {
   ValidationMessage,
 } from "@digdir/designsystemet-react";
 import { UploadIcon, XMarkIcon } from "@navikt/aksel-icons";
+import {
+  ALLOWED_ATTACHMENT_EXTENSIONS,
+  findAttachmentProblem,
+} from "@services/ContactForm/attachmentRules";
 import { isEmailAddress } from "@services/ContactForm/emailAddress";
 import type React from "react";
 import { useRef, useState } from "react";
@@ -38,39 +42,6 @@ interface ContactPageFormProps {
   texts: ContactPageTexts;
   onSent: () => void;
 }
-
-const MAX_FILE_SIZE = 15 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = [
-  "bmp",
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "txt",
-  "log",
-  "csv",
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "ppt",
-  "pptx",
-  "pdf",
-  "odt",
-  "ods",
-  "odp",
-  "rtf",
-  "rar",
-  "zip",
-  "7z",
-  "gdoc",
-  "gsheet",
-  "gslide",
-  "htm",
-  "html",
-  "eml",
-  "msg",
-];
 
 const normalizePhone = (phone: string) =>
   phone.replace(/[\s-]/g, "").replace(/^(\+47|0047)/, "");
@@ -169,9 +140,9 @@ const ContactPageForm = ({
   };
 
   const validateFile = (file: File) => {
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (file.size > MAX_FILE_SIZE) return texts.attachmentSizeError;
-    if (!ALLOWED_EXTENSIONS.includes(extension))
+    const problem = findAttachmentProblem(file);
+    if (problem === "tooLarge") return texts.attachmentSizeError;
+    if (problem === "extensionNotAllowed")
       return texts.attachmentExtensionError;
     return undefined;
   };
@@ -397,7 +368,9 @@ const ContactPageForm = ({
             ref={fileInputRef}
             id={fieldIds.attachment}
             type="file"
-            accept={ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
+            accept={ALLOWED_ATTACHMENT_EXTENSIONS.map((ext) => `.${ext}`).join(
+              ",",
+            )}
             onChange={handleAttachmentChange}
           />
         </FileUpload>

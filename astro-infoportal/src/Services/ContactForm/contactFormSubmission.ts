@@ -1,3 +1,7 @@
+import {
+  ALLOWED_ATTACHMENT_EXTENSIONS,
+  findAttachmentProblem,
+} from "./attachmentRules";
 import { isEmailAddress } from "./emailAddress";
 
 export interface ContactFormFields {
@@ -19,42 +23,8 @@ export type ContactFormParseResult =
   | { ok: true; submission: ContactFormSubmission }
   | { ok: false; errorMessage: string };
 
-export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
-
 export const GENERIC_ERROR_MESSAGE =
   "Unable to send contact form. Please try again later.";
-
-const ALLOWED_EXTENSIONS = new Set([
-  "bmp",
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "txt",
-  "log",
-  "csv",
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "ppt",
-  "pptx",
-  "pdf",
-  "odt",
-  "ods",
-  "odp",
-  "rtf",
-  "rar",
-  "zip",
-  "7z",
-  "gdoc",
-  "gsheet",
-  "gslide",
-  "htm",
-  "html",
-  "eml",
-  "msg",
-]);
 
 /** Reads the posted form, with the same rules as the form itself checks before it sends. */
 export function parseContactForm(form: FormData): ContactFormParseResult {
@@ -111,13 +81,14 @@ function validateFields(form: FormData): string | null {
 }
 
 function validateAttachment(file: File): string | null {
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    return "File is too large. Maximum size is 15 MB";
+  switch (findAttachmentProblem(file)) {
+    case "tooLarge":
+      return "File is too large. Maximum size is 15 MB";
+    case "extensionNotAllowed":
+      return `Invalid file type. Allowed types: ${ALLOWED_ATTACHMENT_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}`;
+    default:
+      return null;
   }
-  if (!ALLOWED_EXTENSIONS.has(extensionOf(file.name))) {
-    return `Invalid file type. Allowed types: ${[...ALLOWED_EXTENSIONS].map((extension) => `.${extension}`).join(", ")}`;
-  }
-  return null;
 }
 
 function readFields(form: FormData): ContactFormFields {
@@ -134,11 +105,6 @@ function readFields(form: FormData): ContactFormFields {
 function text(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
-}
-
-function extensionOf(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
-  return dot === -1 ? "" : fileName.slice(dot + 1).toLowerCase();
 }
 
 function hasLineBreak(value: string): boolean {
