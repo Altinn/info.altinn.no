@@ -1,6 +1,6 @@
 ---
 
-import { fetchUmbracoContentById, fetchUmbracoStartPage } from '@api/umbraco/client';
+import { fetchUmbracoContentById } from '@api/umbraco/client';
 import AstroSiteLayout from '@layouts/AstroSiteLayout.astro';
 import { JSONTransformer } from '@transformers/JSONTransformer';
 import { getGlobalData } from '@constants/globalData';
@@ -13,12 +13,8 @@ const guid = Astro.url.searchParams.get("id");
 const locale = Astro.url.searchParams.get("locale");
 const altinnEndpoints = resolveEnvironment(Astro.url.hostname);
 
-const pagePromise = fetchUmbracoContentById(guid, locale, true);
-const startPagePromise = fetchUmbracoStartPage(locale);
-
-const [pageResult, startPageResult] = await Promise.allSettled([
-  pagePromise,
-  startPagePromise,
+const [pageResult] = await Promise.allSettled([
+  fetchUmbracoContentById(guid, locale, true),
 ]);
 
 let umbracoPageData = pageResult.value;
@@ -36,13 +32,9 @@ if (Math.abs(contentUpdatedFromApi - contentUpdatedFromUrl) > 100) {
   return new Response(null, { status: 404 });
 }
 
-const startPageData = startPageResult.status === 'fulfilled' ? startPageResult.value : null;
-
-
-let globalData: any = getGlobalData(locale, "/sok/", altinnEndpoints, umbracoPageData?.cultures, startPageData, umbracoPageData?.contentType, "/preview", locale);
+let globalData: any = getGlobalData(locale, "/sok/", altinnEndpoints, umbracoPageData?.cultures, umbracoPageData?.contentType, "/preview", locale);
 globalData = {
   ...globalData,
-  startPageData,
   query: null,
   referer: Astro.request.headers.get("referer") || undefined,
 };

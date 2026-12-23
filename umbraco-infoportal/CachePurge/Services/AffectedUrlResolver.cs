@@ -42,13 +42,9 @@ public class AffectedUrlResolver
     // (see astro-infoportal transformers). OrdinalIgnoreCase matches RuleMapAliasValidator.
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
     {
-        // The banner renders on every page → whole-site purge. The header and footer take their links and the address
-        // from the frontend's code. Fields the front page itself shows, such as schemaReference and startAndRunCompany,
-        // purge its own URLs like any other page.
-        ["startPage"] = new ContentTypeRule
-        {
-            ForcePurgeEverythingOnDirtyProperties = ["banner"],
-        },
+        // Banner nodes no longer render: the banner is in the frontend's code. Without a rule, a node with no URL
+        // escalates to purge_everything.
+        ["banner"] = new ContentTypeRule(),
 
         // Drilldown pickers drive the sidebar on every help page → enumerate the help subtree.
         ["helpStartPage"] = new ContentTypeRule

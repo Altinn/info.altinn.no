@@ -29,6 +29,12 @@ UMBRACO_API_URL=http://localhost:43450/
 
 `.dev.vars` is git-ignored and overrides `vars` from `wrangler.jsonc` during local development only. Restart `pnpm dev` after changing it.
 
+### The banner and the header and footer links
+
+The banner at the top of every page is in `src/Constants/banner.ts`, and the header and footer links in
+`src/Constants/siteLinks.ts`. Change them with a pull request. Pages already in the Cloudflare cache show the old
+banner until the cache is purged or expires, which takes up to a day.
+
 ## Building for Production
 
 To create a production build and preview it locally:

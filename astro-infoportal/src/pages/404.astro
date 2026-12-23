@@ -1,6 +1,6 @@
 ---
 
-import { fetchUmbracoErrorPage, fetchUmbracoStartPage } from '@api/umbraco/client';
+import { fetchUmbracoErrorPage } from '@api/umbraco/client';
 import AstroSiteLayout from '@layouts/AstroSiteLayout.astro';
 import { JSONTransformer } from '@transformers/JSONTransformer';
 import { getGlobalData } from '@constants/globalData';
@@ -12,13 +12,7 @@ import type { Locale } from '@i18n/index';
 const locale = (Astro.currentLocale || "nb") as Locale;
 const altinnEndpoints = resolveEnvironment(Astro.url.hostname);
 
-const [errorPageResult, startPageResult] = await Promise.allSettled([
-  fetchUmbracoErrorPage(locale),
-  fetchUmbracoStartPage(locale),
-]);
-
-const umbracoPageData = errorPageResult.status === 'fulfilled' ? errorPageResult.value : null;
-const startPageData = startPageResult.status === 'fulfilled' ? startPageResult.value : null;
+const umbracoPageData = await fetchUmbracoErrorPage(locale).catch(() => null);
 
 // Use the effective content language for <html lang> (an NB-only error page
 // served at /en/ falls back to nb content), not the URL locale (issue #494).
@@ -30,7 +24,6 @@ const globalData: any = getGlobalData(
   "/sok/",
   altinnEndpoints,
   umbracoPageData?.cultures,
-  startPageData,
   umbracoPageData?.contentType,
   // currentPath stays unset, as before — it only drives the language-switcher
   // targets, which should keep leading out of the error page. contentLocale is
