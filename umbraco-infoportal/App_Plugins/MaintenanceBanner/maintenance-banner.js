@@ -37,8 +37,9 @@ class MaintenanceBannerElement extends HTMLElement {
                     animation: maintenancePulse 2s infinite;
                 }
             </style>
-            <uui-tag id="maintenance-box" color="warning">${message}</uui-tag>
+            <uui-tag id="maintenance-box" color="warning"></uui-tag>
         `;
+        this.querySelector("#maintenance-box").textContent = message;
     }
 
     async getMessage() {
