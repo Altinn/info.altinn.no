@@ -8,24 +8,17 @@ describe("buildBanner", () => {
     expect(buildBanner("nb", null)).toBeNull();
   });
 
-  it("takes the message and badge from the page's language", () => {
-    expect(buildBanner("nn", { colorTheme: "info", showBadge: true })).toEqual({
+  it("takes the message from the page's language", () => {
+    expect(buildBanner("nn", { colorTheme: "info" })).toEqual({
       message: {
         items: [{ componentName: "RichText", html: nn["banner.message"] }],
         componentName: "RichTextArea",
       },
       isActive: true,
-      badgeText: nn["banner.badge"],
       variant: "strong",
       colorTheme: "info",
       componentName: "BannerBlock",
     });
-  });
-
-  it("leaves the badge out unless it is turned on", () => {
-    expect(
-      buildBanner("en", { colorTheme: "warning", showBadge: false })?.badgeText,
-    ).toBe("");
   });
 });
 
