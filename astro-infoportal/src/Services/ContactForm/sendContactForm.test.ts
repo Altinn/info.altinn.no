@@ -112,7 +112,10 @@ describe("sendContactForm", () => {
     const request = new Request("https://info.altinn.no/api/contactform/send", {
       method: "POST",
       body: "x",
-      headers: { "content-length": String(20 * 1024 * 1024) },
+      headers: {
+        "content-length": String(20 * 1024 * 1024),
+        "content-type": "multipart/form-data; boundary=x",
+      },
     });
 
     const response = await sendContactForm(request, deps);
@@ -164,6 +167,7 @@ describe("sendContactForm", () => {
     const request = new Request("https://info.altinn.no/api/contactform/send", {
       method: "POST",
       body,
+      headers: { "content-type": "multipart/form-data; boundary=x" },
       // @ts-expect-error Node needs duplex for a streamed body.
       duplex: "half",
     });

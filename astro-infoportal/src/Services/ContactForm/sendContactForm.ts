@@ -1,4 +1,3 @@
-import { MAX_ATTACHMENT_BYTES } from "./attachmentRules";
 import {
   buildContactFormEmail,
   type ContactFormEmail,
@@ -9,6 +8,7 @@ import {
   GENERIC_ERROR_MESSAGE,
   parseContactForm,
 } from "./contactFormSubmission";
+import { readPostedForm } from "./postedForm";
 import { type RecipientToken, readRecipientToken } from "./recipientToken";
 
 export interface EmailSender {
@@ -34,9 +34,6 @@ export interface ContactFormDependencies {
   fromAddress: string;
 }
 
-// Room for the text fields and the multipart framing around the largest attachment allowed.
-const MAX_BODY_BYTES = MAX_ATTACHMENT_BYTES + 1024 * 1024;
-
 // Allows for a server clock that is a little behind the one that made the token.
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -53,13 +50,15 @@ export async function sendContactForm(
     return failure(429, GENERIC_ERROR_MESSAGE);
   }
 
-  const form = await readForm(request);
-  if (!form) {
-    console.warn("[contactform] rejected: body too large");
-    return failure(413, ATTACHMENT_TOO_LARGE_MESSAGE);
+  const posted = await readPostedForm(request);
+  if (!posted.ok) {
+    console.warn(`[contactform] rejected: ${posted.reason}`);
+    return posted.reason === "tooLarge"
+      ? failure(413, ATTACHMENT_TOO_LARGE_MESSAGE)
+      : failure(400, GENERIC_ERROR_MESSAGE);
   }
 
-  const parsed = parseContactForm(form);
+  const parsed = parseContactForm(posted.form);
   if (!parsed.ok) {
     console.warn(`[contactform] rejected: ${parsed.errorMessage}`);
     return failure(400, parsed.errorMessage);
@@ -138,49 +137,6 @@ async function takeFromQuota(quota: EmailQuota): Promise<boolean> {
     );
     return false;
   }
-}
-
-/** The posted form, or null when the body is larger than any valid post, which is not read into memory. */
-async function readForm(request: Request): Promise<FormData | null> {
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
-    return null;
-  }
-  // A body without Content-Length, or with a false one, is counted as formData() reads it.
-  let tooLarge = false;
-  const body = request.body?.pipeThrough(
-    byteLimit(MAX_BODY_BYTES, () => {
-      tooLarge = true;
-    }),
-  );
-  try {
-    return await new Response(body ?? null, {
-      headers: { "content-type": request.headers.get("content-type") ?? "" },
-    }).formData();
-  } catch (error) {
-    if (tooLarge) {
-      return null;
-    }
-    console.warn(`[contactform] could not read the posted form: ${error}`);
-    return new FormData();
-  }
-}
-
-function byteLimit(
-  limit: number,
-  onExceeded: () => void,
-): TransformStream<Uint8Array, Uint8Array> {
-  let size = 0;
-  return new TransformStream({
-    transform(chunk, controller) {
-      size += chunk.byteLength;
-      if (size > limit) {
-        onExceeded();
-        controller.error(new Error("The body is larger than any valid post."));
-        return;
-      }
-      controller.enqueue(chunk);
-    },
-  });
 }
 
 async function readRecipient(

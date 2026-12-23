@@ -177,7 +177,9 @@ This deletes the hour's count, which is all the class stores. Adding the class a
 4. Deploy, and wait until the contact pages carry a token. Pages cached before the secret existed have none, so purge
    the six contact page URLs.
 5. Set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"true"` for the environment in `wrangler.jsonc`, deploy, and send a test
-   message from each form.
+   message from each form. Send one with an attachment of close to 15 MB too, and check that it arrives and that the
+   Worker's logs show no memory error: an isolate has 128 MB, and the attachment is in memory more than once while the
+   email is sent.
 
 To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
 until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.
