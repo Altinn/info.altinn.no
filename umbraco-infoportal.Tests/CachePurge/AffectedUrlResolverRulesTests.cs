@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Infoportal.Cms.CachePurge.Services;
 
@@ -49,6 +50,34 @@ public class AffectedUrlResolverRulesTests
         }
     }
 
+    // Umbraco tracks no reference from the pages that show a node the frontend reads by type, so without a rule
+    // publishing it purges nothing when it has no URL of its own.
+    public static TheoryData<string> TypesTheFrontendReadsByType => new(LoadTypesTheFrontendReadsByType());
+
+    [Theory]
+    [MemberData(nameof(TypesTheFrontendReadsByType))]
+    public void Types_the_frontend_reads_by_type_have_a_rule(string alias)
+    {
+        Assert.True(AffectedUrlResolver.Rules.ContainsKey(alias), $"No cache-purge rule for '{alias}'");
+    }
+
+    [Theory]
+    [MemberData(nameof(BlockFolderTypes))]
+    public void Block_folder_types_exist(string alias)
+    {
+        Assert.True(ContentTypes.Value.ContainsKey(alias), $"No content type '{alias}' in uSync");
+    }
+
+    public static TheoryData<string> BlockFolderTypes => new(SharedBlockUsageResolver.BlockFolderTypes);
+
+    [Theory]
+    [InlineData("banner")]
+    [InlineData("consentBanner")]
+    public void Banners_every_page_shows_purge_the_whole_site(string alias)
+    {
+        Assert.True(AffectedUrlResolver.Rules[alias].ForcePurgeEverything);
+    }
+
     // The banner renders on every page, and nothing else purges those pages when it changes.
     [Fact]
     public void A_banner_change_on_the_start_page_purges_the_whole_site()
@@ -75,6 +104,20 @@ public class AffectedUrlResolverRulesTests
     public void Counties_and_municipalities_purge_the_schema_page_with_the_search(string alias)
     {
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
+    }
+
+    private static SortedSet<string> LoadTypesTheFrontendReadsByType()
+    {
+        string source = Path.Combine(RepositoryDirectory(), "astro-infoportal", "src");
+        Regex filter = new(@"[""'`]contentType:([A-Za-z0-9]+)", RegexOptions.Compiled);
+
+        IEnumerable<string> files = Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".ts" or ".tsx" or ".astro")
+            .Where(file => !file.Contains(".test.", StringComparison.Ordinal));
+
+        return new SortedSet<string>(files
+            .SelectMany(file => filter.Matches(File.ReadAllText(file)))
+            .Select(match => match.Groups[1].Value), StringComparer.Ordinal);
     }
 
     private static HashSet<string> PropertiesOf(string alias)
@@ -116,14 +159,16 @@ public class AffectedUrlResolverRulesTests
         return types;
     }
 
-    private static string ContentTypesDirectory()
+    private static string ContentTypesDirectory() =>
+        Path.Combine(RepositoryDirectory(), "umbraco-infoportal", "uSync", "v18", "ContentTypes");
+
+    private static string RepositoryDirectory()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            string path = Path.Combine(directory.FullName, "umbraco-infoportal", "uSync", "v18", "ContentTypes");
-            if (Directory.Exists(path))
+            if (Directory.Exists(Path.Combine(directory.FullName, "umbraco-infoportal", "uSync", "v18", "ContentTypes")))
             {
-                return path;
+                return directory.FullName;
             }
         }
 

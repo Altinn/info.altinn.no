@@ -22,6 +22,7 @@ public class CachePurgeComposer : IComposer
 
         builder.Services.AddSingleton<IContentChangeTracker, ContentChangeTracker>();
         builder.Services.AddScoped<ContentUrlResolver>();
+        builder.Services.AddScoped<SharedBlockUsageResolver>();
         builder.Services.AddScoped<AffectedUrlResolver>();
         builder.Services.AddScoped<CachePurgeDispatcher>();
 

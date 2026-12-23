@@ -49,6 +49,28 @@ public class AffectedUrlResolver
         {
             ForcePurgeEverythingOnDirtyProperties = ["banner"],
         },
+        // Every page shows the banner the start page picks and the consent banner. As shared blocks they would purge
+        // only the start page, which picks them.
+        ["banner"] = new ContentTypeRule { ForcePurgeEverything = true },
+        ["consentBanner"] = new ContentTypeRule { ForcePurgeEverything = true },
+
+        // The frontend reads these by type, so no reference tells which pages show them, and the URL Umbraco gives
+        // them is not one the frontend serves.
+        ["seoConfigurationPage"] = new ContentTypeRule
+        {
+            StaticUrls = ["/robots.txt", "/llms.txt", "/.well-known/security.txt"],
+        },
+        ["contactFormPage"] = new ContentTypeRule
+        {
+            StaticUrls =
+            [
+                "/hjelp/skriv-til-oss/altinn/", "/hjelp/skriv-til-oss/bedrift/",
+                "/nn/hjelp/skriv-til-oss/altinn/", "/nn/hjelp/skriv-til-oss/bedrift/",
+                "/en/help/write-to-us/altinn/", "/en/help/write-to-us/business/",
+            ],
+        },
+        // The edge cache keeps only responses with status 200, and the error page is served with 404.
+        ["error404Page"] = new ContentTypeRule(),
 
         // Drilldown pickers drive the sidebar on every help page → enumerate the help subtree.
         ["helpStartPage"] = new ContentTypeRule
@@ -202,6 +224,7 @@ public class AffectedUrlResolver
     };
 
     private readonly ContentUrlResolver _urlResolver;
+    private readonly SharedBlockUsageResolver _sharedBlocks;
     private readonly IContentService _contentService;
     private readonly IContentChangeTracker _changeTracker;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
@@ -209,12 +232,14 @@ public class AffectedUrlResolver
 
     public AffectedUrlResolver(
         ContentUrlResolver urlResolver,
+        SharedBlockUsageResolver sharedBlocks,
         IContentService contentService,
         IContentChangeTracker changeTracker,
         IOptionsMonitor<CloudflareOptions> options,
         ILogger<AffectedUrlResolver> logger)
     {
         _urlResolver = urlResolver;
+        _sharedBlocks = sharedBlocks;
         _contentService = contentService;
         _changeTracker = changeTracker;
         _options = options;
@@ -249,6 +274,12 @@ public class AffectedUrlResolver
 
         bool ruleApplied = ApplyRules(content, urls, reason);
 
+        if (!ruleApplied && _sharedBlocks.IsSharedBlock(content))
+        {
+            return ResolvePagesShowingSharedBlock(content, urls);
+        }
+
+        // An unpublished page is gone from the published cache before this runs, so its URL is unknown.
         if (urls.Count == 0 && !ruleApplied)
         {
             _logger.LogInformation(
@@ -257,9 +288,26 @@ public class AffectedUrlResolver
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);
         }
 
-        bool exceedsThreshold = urls.Count > _options.CurrentValue.AffectedUrlThreshold;
-        return new AffectedUrlSet(urls, ForcePurgeEverything: exceedsThreshold);
+        return WithinThreshold(urls);
     }
+
+    private AffectedUrlSet ResolvePagesShowingSharedBlock(IContent block, HashSet<string> urls)
+    {
+        IReadOnlyCollection<string>? pageUrls = _sharedBlocks.GetUrlsOfPagesShowing(block);
+        if (pageUrls is null)
+        {
+            return new AffectedUrlSet(urls, ForcePurgeEverything: true);
+        }
+
+        _logger.LogInformation(
+            "Shared block {ContentId} ({Alias}) — purging {Count} URLs of the pages that show it",
+            block.Id, block.ContentType.Alias, pageUrls.Count);
+        urls.UnionWith(pageUrls);
+        return WithinThreshold(urls);
+    }
+
+    private AffectedUrlSet WithinThreshold(IReadOnlyCollection<string> urls) =>
+        new(urls, ForcePurgeEverything: urls.Count > _options.CurrentValue.AffectedUrlThreshold);
 
     // Returns true if a rule matched (regardless of whether it added URLs).
     private bool ApplyRules(IContent content, HashSet<string> urls, CachePurgeReason reason)
