@@ -52,9 +52,9 @@ the team's reviewers would otherwise find after it.
    deploys.
 
    **Add a reviewer who tries to break the change** in every round, when the change adds or changes code that takes
-   input or depends on something that can fail. Examples are an endpoint, a form, a secret, a variable, a binding or an outside service.
-   Name the files. Ask it to try each input and dependency when it is missing, empty, malformed, huge, repeated or
-   hostile, or when it throws an error. That includes:
+   input or depends on something that can fail. Examples are an endpoint, a form, a secret, a variable, a binding or an
+   outside service. Name the files. Ask it to try each input and dependency when it is missing, empty, malformed, huge,
+   repeated or hostile, or when it throws an error. That includes:
    - each field and file;
    - each variable and secret, also the value `0`, and one empty or mistyped key in a list of keys;
    - each binding or service failing;
