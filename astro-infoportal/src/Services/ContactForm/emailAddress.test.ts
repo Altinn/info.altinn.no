@@ -19,6 +19,11 @@ describe("isEmailAddress", () => {
     '"a"@x.no',
     "a b@x.no",
     "a@x.no\r\nBcc: b@x.no",
+    "a@b..no",
+    ".a@x.no",
+    "a.@x.no",
+    "a..b@x.no",
+    "a@.x.no",
   ])("rejects %j", (value) => {
     expect(isEmailAddress(value)).toBe(false);
   });

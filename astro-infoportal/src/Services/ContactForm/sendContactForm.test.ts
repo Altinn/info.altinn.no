@@ -89,6 +89,68 @@ describe("sendContactForm", () => {
     expect(sent[0].attachments).toBeUndefined();
   });
 
+  it("keeps control characters and quotes out of the file name, and an odd type out of the email", async () => {
+    const { deps, sent } = dependencies();
+    const file = new File(["x"], 'a"b\r\nX-Evil: 1.pdf', {
+      type: "text/html; charset=x",
+    });
+
+    await sendContactForm(
+      post(await withToken(validForm({ attachment: file }))),
+      deps,
+    );
+
+    expect(sent[0].attachments?.[0]).toMatchObject({
+      filename: "a_b__X-Evil: 1.pdf",
+      type: "application/octet-stream",
+    });
+  });
+
+  it("refuses a body larger than any valid post without reading it", async () => {
+    const { deps, sent } = dependencies();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const request = new Request("https://info.altinn.no/api/contactform/send", {
+      method: "POST",
+      body: "x",
+      headers: { "content-length": String(20 * 1024 * 1024) },
+    });
+
+    const response = await sendContactForm(request, deps);
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      success: false,
+      errorMessage: "File is too large. Maximum size is 15 MB",
+    });
+    expect(request.bodyUsed).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("stops reading a body without Content-Length once it passes the limit", async () => {
+    const { deps, sent } = dependencies();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const chunk = new Uint8Array(1024 * 1024);
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(chunk);
+      },
+    });
+    const request = new Request("https://info.altinn.no/api/contactform/send", {
+      method: "POST",
+      body,
+      // @ts-expect-error Node needs duplex for a streamed body.
+      duplex: "half",
+    });
+
+    const response = await sendContactForm(request, deps);
+
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(20);
+    expect(sent).toHaveLength(0);
+  });
+
   it("attaches the uploaded file with its own content type", async () => {
     const { deps, sent } = dependencies();
     const file = new File(["a,b"], "rapport.csv", { type: "text/csv" });
@@ -267,6 +329,26 @@ describe("sendContactForm", () => {
 
     expect(response.status).toBe(200);
     expect(sent).toHaveLength(1);
+  });
+
+  it("still sends, and logs, when the rate limiter fails", async () => {
+    const limit = vi.fn(async () => {
+      throw new Error("binding unavailable");
+    });
+    const { deps, sent } = dependencies({ rateLimiter: { limit } });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("failed to check the rate limit"),
+    );
+    error.mockRestore();
   });
 
   it("sends nothing when the sender has posted too often, counted per IP address", async () => {

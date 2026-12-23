@@ -1,8 +1,10 @@
+import { MAX_ATTACHMENT_BYTES } from "./attachmentRules";
 import {
   buildContactFormEmail,
   type ContactFormEmail,
 } from "./contactFormEmail";
 import {
+  ATTACHMENT_TOO_LARGE_MESSAGE,
   type ContactFormSubmission,
   GENERIC_ERROR_MESSAGE,
   parseContactForm,
@@ -32,6 +34,9 @@ export interface ContactFormDependencies {
   fromAddress: string;
 }
 
+// Room for the text fields and the multipart framing around the largest attachment allowed.
+const MAX_BODY_BYTES = MAX_ATTACHMENT_BYTES + 1024 * 1024;
+
 // Allows for a server clock that is a little behind the one that made the token.
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -48,7 +53,13 @@ export async function sendContactForm(
     return failure(429, GENERIC_ERROR_MESSAGE);
   }
 
-  const parsed = parseContactForm(await readForm(request));
+  const form = await readForm(request);
+  if (!form) {
+    console.warn("[contactform] rejected: body too large");
+    return failure(413, ATTACHMENT_TOO_LARGE_MESSAGE);
+  }
+
+  const parsed = parseContactForm(form);
   if (!parsed.ok) {
     console.warn(`[contactform] rejected: ${parsed.errorMessage}`);
     return failure(400, parsed.errorMessage);
@@ -108,8 +119,14 @@ async function isWithinRateLimit(
     return true;
   }
   const key = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const { success } = await rateLimiter.limit({ key });
-  return success;
+  try {
+    const { success } = await rateLimiter.limit({ key });
+    return success;
+  } catch (error) {
+    // The hourly limit still caps what is sent, so a failing rate limiter doesn't stop the form.
+    console.error(`[contactform] failed to check the rate limit: ${error}`);
+    return true;
+  }
 }
 
 async function takeFromQuota(quota: EmailQuota): Promise<boolean> {
@@ -123,11 +140,43 @@ async function takeFromQuota(quota: EmailQuota): Promise<boolean> {
   }
 }
 
-async function readForm(request: Request): Promise<FormData> {
+/** The posted form, or null when the body is larger than any valid post, which is not read into memory. */
+async function readForm(request: Request): Promise<FormData | null> {
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+    return null;
+  }
+  const body = await readBody(request, MAX_BODY_BYTES);
+  if (!body) {
+    return null;
+  }
   try {
-    return await request.formData();
+    return await new Response(body, {
+      headers: { "content-type": request.headers.get("content-type") ?? "" },
+    }).formData();
   } catch {
     return new FormData();
+  }
+}
+
+// A body without Content-Length, or with a false one, is read only up to the limit.
+async function readBody(request: Request, limit: number): Promise<Blob | null> {
+  if (!request.body) {
+    return new Blob();
+  }
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return new Blob(chunks);
+    }
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
   }
 }
 
@@ -138,12 +187,7 @@ async function readRecipient(
   if (!token || !keys) {
     return null;
   }
-  try {
-    return await readRecipientToken(token, keys);
-  } catch (error) {
-    console.error(`[contactform] failed to read the token keys: ${error}`);
-    return null;
-  }
+  return readRecipientToken(token, keys);
 }
 
 function isFresh({ issuedAt }: RecipientToken, maxAgeMs: number): boolean {
@@ -157,11 +201,16 @@ async function toAttachment(file: File | undefined) {
   }
   return {
     content: await file.arrayBuffer(),
-    filename: file.name,
-    type: file.type || "application/octet-stream",
+    filename: file.name.replace(/[\p{Cc}"\\]/gu, "_"),
+    type: MIME_TYPE_PATTERN.test(file.type)
+      ? file.type
+      : "application/octet-stream",
     disposition: "attachment" as const,
   };
 }
+
+// The name and type come from the sender's browser, so only a plain type/subtype goes into the email's headers.
+const MIME_TYPE_PATTERN = /^[\w.+-]+\/[\w.+-]+$/;
 
 function failure(status: number, errorMessage: string): Response {
   return Response.json({ success: false, errorMessage }, { status });

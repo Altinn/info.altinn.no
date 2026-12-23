@@ -26,6 +26,9 @@ export type ContactFormParseResult =
 export const GENERIC_ERROR_MESSAGE =
   "Unable to send contact form. Please try again later.";
 
+export const ATTACHMENT_TOO_LARGE_MESSAGE =
+  "File is too large. Maximum size is 15 MB";
+
 /** Reads the posted form, with the same rules as the form itself checks before it sends. */
 export function parseContactForm(form: FormData): ContactFormParseResult {
   if (text(form, "location").trim()) {
@@ -83,7 +86,7 @@ function validateFields(form: FormData): string | null {
 function validateAttachment(file: File): string | null {
   switch (findAttachmentProblem(file)) {
     case "tooLarge":
-      return "File is too large. Maximum size is 15 MB";
+      return ATTACHMENT_TOO_LARGE_MESSAGE;
     case "extensionNotAllowed":
       return `Invalid file type. Allowed types: ${ALLOWED_ATTACHMENT_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}`;
     default:

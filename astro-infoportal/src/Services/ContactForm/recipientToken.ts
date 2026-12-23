@@ -32,7 +32,7 @@ export async function createRecipientToken(
   }
   const [key] = await importKeys(keys);
   if (!key) {
-    throw new Error("No contact form token key is configured.");
+    throw new Error("The first contact form token key is missing or unusable.");
   }
 
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
@@ -48,8 +48,8 @@ export async function createRecipientToken(
 }
 
 /**
- * The recipient in the token and when the token was made, or null when no configured key made it or it has been
- * changed. Throws when a configured key is not a base64 AES key.
+ * The recipient in the token and when the token was made, or null when no usable configured key made it or it has
+ * been changed.
  */
 export async function readRecipientToken(
   token: string,
@@ -61,6 +61,9 @@ export async function readRecipientToken(
   }
 
   for (const key of await importKeys(keys)) {
+    if (!key) {
+      continue;
+    }
     const payload = await decrypt(bytes, key);
     if (payload !== null) {
       return toRecipientToken(payload);
@@ -101,23 +104,34 @@ function toRecipientToken(payload: string): RecipientToken | null {
   }
 }
 
-function importKeys(keys: string): Promise<CryptoKey[]> {
+// A key that can't be used is logged and left out, so a mistyped old key during a key change doesn't stop the others.
+function importKeys(keys: string): Promise<(CryptoKey | null)[]> {
   const rawKeys = keys
     .split(",")
     .map((key) => key.trim())
     .filter(Boolean);
 
-  return Promise.all(
-    rawKeys.map((key) =>
-      crypto.subtle.importKey(
-        "raw",
-        fromBase64(key),
-        { name: "AES-GCM" },
-        false,
-        ["encrypt", "decrypt"],
-      ),
-    ),
-  );
+  return Promise.all(rawKeys.map(importKey));
+}
+
+async function importKey(
+  rawKey: string,
+  index: number,
+): Promise<CryptoKey | null> {
+  try {
+    return await crypto.subtle.importKey(
+      "raw",
+      fromBase64(rawKey),
+      { name: "AES-GCM" },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  } catch (error) {
+    console.error(
+      `[contactform] token key ${index + 1} is not a base64 AES key: ${error}`,
+    );
+    return null;
+  }
 }
 
 function concat(first: Uint8Array, second: Uint8Array): Uint8Array {

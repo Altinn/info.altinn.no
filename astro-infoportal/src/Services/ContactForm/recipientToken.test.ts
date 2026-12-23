@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRecipientToken, readRecipientToken } from "./recipientToken";
 
 const key = (fill: number) =>
@@ -60,6 +60,36 @@ describe("recipient token", () => {
     expect((await readRecipientToken(madeAfter, currentKey))?.recipient).toBe(
       "support@example.com",
     );
+  });
+
+  it("keeps working with the good keys when another key is mistyped", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const madeWithOld = await createRecipientToken(
+      "support@example.com",
+      oldKey,
+    );
+
+    const made = await createRecipientToken(
+      "support@example.com",
+      `${currentKey},not-a-key`,
+    );
+    expect((await readRecipientToken(made, currentKey))?.recipient).toBe(
+      "support@example.com",
+    );
+    expect(
+      (await readRecipientToken(madeWithOld, `not-a-key,${oldKey}`))?.recipient,
+    ).toBe("support@example.com");
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("can not be made when the first key is mistyped", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      createRecipientToken("support@example.com", `not-a-key,${oldKey}`),
+    ).rejects.toThrow();
+    error.mockRestore();
   });
 
   it("is rejected when made with a key that is no longer configured", async () => {

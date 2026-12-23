@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { UMBRACO_API_URL } from "@api/umbraco/client";
+import { HOUR_MS } from "@services/ContactForm/hourlyQuota";
 import { numberSetting } from "@services/ContactForm/numberSetting";
 import {
   type EmailQuota,
@@ -14,7 +15,6 @@ export const prerender = false;
 const DEFAULT_FROM_ADDRESS = "noreply@altinn.no";
 const DEFAULT_MAX_EMAILS_PER_HOUR = 100;
 const DEFAULT_TOKEN_MAX_AGE_HOURS = 168;
-const HOUR_MS = 60 * 60 * 1000;
 
 // The calls the route makes on the ContactFormQuota Durable Object binding.
 interface QuotaNamespace {
