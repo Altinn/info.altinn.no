@@ -1,52 +1,42 @@
+import en from "@i18n/locales/en.json";
+import nn from "@i18n/locales/nn.json";
 import { describe, expect, it } from "vitest";
-import { buildBanner, SITE_BANNER, type SiteBanner } from "./banner";
-
-const banner: SiteBanner = {
-  colorTheme: "info",
-  badgeText: { nb: "Nyhet", nn: "Nytt", en: "New" },
-  message: { nb: "<p>Bokmål</p>", nn: "<p>Nynorsk</p>", en: "<p>English</p>" },
-};
+import { buildBanner } from "./banner";
 
 describe("buildBanner", () => {
-  it("returns null when there is no banner", () => {
+  it("returns null when the banner is off", () => {
     expect(buildBanner("nb", null)).toBeNull();
   });
 
-  it("maps the banner to the BannerBlock view model in the page's language", () => {
-    expect(buildBanner("nn", banner)).toEqual({
+  it("takes the message and badge from the page's language", () => {
+    expect(buildBanner("nn", { colorTheme: "info", showBadge: true })).toEqual({
       message: {
-        items: [{ componentName: "RichText", html: "<p>Nynorsk</p>" }],
+        items: [{ componentName: "RichText", html: nn["banner.message"] }],
         componentName: "RichTextArea",
       },
       isActive: true,
-      badgeText: "Nytt",
+      badgeText: nn["banner.badge"],
       variant: "strong",
       colorTheme: "info",
       componentName: "BannerBlock",
     });
   });
 
-  it("shows no badge when none is set", () => {
-    const { badgeText: _, ...withoutBadge } = banner;
-    expect(buildBanner("en", withoutBadge)?.badgeText).toBe("");
+  it("leaves the badge out unless it is turned on", () => {
+    expect(
+      buildBanner("en", { colorTheme: "warning", showBadge: false })?.badgeText,
+    ).toBe("");
   });
 });
 
-describe("SITE_BANNER", () => {
-  it.each(["nb", "nn", "en"] as const)("has a message in %s", (locale) => {
-    if (!SITE_BANNER) return;
-    expect(SITE_BANNER.message[locale].trim()).not.toBe("");
+describe("banner.message", () => {
+  it.each([
+    ["nn", nn],
+    ["en", en],
+  ])("links to %s pages in that language", (locale, translations) => {
+    const hrefs = [
+      ...translations["banner.message"].matchAll(/href="(\/[^"]*)"/g),
+    ].map((match) => match[1]);
+    for (const href of hrefs) expect(href.startsWith(`/${locale}/`)).toBe(true);
   });
-
-  it.each(["nn", "en"] as const)(
-    "links to %s pages from the %s message",
-    (locale) => {
-      if (!SITE_BANNER) return;
-      const hrefs = [
-        ...SITE_BANNER.message[locale].matchAll(/href="(\/[^"]*)"/g),
-      ].map((m) => m[1]);
-      for (const href of hrefs)
-        expect(href.startsWith(`/${locale}/`)).toBe(true);
-    },
-  );
 });
