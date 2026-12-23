@@ -20,15 +20,6 @@ export function resolvePickerUrl(pickerValue: unknown): string | null {
   return path ?? null;
 }
 
-export function buildLink(
-  pickerValue: unknown,
-  text: string,
-): { text: string; url: string } | null {
-  const url = resolvePickerUrl(pickerValue);
-  if (!url) return null;
-  return { text, url };
-}
-
 // "Banner color" dropdown labels → data-color of the strong Banner. "Blå" and an
 // empty choice keep the company navy of the logged-in banner.
 const BANNER_COLOR_BY_LABEL: Record<string, string> = {

@@ -51,3 +51,57 @@ describe("buildMissingTranslationText", () => {
     expect(nn["common.missingTranslation"]).not.toBe("");
   });
 });
+
+describe("header and footer links", () => {
+  it.each(LOCALES)("are all present with no CMS content (%s)", (locale) => {
+    const { headerViewModel, footerViewModel } = getGlobalData(locale);
+    const links = [
+      headerViewModel.startAndRunCompany,
+      headerViewModel.helpPage,
+      headerViewModel.schemaOverviewPage,
+      footerViewModel.startAndRunCompany,
+      footerViewModel.helpPage,
+      footerViewModel.aboutAltinnReference,
+      footerViewModel.operationalMessagesReference,
+      footerViewModel.privacyReference,
+      footerViewModel.accessibilityLocation,
+    ];
+    const prefix = locale === "nb" ? "/" : `/${locale}/`;
+    for (const link of links) {
+      expect(link.text).not.toBe("");
+      expect(link.url.startsWith(prefix)).toBe(true);
+    }
+    expect(footerViewModel.address1).toBe(t("footer.address1", locale));
+    expect(footerViewModel.address2).toBe(t("footer.address2", locale));
+  });
+
+  it("ignores the links and address on the Umbraco start page", () => {
+    const startPage = {
+      properties: {
+        helpPage: [{ route: { path: "/redaktor-hjelp/" } }],
+        address1: "Redaktøradresse",
+      },
+    };
+    const { headerViewModel, footerViewModel } = getGlobalData(
+      "nb",
+      "/sok/",
+      undefined,
+      {},
+      startPage,
+    );
+    expect(headerViewModel.helpPage.url).toBe("/hjelp/");
+    expect(footerViewModel.address1).toBe(t("footer.address1", "nb"));
+  });
+
+  it("points the footer search on help pages at the help page of the locale", () => {
+    const vm = getGlobalData(
+      "en",
+      "/en/search/",
+      undefined,
+      {},
+      undefined,
+      "helpQuestionPage",
+    );
+    expect(vm.footerViewModel.searchUrlBody).toBe("/en/help/");
+  });
+});

@@ -74,6 +74,8 @@
   "footer.operationalMessages": "Service announcements",
   "footer.privacy": "Privacy",
   "footer.accessibility": "Accessibility",
+  "footer.address1": "The Norwegian Digitalisation Agency,",
+  "footer.address2": "PO box 1382 Vika, 0114 Oslo. Org.no. 991 825 827",
   "footer.cookieConsent": "Change your cookie consent",
 
   "start.searchPlaceholder": "Search",

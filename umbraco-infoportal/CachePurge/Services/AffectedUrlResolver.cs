@@ -42,22 +42,11 @@ public class AffectedUrlResolver
     // (see astro-infoportal transformers). OrdinalIgnoreCase matches RuleMapAliasValidator.
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Header/footer/banner properties render on every page → whole-site purge.
+        // The banner renders on every page → whole-site purge. The header and footer links and the address are in
+        // the frontend's code, so the start page fields for them no longer render.
         ["startPage"] = new ContentTypeRule
         {
-            ForcePurgeEverythingOnDirtyProperties = [
-                "banner",
-                "helpPage",
-                "schemaReference",
-                "startAndRunCompany",
-                "aboutNewAltinnReference",
-                "address1",
-                "address2",
-                "aboutAltinnReference",
-                "operationalMessagesReference",
-                "privacyReference",
-                "accessibilityLocation",
-            ],
+            ForcePurgeEverythingOnDirtyProperties = ["banner"],
         },
 
         // Drilldown pickers drive the sidebar on every help page → enumerate the help subtree.

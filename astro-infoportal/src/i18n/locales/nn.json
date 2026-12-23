@@ -74,6 +74,8 @@
   "footer.operationalMessages": "Driftsmeldingar",
   "footer.privacy": "Personvern",
   "footer.accessibility": "Tilgjengelegheit",
+  "footer.address1": "Digitaliseringsdirektoratet,",
+  "footer.address2": "Postboks 1382 Vika, 0114 Oslo. Org.nr. 991 825 827",
   "footer.cookieConsent": "Endre samtykke for informasjonskapslar",
 
   "start.searchPlaceholder": "Søk",
