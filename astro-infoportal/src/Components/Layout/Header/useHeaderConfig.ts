@@ -13,6 +13,10 @@ import { fetchCurrentUserOnce } from "./hooks/useCurrentUser";
 import { useFavorites } from "./hooks/useFavorites";
 import type { MenuPages } from "./types/headerTypes";
 import { isBrowser } from "./utils/browserUtils";
+import {
+  ACCOUNT_SELECTOR_CLASS,
+  withAccountTrackingClass,
+} from "./utils/trackingClasses";
 
 // Local UUID guard — can't import from api/altinn/client (it pulls in
 // cloudflare:workers, which must not enter the browser bundle). Hardening only.
@@ -292,6 +296,14 @@ const useHeaderConfig = (
     },
   });
 
+  const trackedAccountMenu = useMemo(
+    () => ({
+      ...accountSelectorData.accountMenu,
+      items: withAccountTrackingClass(accountSelectorData.accountMenu.items),
+    }),
+    [accountSelectorData.accountMenu],
+  );
+
   // Build locale switcher from menuLanguageList
   // Detect current language from URL path instead of relying on hardcoded 'selected' field
   const detectCurrentLang = () => {
@@ -368,6 +380,8 @@ const useHeaderConfig = (
     desktopMenu,
     accountSelector: {
       ...accountSelectorData,
+      className: ACCOUNT_SELECTOR_CLASS,
+      accountMenu: trackedAccountMenu,
       forceOpenFullScreen: false,
     },
     onLoginClick: !isLoggedIn

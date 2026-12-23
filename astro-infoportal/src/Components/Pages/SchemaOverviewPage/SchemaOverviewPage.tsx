@@ -185,7 +185,7 @@ const SchemaOverviewPage = ({
                     return (
                       <Fragment key={keyBase}>
                         <SearchItem
-                          className="search-item__item"
+                          className="search-item__item search-item__item--recommended"
                           as="a"
                           href={url || '#'}
                           title={pageName}
