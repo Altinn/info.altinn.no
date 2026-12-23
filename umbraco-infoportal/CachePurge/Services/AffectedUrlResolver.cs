@@ -43,7 +43,7 @@ public class AffectedUrlResolver
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
     {
         // Banner nodes no longer render: the banner is in the frontend's code. Without a rule, a node with no URL
-        // escalates to purge_everything.
+        // escalates to purge_everything. Remove this rule once #1077 fixes that fallback.
         ["banner"] = new ContentTypeRule(),
 
         // Drilldown pickers drive the sidebar on every help page → enumerate the help subtree.
