@@ -14,30 +14,33 @@ the team's reviewers would otherwise find after it.
 - When the checks `AGENTS.md` lists pass, before `gh pr create`.
 - Before you push fixes to an open pull request, such as answers to review comments.
 - For every change to code, config, the uSync document types or the agent definitions. A change to text only, such as
-  docs, gets one reviewer on the whole change, and not the review command or the reviewer who tries to break it.
+  docs, gets one reviewer on the whole change, and no review command or reviewer who tries to break it.
 
 ## A round
 
 1. **Start fresh reviewers.** A subagent, such as Claude Code's `general-purpose` agent, or on a harness without
    subagents a new session, such as `claude -p` or `codex exec`. Never review in the session that wrote the code. Give
    a reviewer none of your reasoning, your summary of the change or the findings you fixed: a reviewer handed a
-   conclusion tends to confirm it. The person's own words for the task are not your summary. The pull request's
-   description and the commit messages are, until the reviewer has formed its own view of the code: a reviewer who
-   reads first that "the server checks match Umbraco's" checks that they match, instead of looking for what breaks.
+   conclusion tends to confirm it. The person's own words for the task are not your summary.
+
+   The pull request's description and the commit messages are your summary too, so the reviewer reads them last. A
+   reviewer who first reads that "the server checks match Umbraco's" checks that they match. It doesn't look for what
+   breaks.
 2. **Brief each reviewer with only this:**
    - the worktree, the branch and the diff, as `git diff origin/main...HEAD`;
    - what the change is for: the issue, or when there is none, the task as the person gave it, in their words, and
      the pull request when there is one;
-   - to review the code first and form its own view, and only then read the pull request's description and the docs
-     the change touches, to check that they say what the code does;
+   - to review the code and form its own view first, and only then read the pull request's description and the docs
+     the change touches, to check that they match the code;
    - to read `AGENTS.md` and `REVIEW.md` in full, and follow `REVIEW.md`: its bar for a finding, its severities, at
      most three Nits, and its format;
-   - to show a finding with a test or a command where it can, and to look for what goes wrong before it concludes
+   - to back each finding with a test or a command where it can, and to look for what goes wrong before it decides
      that nothing does;
    - to read only: no edits, commits, pushes or comments, no servers on the ports you use, such as Astro's `4321` and
-     Umbraco's `43450`, and to remove the build output it makes. Other reviewers work in the same worktree at the
-     same time, so also to keep scratch files out of it, not to install or restore packages in it, and not to copy
-     or link its `node_modules` into a copy, which breaks the worktree when the copy is deleted;
+     Umbraco's `43450`, and to remove the build output it makes;
+   - to leave the worktree as it is for the other reviewers, who work in it at the same time: no scratch files in
+     it, no installing or restoring packages, and no copy of the worktree whose `node_modules` links to this one's.
+     Deleting such a copy breaks the worktree;
    - what you have declined, with the reason, so that it is not raised again, as `REVIEW.md` asks;
    - its scope, as below.
 3. **Choose the scope.** A change to one part, one of the folders in the table in `AGENTS.md`, gets one reviewer on
@@ -48,20 +51,32 @@ the team's reviewers would otherwise find after it.
    and `snapshot-infoportal` keep at the edge and for how long, what `cms-infoportal` lets through, and the order of
    deploys.
 
-   When the change adds or changes code that takes input or depends on something that can fail, such as an endpoint,
-   a form, a secret or variable, a binding or an outside service, add in every round one reviewer who tries to break
-   it. Name the files, and ask, for each input and dependency, what happens when it is missing, empty, malformed,
-   huge, repeated, hostile or throws: each field and file, each variable and secret, also `0` and one of several
-   keys mistyped, each binding or service failing, the clock, and requests at the same time. Ask it to look for
-   errors the caller can't handle, limits that are used up without effect, memory or CPU that one request can
-   exhaust, injection, and where the browser and the server disagree.
+   **Add a reviewer who tries to break the change** in every round, when the change adds or changes code that takes
+   input or depends on something that can fail. Examples are an endpoint, a form, a secret, a variable, a binding or an outside service.
+   Name the files. Ask it to try each input and dependency when it is missing, empty, malformed, huge, repeated or
+   hostile, or when it throws an error. That includes:
+   - each field and file;
+   - each variable and secret, also the value `0`, and one empty or mistyped key in a list of keys;
+   - each binding or service failing;
+   - code that depends on the time, at a boundary such as an expiry, the end of an hour or a time zone;
+   - requests that arrive at the same time.
 
-   When the harness has a review command of its own, also run it in every round, alongside the reviewers. It works
-   from another recipe and finds other things. Run it in a new session from the worktree, never in the session that
-   wrote the code or a fork of it, and at a fixed level, so that rounds are alike: on Claude Code,
-   `claude -p "/code-review high <branch or pull request number>"`. Run it without a permission flag: it then reads the
-   code and `git`, but can't run tests or commands, which the reviewers above can. Check its findings like the others,
-   by running what settles them, and weigh them by `REVIEW.md`'s bar, not by the command's own.
+   Ask it to look for:
+   - errors the caller can't handle, such as a bare 500;
+   - limits that get used up without doing their job;
+   - one request that uses up the memory or the CPU;
+   - injection, such as into an email header;
+   - places where the browser and the server disagree.
+
+   **Also run the harness's own review command** in every round, if the harness has one. It works differently from
+   the reviewers, so it finds other things. Run it:
+   - in a new session, started in the worktree. Never run it in the session that wrote the code, or in a fork of it;
+   - at a fixed level, so that the rounds are alike. On Claude Code:
+     `claude -p "/code-review high <branch or pull request number>"`;
+   - without a permission flag. It can then read the code and use `git`, but it can't run tests or other commands.
+
+   Check its findings like the others, by running what settles them. Judge them by the bar in `REVIEW.md`, not by
+   the command's own.
 4. **Check each finding before you act on it,** as `REVIEW.md` asks of the reviewer: read the code it depends on, and
    run the test or the page that settles it. A reviewer can be wrong, and sounds as sure either way.
    - It holds: fix it at the root cause, with a test where `REVIEW.md` asks for one, and run the checks again.
