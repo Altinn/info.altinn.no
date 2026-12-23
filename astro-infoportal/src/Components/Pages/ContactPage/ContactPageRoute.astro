@@ -5,10 +5,9 @@ import { JSONTransformer } from "@transformers/JSONTransformer";
 import { getContactFormBlocks } from "@transformers/contactFormData";
 import { getGlobalData } from "@constants/globalData";
 import { contactPagePaths } from "@constants/contactPages";
-import { resolvePickerUrl } from "@constants/startPageLinks";
+import { getSiteLinks } from "@constants/siteLinks";
 import { t, type Locale } from "@i18n/index";
 import { resolveEnvironment } from "@api/altinn/environments";
-import { fetchUmbracoStartPage } from "@api/umbraco/client";
 import { createRecipientToken } from "@services/ContactForm/recipientToken";
 import type { ContactPageVariant } from "./ContactPage.types";
 
@@ -19,7 +18,6 @@ interface Props {
 
 const { language: locale, variant } = Astro.props;
 
-const startPageData = await fetchUmbracoStartPage(locale);
 const isBusiness = variant === "business";
 const contactFormBlock = (await getContactFormBlocks(locale)).find(
   (block) => block.startCompanyFormat === isBusiness,
@@ -41,8 +39,6 @@ async function tokenFor(supportEmail: string | undefined): Promise<string> {
   }
 }
 
-const helpPage = startPageData?.properties?.helpPage;
-const helpPageItem = Array.isArray(helpPage) ? helpPage[0] : helpPage;
 const currentPath = contactPagePaths[locale][variant];
 const phone = t(`contactPage.${variant}.phone`, locale);
 
@@ -56,7 +52,7 @@ const contactPageData = {
     breadcrumb: {
       breadcrumbs: [
         { linkItem: { text: "Start", url: locale === "nb" ? "/" : `/${locale}/` } },
-        { linkItem: { text: helpPageItem?.name ?? t("header.help", locale), url: resolvePickerUrl(helpPage) ?? "/hjelp/" } },
+        { linkItem: { text: t("contactPage.breadcrumbHelp", locale), url: getSiteLinks(locale).help } },
         { linkItem: { text: t("contactPage.breadcrumb", locale), url: currentPath } },
       ],
     },
@@ -122,7 +118,6 @@ const globalData = getGlobalData(
   t("search.pageUrl", locale),
   altinnEndpoints,
   cultures,
-  startPageData,
   "helpStartPage",
   currentPath,
 );

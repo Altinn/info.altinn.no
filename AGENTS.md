@@ -37,6 +37,13 @@ ran and what it gave:
   creates the key. Run it again before you look into it.
 - When a change can be seen, in a page or in the backoffice, add screenshots to the pull request: before and after
   when the difference matters, and at phone width too when the layout changes. Show test content only.
+- **A coding agent has its change reviewed before it opens the pull request,** and before it pushes fixes to an open
+  one. The reviewers are agents that have not seen its work, such as subagents or new sessions, and follow
+  [REVIEW.md](REVIEW.md). The agent checks each finding, fixes what holds, and repeats with fresh reviewers until a
+  review of the whole change leaves no Important finding and no Question that holds. The pull request says how many
+  rounds ran, what was fixed, and what was declined and why.
+  [`agents/fullstack-dev/skills/independent-review`](agents/fullstack-dev/skills/independent-review/SKILL.md)
+  describes how.
 
 ## Code style
 
@@ -112,12 +119,17 @@ Where to look things up:
   "Hide the old Altinn roles on schema pages behind HIDE_ALTINN_ROLES". The title becomes the commit message.
 - Say in the description why the change is needed, what you ran, and what it gave.
 - Write GitHub issues and comments on them in Norwegian bokmål, and pull requests and commit messages in English.
+- Give an issue a short title in plain language, that says what it is about without technical terms, such as
+  "Ekstra sikring av innholds-API-et" rather than "Krev API-nøkkel fra Key Vault for alle kall til Content Delivery
+  API". Leave the technical details to the description.
 - Start an issue with a non-technical introduction where you can, so that product owners, designers and others
   without a programming background quickly understand what it is for. Put the technical description after it, under
   the heading `Forslag til teknisk løsning`, so they know where they can stop reading.
 - End the introduction with an estimate under the heading `Estimat`, before the technical description, so that those
   who prioritise see it. Estimate the work as Claude Code doing it, supervised by a senior developer: a range in hours
   or days, from start to a pull request ready to merge, and what would make it take longer.
+- When a coding agent creates an issue, it starts the issue with a line that names the agent, so readers know who
+  wrote it, such as `> _Denne saken er laget av Claude Code._`
 - Keep personal data out of GitHub issues, pull requests, comments on them and commit messages, such as real names,
   email addresses, home addresses and phone numbers. Refer to colleagues by their GitHub handle.
 - Merging a pull request must not close an issue. Refer to an issue as `Related to #123`, never with a keyword that

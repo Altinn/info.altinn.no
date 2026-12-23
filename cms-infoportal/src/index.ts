@@ -14,13 +14,12 @@ export default {
     headers.set("X-Forwarded-Host", incomingUrl.host);
     headers.set("X-Forwarded-Proto", incomingUrl.protocol.replace(":", ""));
 
-		try {
-			if (url.pathname.toLowerCase().startsWith("/umbraco/delivery/api/")) {
-				return new Response(null, { status: 404 });
-			}
-		} catch (error) {
-			throw new Error(`Failed to fetch API request from origin: ${error}`);
-		}    
+		if (isDeliveryApiPath(url.pathname)) {
+			return new Response(null, { status: 404 });
+		}
+
+		headers.delete("Api-Key");
+		headers.delete("Preview");
 
     const cookieHeader = headers.get("Cookie");
 
@@ -63,3 +62,28 @@ export default {
   }
 } satisfies ExportedHandler<Env>;
 
+const DELIVERY_API_PATH = "/umbraco/delivery/api";
+
+// Compare the path as ASP.NET routes it: escapes decoded, dot segments resolved and case
+// ignored. Repeated slashes are collapsed too, as a proxy in front of Umbraco may do that.
+function isDeliveryApiPath(pathname: string): boolean {
+	const path = resolveDotSegments(decodeAsciiEscapes(pathname).replace(/[\\/]+/g, "/")).toLowerCase();
+	return path === DELIVERY_API_PATH || path.startsWith(`${DELIVERY_API_PATH}/`);
+}
+
+// Only ASCII escapes, so a malformed or multi-byte sequence cannot make decoding fail.
+function decodeAsciiEscapes(path: string): string {
+	return path.replace(/%([0-7][0-9a-f])/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+function resolveDotSegments(path: string): string {
+	const segments: string[] = [];
+	for (const segment of path.split("/").slice(1)) {
+		if (segment === "..") {
+			segments.pop();
+		} else if (segment !== ".") {
+			segments.push(segment);
+		}
+	}
+	return `/${segments.join("/")}`;
+}

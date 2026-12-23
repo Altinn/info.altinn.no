@@ -6,12 +6,8 @@ import {
 } from "@constants/languages";
 import { SearchContext } from "@constants/searchContext";
 import { CONSENT_REOPEN_HASH } from "@utils/consent";
-import {
-  buildBanner,
-  buildLink,
-  isHelpPageType,
-  resolvePickerUrl,
-} from "@constants/startPageLinks";
+import { getSiteLinks } from "@constants/siteLinks";
+import { buildBanner } from "@constants/banner";
 import { type Locale, t } from "@i18n/index";
 
 // Old-portal behaviour, restored: a page with no variant in the requested
@@ -43,7 +39,6 @@ export function getGlobalData(
   searchPageUrl = "/sok/",
   endpoints: PlatformEndpoints = resolveEnvironment(null),
   cultures: CultureRoutes = {},
-  startPage?: { properties?: Record<string, unknown> },
   currentPageContentType?: string,
   currentPath?: string,
   contentLocale: Locale = locale,
@@ -51,21 +46,21 @@ export function getGlobalData(
   const afBase = endpoints.afBaseUrl.replace(/\/$/, "");
   const amUiBase = endpoints.amUiBaseUrl.replace(/\/$/, "");
   const platformBase = endpoints.platformBaseUrl.replace(/\/$/, "");
-  const p = startPage?.properties;
+  const links = getSiteLinks(locale);
 
   return {
     headerViewModel: {
-      banner: buildBanner(p?.banner),
-      startAndRunCompany: buildLink(
-        p?.startAndRunCompany,
-        t("header.startAndRunCompany", locale),
-      ),
-      helpPage: buildLink(p?.helpPage, t("header.help", locale)),
+      banner: buildBanner(locale),
+      startAndRunCompany: {
+        text: t("header.startAndRunCompany", locale),
+        url: links.startAndRunCompany,
+      },
+      helpPage: { text: t("header.help", locale), url: links.help },
       loginPage: { text: t("header.login", locale), url: `${afBase}/` },
-      schemaOverviewPage: buildLink(
-        p?.schemaReference,
-        t("header.allSchemas", locale),
-      ),
+      schemaOverviewPage: {
+        text: t("header.allSchemas", locale),
+        url: links.schemaOverview,
+      },
       inboxPage: { text: t("header.inbox", locale), url: `${afBase}/` },
       accessManagementPage: {
         text: t("header.accessManagement", locale),
@@ -109,29 +104,26 @@ export function getGlobalData(
       isPreview: (currentPath === "/preview")
     },
     footerViewModel: {
-      startAndRunCompany: buildLink(
-        p?.startAndRunCompany,
-        t("footer.startAndRunCompany", locale),
-      ),
-      helpPage: buildLink(p?.helpPage, t("footer.helpAndContact", locale)),
-      address1: (p?.address1 as string) ?? "",
-      address2: (p?.address2 as string) ?? "",
-      aboutAltinnReference: buildLink(
-        p?.aboutAltinnReference,
-        t("footer.aboutAltinn", locale),
-      ),
-      operationalMessagesReference: buildLink(
-        p?.operationalMessagesReference,
-        t("footer.operationalMessages", locale),
-      ),
-      privacyReference: buildLink(
-        p?.privacyReference,
-        t("footer.privacy", locale),
-      ),
-      accessibilityLocation: buildLink(
-        p?.accessibilityLocation,
-        t("footer.accessibility", locale),
-      ),
+      startAndRunCompany: {
+        text: t("footer.startAndRunCompany", locale),
+        url: links.startAndRunCompany,
+      },
+      helpPage: { text: t("footer.helpAndContact", locale), url: links.help },
+      address1: t("footer.address1", locale),
+      address2: t("footer.address2", locale),
+      aboutAltinnReference: {
+        text: t("footer.aboutAltinn", locale),
+        url: links.aboutAltinn,
+      },
+      operationalMessagesReference: {
+        text: t("footer.operationalMessages", locale),
+        url: links.operationalMessages,
+      },
+      privacyReference: { text: t("footer.privacy", locale), url: links.privacy },
+      accessibilityLocation: {
+        text: t("footer.accessibility", locale),
+        url: links.accessibility,
+      },
       // Always present. The shared banner is not editor-controlled in v1, so
       // the label comes from our own i18n — altinn-components ships the banner
       // copy but no footer label. A missing CMS node must never remove the
@@ -146,7 +138,7 @@ export function getGlobalData(
           : "",
       searchPageUrl,
       searchUrlBody: isHelpPageType(currentPageContentType)
-        ? (resolvePickerUrl(p?.helpPage) ?? searchPageUrl)
+        ? links.help
         : searchPageUrl,
     },
     skipLinkText: t("common.skipToContent", locale),
@@ -154,4 +146,17 @@ export function getGlobalData(
     locale,
     contentLocale,
   };
+}
+
+const HELP_PAGE_CONTENT_TYPES = new Set([
+  "helpLandingPage",
+  "helpDrilldownPage",
+  "helpStartPage",
+  "helpQuestionPage",
+  "helpProcessArticlePage",
+  "helpSearchPage",
+]);
+
+function isHelpPageType(contentType: string | undefined): boolean {
+  return contentType ? HELP_PAGE_CONTENT_TYPES.has(contentType) : false;
 }
