@@ -107,8 +107,18 @@ sends only to the address in a valid token. So no one can use the endpoint to se
 the address is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock`
 is published, so a changed address reaches the page.
 
-The endpoint allows 5 posts a minute from one IP address (`CONTACT_FORM_RATE_LIMITER`) and checks the fields and the
-attachment with the same rules as the form.
+The endpoint checks the fields and the attachment with the same rules as the form. Two limits keep an attack from
+sending a flood of email:
+
+- **For the whole environment, `CONTACT_FORM_MAX_EMAILS_PER_HOUR` emails per clock hour** (100), counted in the
+  `ContactFormQuota` Durable Object, so changing IP addresses does not get past it. Only posts that would send an email
+  count. When the limit is reached, or the count can't be read, the form shows its error message until the next hour,
+  and the Worker logs `hourly email limit reached`.
+- **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender can't use up the hour's
+  emails for everyone at once.
+
+The Durable Object is why `wrangler.jsonc` sets `main` to `src/worker.ts`: the Worker's entry must export the class.
+Wrangler creates it on deploy, from `migrations`.
 
 ### Turn it on in an environment
 

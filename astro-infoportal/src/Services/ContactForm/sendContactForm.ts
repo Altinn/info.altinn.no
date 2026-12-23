@@ -17,8 +17,14 @@ export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+/** The emails left for the whole environment this hour. */
+export interface EmailQuota {
+  take(): Promise<boolean>;
+}
+
 export interface ContactFormDependencies {
   email: EmailSender;
+  emailQuota: EmailQuota;
   rateLimiter?: RateLimiter;
   tokenKeys: string;
   fromAddress: string;
@@ -50,6 +56,12 @@ export async function sendContactForm(
   if (!recipient) {
     console.warn("[contactform] rejected: missing or invalid recipient token");
     return failure(400, GENERIC_ERROR_MESSAGE);
+  }
+
+  // Counted last, so posts that would send nothing do not use up the hour's emails.
+  if (!(await takeFromQuota(dependencies.emailQuota))) {
+    console.error("[contactform] rejected: hourly email limit reached");
+    return failure(429, GENERIC_ERROR_MESSAGE);
   }
 
   return deliver(parsed.submission, recipient, dependencies);
@@ -89,6 +101,17 @@ async function isWithinRateLimit(
   const key = request.headers.get("cf-connecting-ip") ?? "unknown";
   const { success } = await rateLimiter.limit({ key });
   return success;
+}
+
+async function takeFromQuota(quota: EmailQuota): Promise<boolean> {
+  try {
+    return await quota.take();
+  } catch (error) {
+    console.error(
+      `[contactform] failed to check the hourly email limit: ${error}`,
+    );
+    return false;
+  }
 }
 
 async function readForm(request: Request): Promise<FormData> {

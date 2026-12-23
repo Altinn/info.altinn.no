@@ -49,6 +49,7 @@ function dependencies(overrides: Partial<ContactFormDependencies> = {}) {
         return { messageId: "id-1" };
       }),
     },
+    emailQuota: { take: vi.fn(async () => true) },
     tokenKeys,
     fromAddress: "noreply@example.com",
     ...overrides,
@@ -190,6 +191,51 @@ describe("sendContactForm", () => {
     expect(await response.json()).toMatchObject({ success: false });
     expect(limit).toHaveBeenCalledWith({ key: "198.51.100.7" });
     expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing when the environment has sent its emails for the hour", async () => {
+    const { deps, sent } = dependencies({
+      emailQuota: { take: vi.fn(async () => false) },
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing when the hourly limit can't be checked", async () => {
+    const { deps, sent } = dependencies({
+      emailQuota: { take: vi.fn().mockRejectedValue(new Error("unavailable")) },
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(429);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("does not count posts that send nothing against the hourly limit", async () => {
+    const take = vi.fn(async () => true);
+    const { deps } = dependencies({ emailQuota: { take } });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await sendContactForm(post(validForm({ recipientToken: "forged" })), deps);
+    await sendContactForm(
+      post(await withToken(validForm({ name: "A" }))),
+      deps,
+    );
+
+    expect(take).not.toHaveBeenCalled();
   });
 
   it("answers with an error the form shows when Email Service fails", async () => {
