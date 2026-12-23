@@ -5,8 +5,8 @@ import type { APIRoute } from "astro";
 
 export const prerender = false;
 
-// Umbraco calls this when the start page, or a node it picks, is published, so the next render reads the header,
-// footer and banner from Umbraco again. Without this route, /api/[...path] would proxy the call to Umbraco.
+// Umbraco calls this when the start page, or a node it picks, is published, so the next render reads the start page
+// and its banner from Umbraco again. Without this route, /api/[...path] would proxy the call to Umbraco.
 export const DELETE: APIRoute = async ({ request }) => {
   const token = env.GLOBAL_DATA_PURGE_TOKEN;
   if (!token) return emptyResponse(503);

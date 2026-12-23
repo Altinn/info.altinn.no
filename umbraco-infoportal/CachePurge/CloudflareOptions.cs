@@ -22,6 +22,6 @@ public class CloudflareOptions
     public string GlobalDataPurgeToken { get; set; } = "";
 
     // Workers KV can take up to a minute to show a delete everywhere. Purging pages before that could cache them
-    // again with the old header and footer.
+    // again with the old banner.
     public int GlobalDataPropagationSeconds { get; set; } = 60;
 }

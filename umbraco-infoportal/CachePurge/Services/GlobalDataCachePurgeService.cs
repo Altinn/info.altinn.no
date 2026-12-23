@@ -4,7 +4,7 @@ using Infoportal.Cms.Hosting.Services;
 
 namespace Infoportal.Cms.CachePurge.Services;
 
-// Deletes the copies of the start page that the frontend keeps in Workers KV for the header, footer and banner.
+// Deletes the copies of the start page that the frontend keeps in Workers KV for the banner and other start page fields.
 public class GlobalDataCachePurgeService : IGlobalDataCachePurgeService
 {
     private const string PurgePath = "/api/global-data";

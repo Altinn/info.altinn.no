@@ -31,9 +31,10 @@ UMBRACO_API_URL=http://localhost:43450/
 
 ### The start page in Workers KV
 
-The header, footer and banner of every page come from the Umbraco start page. The Worker keeps a copy of it per locale
-in the `GLOBAL_DATA_KV` namespace, refreshes a copy after an hour and serves an older copy when Umbraco cannot be
-reached. Wrangler creates the namespace on the first deploy of each environment.
+Every page shows the banner the Umbraco start page picks, and some pages read other start page fields, such as the
+news archive. The header and footer links are in the code (`src/Constants/siteLinks.ts`). The Worker keeps a copy of
+the start page per locale in the `GLOBAL_DATA_KV` namespace, refreshes a copy after an hour and serves an older copy
+when Umbraco cannot be reached. Wrangler creates the namespace on the first deploy of each environment.
 
 Umbraco deletes the copies with `DELETE /api/global-data` when the start page, or a node it picks such as the banner,
 is published. The call needs `Authorization: Bearer <token>`, where the token is the Worker secret

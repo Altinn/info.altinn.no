@@ -1,13 +1,13 @@
 import { env, waitUntil } from "cloudflare:workers";
 
-// The start page feeds the header, footer and banner of every page (see getGlobalData), so Workers KV keeps a copy
-// per locale instead of every render asking Umbraco. Umbraco deletes the copies through /api/global-data when the
+// Every page shows the banner the start page picks (see getGlobalData), and some pages read other start page fields,
+// so Workers KV keeps a copy per locale instead of every render asking Umbraco. Umbraco deletes the copies through /api/global-data when the
 // start page, or a node it picks such as the banner, is published.
 
 export const CACHED_LOCALES = ["nb", "nn", "en"] as const;
 
 // A safety net for a delete that never arrived. Older copies are still served when Umbraco cannot be reached, so
-// pages and search keep their header and footer while Umbraco is down.
+// pages such as search keep their banner while Umbraco is down.
 const REFRESH_AFTER_MS = 60 * 60 * 1000;
 
 type StartPage = Record<string, unknown>;
