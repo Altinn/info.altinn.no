@@ -49,9 +49,10 @@ any environment's secrets. Its instructions tell it to say so.
 
 [`instructions.md`](instructions.md), its stage's `environment.md` and [`improving.md`](improving.md) are its
 instructions, with [`worktree.md`](worktree.md) on the `worktree` variant.
-[`skills/pr-evidence`](skills/pr-evidence/SKILL.md) says what its pull requests show, and
-[`skills/local-umbraco`](skills/local-umbraco/SKILL.md) how it runs Umbraco on SQLite, since the README's default no
-longer works, and [`skills/local-prod-db`](skills/local-prod-db/SKILL.md) how it runs it on a copy of prod, with
+[`skills/pr-evidence`](skills/pr-evidence/SKILL.md) says what its pull requests show,
+[`skills/independent-review`](skills/independent-review/SKILL.md) how it has a change reviewed and fixed before the pull
+request, [`skills/local-umbraco`](skills/local-umbraco/SKILL.md) how it runs Umbraco on SQLite, since the README's
+default no longer works, and [`skills/local-prod-db`](skills/local-prod-db/SKILL.md) how it runs it on a copy of prod, with
 [`scripts/stack.sh`](scripts/stack.sh). [`scripts/forward.sh`](scripts/forward.sh) opens that in your own browser, and
 [`scripts/vscode-ssh.sh`](scripts/vscode-ssh.sh) lets VS Code on Windows open the agent's code. The images are built from the
 [`Dockerfile`](Dockerfile) on the agentctl base images and published by
