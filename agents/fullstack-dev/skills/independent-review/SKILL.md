@@ -59,8 +59,9 @@ the team's reviewers would otherwise find after it.
    When the harness has a review command of its own, also run it in every round, alongside the reviewers. It works
    from another recipe and finds other things. Run it in a new session from the worktree, never in the session that
    wrote the code or a fork of it, and at a fixed level, so that rounds are alike: on Claude Code,
-   `claude -p "/code-review high <branch or pull request number>"`. Check its findings like the others, and weigh them
-   by `REVIEW.md`'s bar, not by the command's own.
+   `claude -p "/code-review high <branch or pull request number>"`. Run it without a permission flag: it then reads the
+   code and `git`, but can't run tests or commands, which the reviewers above can. Check its findings like the others,
+   by running what settles them, and weigh them by `REVIEW.md`'s bar, not by the command's own.
 4. **Check each finding before you act on it,** as `REVIEW.md` asks of the reviewer: read the code it depends on, and
    run the test or the page that settles it. A reviewer can be wrong, and sounds as sure either way.
    - It holds: fix it at the root cause, with a test where `REVIEW.md` asks for one, and run the checks again.
