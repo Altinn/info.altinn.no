@@ -37,6 +37,13 @@ ran and what it gave:
   creates the key. Run it again before you look into it.
 - When a change can be seen, in a page or in the backoffice, add screenshots to the pull request: before and after
   when the difference matters, and at phone width too when the layout changes. Show test content only.
+- **A coding agent has its change reviewed before it opens the pull request,** and before it pushes fixes to an open
+  one. The reviewers are agents that have not seen its work, such as subagents or new sessions, and follow
+  [REVIEW.md](REVIEW.md). The agent checks each finding, fixes what holds, and repeats with fresh reviewers until a
+  review of the whole change leaves no Important finding and no Question that holds. The pull request says how many
+  rounds ran, what was fixed, and what was declined and why.
+  [`agents/fullstack-dev/skills/independent-review`](agents/fullstack-dev/skills/independent-review/SKILL.md)
+  describes how.
 
 ## Code style
 
