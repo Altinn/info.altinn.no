@@ -41,11 +41,13 @@ export async function readPostedForm(request: Request): Promise<PostedForm> {
   }
 }
 
+// Only the form browsers send: one RFC 2046 boundary of at most 70 characters, nothing else. formData() parses the
+// header its own way, so anything looser could make the delimiter count look for a string the body doesn't use.
+const MULTIPART_CONTENT_TYPE =
+  /^multipart\/form-data;\s*boundary=(?:([\w'()+,\-./:=?]{1,70})|"([\w'()+,\-./:=? ]{0,69}[\w'()+,\-./:=?])")$/i;
+
 function multipartBoundary(contentType: string): string | null {
-  if (!/^multipart\/form-data\s*;/i.test(contentType)) {
-    return null;
-  }
-  const match = /;\s*boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(contentType);
+  const match = MULTIPART_CONTENT_TYPE.exec(contentType.trim());
   return match?.[1] ?? match?.[2] ?? null;
 }
 
@@ -85,56 +87,29 @@ export class BodyLimit {
   }
 }
 
-/** Counts a byte sequence across chunks, including one that a chunk boundary splits. */
+/** Counts an ASCII delimiter across chunks, including one that a chunk boundary splits. */
 export class DelimiterCounter {
-  private readonly needle: Uint8Array;
-  private carry = new Uint8Array();
+  // latin1 gives one character per byte, so the native string search can be used.
+  private readonly decoder = new TextDecoder("latin1");
+  private carry = "";
   private total = 0;
 
-  constructor(delimiter: string) {
-    this.needle = new TextEncoder().encode(delimiter);
-  }
+  constructor(private readonly delimiter: string) {}
 
   /** The running total after this chunk. */
   count(chunk: Uint8Array): number {
-    const bytes = new Uint8Array(this.carry.length + chunk.length);
-    bytes.set(this.carry);
-    bytes.set(chunk, this.carry.length);
-    this.total += occurrences(bytes, this.needle);
-    // Shorter than the needle, so a match is never counted twice.
-    this.carry = bytes.slice(
-      Math.max(0, bytes.length - this.needle.length + 1),
+    const text = this.carry + this.decoder.decode(chunk, { stream: true });
+    for (
+      let at = text.indexOf(this.delimiter);
+      at !== -1;
+      at = text.indexOf(this.delimiter, at + 1)
+    ) {
+      this.total++;
+    }
+    // Shorter than the delimiter, so a match is never counted twice.
+    this.carry = text.slice(
+      Math.max(0, text.length - this.delimiter.length + 1),
     );
     return this.total;
   }
-}
-
-function occurrences(bytes: Uint8Array, needle: Uint8Array): number {
-  let found = 0;
-  for (
-    let i = bytes.indexOf(needle[0]);
-    i !== -1;
-    i = bytes.indexOf(needle[0], i + 1)
-  ) {
-    if (startsWithAt(bytes, needle, i)) {
-      found++;
-    }
-  }
-  return found;
-}
-
-function startsWithAt(
-  bytes: Uint8Array,
-  needle: Uint8Array,
-  at: number,
-): boolean {
-  if (at + needle.length > bytes.length) {
-    return false;
-  }
-  for (let j = 1; j < needle.length; j++) {
-    if (bytes[at + j] !== needle[j]) {
-      return false;
-    }
-  }
-  return true;
 }

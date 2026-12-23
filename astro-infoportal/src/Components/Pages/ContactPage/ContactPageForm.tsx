@@ -17,6 +17,7 @@ import {
   ALLOWED_ATTACHMENT_EXTENSIONS,
   findAttachmentProblem,
 } from "@services/ContactForm/attachmentRules";
+import { MAX_MESSAGE_LENGTH } from "@services/ContactForm/contactFormSubmission";
 import { isEmailAddress } from "@services/ContactForm/emailAddress";
 import type React from "react";
 import { useRef, useState } from "react";
@@ -128,6 +129,8 @@ const ContactPageForm = ({
       result.orgNumber = texts.orgNumberInvalid;
     }
     if (!next.message.trim()) result.message = texts.messageRequired;
+    else if (next.message.trim().length > MAX_MESSAGE_LENGTH)
+      result.message = texts.messageTooLong;
     return result;
   };
 

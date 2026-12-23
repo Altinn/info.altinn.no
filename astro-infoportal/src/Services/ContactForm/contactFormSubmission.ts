@@ -27,7 +27,7 @@ export const GENERIC_ERROR_MESSAGE =
   "Unable to send contact form. Please try again later.";
 
 // Far above what a person writes, and low enough that the email built from them stays small.
-const MAX_MESSAGE_LENGTH = 50_000;
+export const MAX_MESSAGE_LENGTH = 50_000;
 const MAX_FIELD_LENGTH = 500;
 
 export const ATTACHMENT_TOO_LARGE_MESSAGE =

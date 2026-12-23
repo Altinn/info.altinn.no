@@ -73,6 +73,49 @@ describe("readPostedForm", () => {
     });
   });
 
+  it.each([
+    ["Chrome and Safari", "----WebKitFormBoundary7MA4YWxkTrZu0gW"],
+    ["Firefox", "----geckoformboundary9c1e3f5a7b2d4e6f8a0b1c2d"],
+    [
+      "older Firefox",
+      "---------------------------9051914041544843365972754266",
+    ],
+    ["the longest RFC 2046 boundary", "b".repeat(70)],
+  ])("reads the boundary %s send", async (_, boundary) => {
+    const posted = await readPostedForm(
+      postMultipart(multipartBody(2, boundary), boundary),
+    );
+
+    expect(posted.ok && [...posted.form.keys()]).toHaveLength(2);
+  });
+
+  it.each([
+    [
+      "a boundary hidden in another parameter",
+      'multipart/form-data; a="; boundary=zzz"; boundary=b0undary',
+    ],
+    ["an escaped quote", 'multipart/form-data; boundary="b0\\"undary"'],
+    ["two boundaries", "multipart/form-data; boundary=zzz; boundary=b0undary"],
+    [
+      "a boundary over 70 characters",
+      `multipart/form-data; boundary=${"-".repeat(71)}`,
+    ],
+  ])(
+    "refuses %s, which formData() might parse with another boundary than the part count uses",
+    async (_, contentType) => {
+      const request = new Request(URL, {
+        method: "POST",
+        body: multipartBody(1000),
+        headers: { "content-type": contentType },
+      });
+
+      expect(await readPostedForm(request)).toEqual({
+        ok: false,
+        reason: "notMultipart",
+      });
+    },
+  );
+
   it("reads a quoted boundary", async () => {
     const request = new Request(URL, {
       method: "POST",
@@ -94,6 +137,16 @@ describe("DelimiterCounter", () => {
     counter.count(bytes("bcyy--"));
 
     expect(counter.count(bytes("abc--abc"))).toBe(3);
+  });
+
+  it("counts past bytes that are not ASCII", () => {
+    const counter = new DelimiterCounter("--abc");
+
+    expect(
+      counter.count(
+        new Uint8Array([0xff, 0x81, 0x2d, 0x2d, 0x61, 0x62, 0x63, 0xc3]),
+      ),
+    ).toBe(1);
   });
 
   it("does not count a partial delimiter", () => {

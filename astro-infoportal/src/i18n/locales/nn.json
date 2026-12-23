@@ -301,6 +301,7 @@
   "contactPage.subjectRequired": "Emnet må fyllast ut",
   "contactPage.subjectChoiceRequired": "Emne må veljast",
   "contactPage.messageRequired": "Skriv kva du lurer på",
+  "contactPage.messageTooLong": "Spørsmålet kan ha opptil 50 000 teikn",
   "contactPage.errorSummaryHeading": "For å gå vidare må du rette opp desse feila:",
   "contactPage.successHeading": "Vi har motteke meldinga di",
   "contactPage.sendError": "Vi kunne ikkje sende meldinga di. Prøv igjen seinare.",
