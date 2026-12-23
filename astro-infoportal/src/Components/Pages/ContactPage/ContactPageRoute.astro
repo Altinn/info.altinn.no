@@ -8,6 +8,7 @@ import { contactPagePaths } from "@constants/contactPages";
 import { getSiteLinks } from "@constants/siteLinks";
 import { t, type Locale } from "@i18n/index";
 import { resolveEnvironment } from "@api/altinn/environments";
+import { MAX_MESSAGE_LENGTH } from "@services/ContactForm/contactFormSubmission";
 import { pageRecipientToken } from "@services/ContactForm/pageRecipientToken";
 import type { ContactPageVariant } from "./ContactPage.types";
 
@@ -89,7 +90,10 @@ const contactPageData = {
         locale,
       ),
       messageRequired: t("contactPage.messageRequired", locale),
-      messageTooLong: t("contactPage.messageTooLong", locale),
+      messageTooLong: t("contactPage.messageTooLong", locale).replace(
+        "{max}",
+        MAX_MESSAGE_LENGTH.toLocaleString(locale === "en" ? "en-GB" : "nb-NO"),
+      ),
       errorSummaryHeading: t("contactPage.errorSummaryHeading", locale),
       sendError: t("contactPage.sendError", locale),
       submit: t("contactform.button", locale),

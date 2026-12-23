@@ -323,6 +323,7 @@ describe("sendContactForm", () => {
     ["the message is empty", { message: "   " }],
     ["the message is too long", { message: "x".repeat(50_001) }],
     ["the subject is too long", { subject: "x".repeat(501) }],
+    ["the token is too long", { recipientToken: "A".repeat(501) }],
     [
       "the file type is not allowed",
       { attachment: new File(["x"], "program.exe") },
@@ -347,6 +348,22 @@ describe("sendContactForm", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ success: false });
     expect(sent).toHaveLength(0);
+  });
+
+  it("accepts a message at the limit with line breaks, which the browser sends as \\r\\n", async () => {
+    const { deps, sent } = dependencies();
+    const message = Array.from({ length: 500 }, () => "x".repeat(99)).join(
+      "\n",
+    );
+    expect(message).toHaveLength(49_999);
+
+    const response = await sendContactForm(
+      post(await withToken(validForm({ message }))),
+      deps,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
   });
 
   it("accepts the form without the optional phone and organisation number", async () => {
