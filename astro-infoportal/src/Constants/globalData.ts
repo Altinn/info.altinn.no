@@ -7,7 +7,7 @@ import {
 import { SearchContext } from "@constants/searchContext";
 import { CONSENT_REOPEN_HASH } from "@utils/consent";
 import { getSiteLinks } from "@constants/siteLinks";
-import { buildBanner, isHelpPageType } from "@constants/startPageLinks";
+import { buildBanner } from "@constants/banner";
 import { type Locale, t } from "@i18n/index";
 
 // Old-portal behaviour, restored: a page with no variant in the requested
@@ -39,7 +39,6 @@ export function getGlobalData(
   searchPageUrl = "/sok/",
   endpoints: PlatformEndpoints = resolveEnvironment(null),
   cultures: CultureRoutes = {},
-  startPage?: { properties?: Record<string, unknown> },
   currentPageContentType?: string,
   currentPath?: string,
   contentLocale: Locale = locale,
@@ -47,12 +46,11 @@ export function getGlobalData(
   const afBase = endpoints.afBaseUrl.replace(/\/$/, "");
   const amUiBase = endpoints.amUiBaseUrl.replace(/\/$/, "");
   const platformBase = endpoints.platformBaseUrl.replace(/\/$/, "");
-  const p = startPage?.properties;
   const links = getSiteLinks(locale);
 
   return {
     headerViewModel: {
-      banner: buildBanner(p?.banner),
+      banner: buildBanner(locale),
       startAndRunCompany: {
         text: t("header.startAndRunCompany", locale),
         url: links.startAndRunCompany,
@@ -148,4 +146,17 @@ export function getGlobalData(
     locale,
     contentLocale,
   };
+}
+
+const HELP_PAGE_CONTENT_TYPES = new Set([
+  "helpLandingPage",
+  "helpDrilldownPage",
+  "helpStartPage",
+  "helpQuestionPage",
+  "helpProcessArticlePage",
+  "helpSearchPage",
+]);
+
+function isHelpPageType(contentType: string | undefined): boolean {
+  return contentType ? HELP_PAGE_CONTENT_TYPES.has(contentType) : false;
 }

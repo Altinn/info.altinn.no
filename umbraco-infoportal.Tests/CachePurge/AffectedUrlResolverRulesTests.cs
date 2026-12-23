@@ -49,13 +49,6 @@ public class AffectedUrlResolverRulesTests
         }
     }
 
-    // The banner renders on every page, and nothing else purges those pages when it changes.
-    [Fact]
-    public void A_banner_change_on_the_start_page_purges_the_whole_site()
-    {
-        Assert.Contains("banner", AffectedUrlResolver.Rules["startPage"].ForcePurgeEverythingOnDirtyProperties);
-    }
-
     [Theory]
     [InlineData("subsidyPage", "purposes")]
     [InlineData("subsidyPage", "industries")]
