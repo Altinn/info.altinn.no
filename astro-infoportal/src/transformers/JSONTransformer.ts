@@ -66,6 +66,7 @@ export class JSONTransformer implements IJSONTransformer {
       // compares it with `locale` to decide whether the English chrome and the
       // bokmål content need to be tagged apart for screen readers.
       contentLocale: globalData?.contentLocale,
+      pageId: umbracoPageData?.id,
       componentName: "SiteLayout",
       child: null,
     };
