@@ -6,6 +6,7 @@ import {
   sendContactForm,
 } from "./sendContactForm";
 
+const HOUR_MS = 60 * 60 * 1000;
 const tokenKeys = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 
 function validForm(overrides: Record<string, string | File> = {}): FormData {
@@ -24,10 +25,14 @@ function validForm(overrides: Record<string, string | File> = {}): FormData {
   return form;
 }
 
-async function withToken(form: FormData, recipient = "support@example.com") {
+async function withToken(
+  form: FormData,
+  recipient = "support@example.com",
+  issuedAt = Date.now(),
+) {
   form.append(
     "recipientToken",
-    await createRecipientToken(recipient, tokenKeys),
+    await createRecipientToken(recipient, tokenKeys, issuedAt),
   );
   return form;
 }
@@ -51,6 +56,7 @@ function dependencies(overrides: Partial<ContactFormDependencies> = {}) {
     },
     emailQuota: { take: vi.fn(async () => true) },
     tokenKeys,
+    tokenMaxAgeMs: HOUR_MS,
     fromAddress: "noreply@example.com",
     ...overrides,
   };
@@ -114,6 +120,60 @@ describe("sendContactForm", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing with a token older than the maximum age, which may name a changed address", async () => {
+    const { deps, sent } = dependencies();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const form = await withToken(
+      validForm(),
+      "old-support@example.com",
+      Date.now() - HOUR_MS - 1000,
+    );
+
+    const response = await sendContactForm(post(form), deps);
+
+    expect(response.status).toBe(400);
+    expect(sent).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(
+      "[contactform] rejected: expired recipient token",
+    );
+  });
+
+  it("sends with a token just within the maximum age", async () => {
+    const { deps, sent } = dependencies();
+    const form = await withToken(
+      validForm(),
+      undefined,
+      Date.now() - HOUR_MS + 60_000,
+    );
+
+    const response = await sendContactForm(post(form), deps);
+
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("sends nothing with a token made far in the future", async () => {
+    const { deps, sent } = dependencies();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const form = await withToken(validForm(), undefined, Date.now() + HOUR_MS);
+
+    const response = await sendContactForm(post(form), deps);
+
+    expect(response.status).toBe(400);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing when the maximum age is 0", async () => {
+    const { deps, sent } = dependencies({ tokenMaxAgeMs: 0 });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const form = await withToken(validForm(), undefined, Date.now() - 1000);
+
+    const response = await sendContactForm(post(form), deps);
+
+    expect(response.status).toBe(400);
     expect(sent).toHaveLength(0);
   });
 

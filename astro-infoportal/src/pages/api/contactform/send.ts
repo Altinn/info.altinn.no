@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { UMBRACO_API_URL } from "@api/umbraco/client";
+import { numberSetting } from "@services/ContactForm/numberSetting";
 import {
   type EmailQuota,
   type EmailSender,
@@ -12,6 +13,8 @@ export const prerender = false;
 
 const DEFAULT_FROM_ADDRESS = "noreply@altinn.no";
 const DEFAULT_MAX_EMAILS_PER_HOUR = 100;
+const DEFAULT_TOKEN_MAX_AGE_HOURS = 168;
+const HOUR_MS = 60 * 60 * 1000;
 
 // The calls the route makes on the ContactFormQuota Durable Object binding.
 interface QuotaNamespace {
@@ -32,14 +35,23 @@ export const POST: APIRoute = async ({ request, url }) => {
     emailQuota: environmentQuota(),
     rateLimiter: env.CONTACT_FORM_RATE_LIMITER as unknown as RateLimiter,
     tokenKeys: env.CONTACT_FORM_TOKEN_KEYS ?? "",
+    tokenMaxAgeMs:
+      numberSetting(
+        "CONTACT_FORM_TOKEN_MAX_AGE_HOURS",
+        env.CONTACT_FORM_TOKEN_MAX_AGE_HOURS,
+        DEFAULT_TOKEN_MAX_AGE_HOURS,
+      ) * HOUR_MS,
     fromAddress: env.CONTACT_FORM_FROM_ADDRESS || DEFAULT_FROM_ADDRESS,
   });
 };
 
 function environmentQuota(): EmailQuota {
   const namespace = env.CONTACT_FORM_QUOTA as unknown as QuotaNamespace;
-  const limit =
-    Number(env.CONTACT_FORM_MAX_EMAILS_PER_HOUR) || DEFAULT_MAX_EMAILS_PER_HOUR;
+  const limit = numberSetting(
+    "CONTACT_FORM_MAX_EMAILS_PER_HOUR",
+    env.CONTACT_FORM_MAX_EMAILS_PER_HOUR,
+    DEFAULT_MAX_EMAILS_PER_HOUR,
+  );
   return {
     take: () => namespace.get(namespace.idFromName("environment")).take(limit),
   };

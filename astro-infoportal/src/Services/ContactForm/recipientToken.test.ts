@@ -10,9 +10,22 @@ describe("recipient token", () => {
   it("gives back the recipient it was made for", async () => {
     const token = await createRecipientToken("support@example.com", currentKey);
 
-    expect(await readRecipientToken(token, currentKey)).toBe(
+    expect((await readRecipientToken(token, currentKey))?.recipient).toBe(
       "support@example.com",
     );
+  });
+
+  it("gives back when it was made", async () => {
+    const token = await createRecipientToken(
+      "support@example.com",
+      currentKey,
+      1_700_000_000_000,
+    );
+
+    expect(await readRecipientToken(token, currentKey)).toEqual({
+      recipient: "support@example.com",
+      issuedAt: 1_700_000_000_000,
+    });
   });
 
   it("does not show the recipient", async () => {
@@ -36,14 +49,15 @@ describe("recipient token", () => {
     );
     const keysAfterChange = `${currentKey},${oldKey}`;
 
-    expect(await readRecipientToken(madeBeforeKeyChange, keysAfterChange)).toBe(
-      "support@example.com",
-    );
+    expect(
+      (await readRecipientToken(madeBeforeKeyChange, keysAfterChange))
+        ?.recipient,
+    ).toBe("support@example.com");
     const madeAfter = await createRecipientToken(
       "support@example.com",
       keysAfterChange,
     );
-    expect(await readRecipientToken(madeAfter, currentKey)).toBe(
+    expect((await readRecipientToken(madeAfter, currentKey))?.recipient).toBe(
       "support@example.com",
     );
   });

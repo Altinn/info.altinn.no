@@ -107,6 +107,14 @@ sends only to the address in a valid token. So no one can use the endpoint to se
 the address is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock`
 is published, so a changed address reaches the page.
 
+A token also carries when it was made, and the endpoint sends only within `CONTACT_FORM_TOKEN_MAX_AGE_HOURS` (168, a
+week) of that. So after an editor changes a support address, a page saved or cached with the old address stops
+sending to it within a week. The age has to cover a page that is a day old in the edge cache, and in fallback mode a
+snapshot that is as old as the outage: with a week, the form keeps working from the snapshot through an outage of
+about six days. A visitor whose token has expired gets the form's error message, and reloading the page fixes it. To
+stop an old address at once, change the key and drop the old one (see below), then purge the contact pages and take
+a new snapshot, since the forms in the old snapshot stop working too.
+
 The endpoint checks the fields and the attachment with the same rules as the form. Two limits keep an attack from
 sending a flood of email:
 
@@ -114,7 +122,7 @@ sending a flood of email:
   `ContactFormQuota` Durable Object, so changing IP addresses does not get past it. A post counts once it has passed
   the checks of the fields, the attachment and the token, also when Email Service then fails to send it, so retries
   against a support address that is not verified yet use up the hour too. When the limit is reached, or the count can't be read, the form shows its error message until the next hour,
-  and the Worker logs `hourly email limit reached`.
+  and the Worker logs `hourly email limit reached`. Set the limit to `"0"` to stop all email.
 - **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender can't use up the hour's
   emails for everyone at once.
 

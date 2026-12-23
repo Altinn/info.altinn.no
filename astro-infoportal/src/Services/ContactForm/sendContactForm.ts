@@ -7,7 +7,7 @@ import {
   GENERIC_ERROR_MESSAGE,
   parseContactForm,
 } from "./contactFormSubmission";
-import { readRecipientToken } from "./recipientToken";
+import { type RecipientToken, readRecipientToken } from "./recipientToken";
 
 export interface EmailSender {
   send(message: ContactFormEmail): Promise<{ messageId: string }>;
@@ -27,8 +27,13 @@ export interface ContactFormDependencies {
   emailQuota: EmailQuota;
   rateLimiter?: RateLimiter;
   tokenKeys: string;
+  /** How long after the page made it a token still sends. */
+  tokenMaxAgeMs: number;
   fromAddress: string;
 }
+
+// Allows for a server clock that is a little behind the one that made the token.
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 /**
  * Sends a posted contact form to the support address its page names, without Umbraco. Answers with the
@@ -49,12 +54,16 @@ export async function sendContactForm(
     return failure(400, parsed.errorMessage);
   }
 
-  const recipient = await readRecipient(
+  const token = await readRecipient(
     parsed.submission.recipientToken,
     dependencies.tokenKeys,
   );
-  if (!recipient) {
+  if (!token) {
     console.warn("[contactform] rejected: missing or invalid recipient token");
+    return failure(400, GENERIC_ERROR_MESSAGE);
+  }
+  if (!isFresh(token, dependencies.tokenMaxAgeMs)) {
+    console.warn("[contactform] rejected: expired recipient token");
     return failure(400, GENERIC_ERROR_MESSAGE);
   }
 
@@ -64,7 +73,7 @@ export async function sendContactForm(
     return failure(429, GENERIC_ERROR_MESSAGE);
   }
 
-  return deliver(parsed.submission, recipient, dependencies);
+  return deliver(parsed.submission, token.recipient, dependencies);
 }
 
 async function deliver(
@@ -125,7 +134,7 @@ async function readForm(request: Request): Promise<FormData> {
 async function readRecipient(
   token: string,
   keys: string,
-): Promise<string | null> {
+): Promise<RecipientToken | null> {
   if (!token || !keys) {
     return null;
   }
@@ -135,6 +144,11 @@ async function readRecipient(
     console.error(`[contactform] failed to read the token keys: ${error}`);
     return null;
   }
+}
+
+function isFresh({ issuedAt }: RecipientToken, maxAgeMs: number): boolean {
+  const age = Date.now() - issuedAt;
+  return age <= maxAgeMs && age >= -CLOCK_SKEW_MS;
 }
 
 async function toAttachment(file: File | undefined) {

@@ -28,7 +28,8 @@
 		"HIDE_ALTINN_ROLES": "true",
 		"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
 		"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-		"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100"
+		"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100",
+		"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
 	},
 	"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 	"ratelimits": [
@@ -49,7 +50,8 @@
 				"HIDE_ALTINN_ROLES": "false",
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
 				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100"
+				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100",
+				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
@@ -70,7 +72,8 @@
 				"HIDE_ALTINN_ROLES": "true",
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
 				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100"
+				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100",
+				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
@@ -91,7 +94,8 @@
 				"HIDE_ALTINN_ROLES": "true",
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
 				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100"
+				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100",
+				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
@@ -112,7 +116,8 @@
 				"HIDE_ALTINN_ROLES": "true",
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
 				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100"
+				"CONTACT_FORM_MAX_EMAILS_PER_HOUR": "100",
+				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [

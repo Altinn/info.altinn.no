@@ -2,9 +2,21 @@ import { isEmailAddress } from "./emailAddress";
 
 // The contact page carries its recipient as a token, so the form can be sent without asking Umbraco for the
 // address. AES-GCM keeps the address out of the page and makes a token for any other address impossible to forge.
+// The token also carries when it was made, so a token for an address an editor has since changed stops working.
 
 const IV_BYTES = 12;
 const PURPOSE = new TextEncoder().encode("contact-form-recipient");
+
+export interface RecipientToken {
+  recipient: string;
+  /** Milliseconds since the epoch. */
+  issuedAt: number;
+}
+
+interface TokenPayload {
+  to: string;
+  iat: number;
+}
 
 /**
  * Encrypts the recipient with the first of the comma-separated base64 keys. The rest are older keys that
@@ -13,6 +25,7 @@ const PURPOSE = new TextEncoder().encode("contact-form-recipient");
 export async function createRecipientToken(
   recipient: string,
   keys: string,
+  issuedAt: number = Date.now(),
 ): Promise<string> {
   if (!isEmailAddress(recipient)) {
     throw new Error("The recipient is not one email address.");
@@ -26,29 +39,31 @@ export async function createRecipientToken(
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: PURPOSE },
     key,
-    new TextEncoder().encode(recipient),
+    new TextEncoder().encode(
+      JSON.stringify({ to: recipient, iat: issuedAt } satisfies TokenPayload),
+    ),
   );
 
   return toBase64Url(concat(iv, new Uint8Array(encrypted)));
 }
 
 /**
- * The recipient in the token, or null when no configured key made it or it has been changed. Throws when a
- * configured key is not a base64 AES key.
+ * The recipient in the token and when the token was made, or null when no configured key made it or it has been
+ * changed. Throws when a configured key is not a base64 AES key.
  */
 export async function readRecipientToken(
   token: string,
   keys: string,
-): Promise<string | null> {
+): Promise<RecipientToken | null> {
   const bytes = fromBase64Url(token);
   if (!bytes || bytes.length <= IV_BYTES) {
     return null;
   }
 
   for (const key of await importKeys(keys)) {
-    const recipient = await decrypt(bytes, key);
-    if (recipient !== null) {
-      return recipient;
+    const payload = await decrypt(bytes, key);
+    if (payload !== null) {
+      return toRecipientToken(payload);
     }
   }
 
@@ -70,6 +85,17 @@ async function decrypt(
       bytes.subarray(IV_BYTES),
     );
     return new TextDecoder().decode(decrypted);
+  } catch {
+    return null;
+  }
+}
+
+function toRecipientToken(payload: string): RecipientToken | null {
+  try {
+    const { to, iat } = JSON.parse(payload) as Partial<TokenPayload>;
+    return typeof to === "string" && Number.isFinite(iat)
+      ? { recipient: to, issuedAt: iat as number }
+      : null;
   } catch {
     return null;
   }
