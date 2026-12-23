@@ -64,7 +64,7 @@ const SubCategoryPage = ({
             return (
               <>
                 <SearchItem
-                  className="search-item__item"
+                  className="search-item__item search-item__item--category"
                   key={id ?? idx}
                   as="a"
                   href={url}

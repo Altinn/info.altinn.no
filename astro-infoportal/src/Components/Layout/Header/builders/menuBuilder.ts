@@ -19,6 +19,7 @@ import {
   PersonCircleIcon,
 } from "@navikt/aksel-icons";
 import type { MenuPages } from "../types/headerTypes";
+import { globalMenuItemClassName } from "../utils/trackingClasses";
 
 const isCurrentPage = (currentPath: string, itemUrl?: string): boolean => {
   if (!itemUrl || !currentPath) return false;
@@ -106,7 +107,7 @@ export const buildMenuItems = (
   // Profile and its shortcuts sit right under the apps, as in the Arbeidsflate menu.
   if (isLoggedIn) {
     const profileItems = [
-      { id: "logged-in", page: pages.profilePage, icon: PersonCircleIcon },
+      { id: "profile", page: pages.profilePage, icon: PersonCircleIcon },
       // As in Arbeidsflate: hidden when you can only act for yourself.
       ...(hasOnlySelfParty
         ? []
@@ -157,7 +158,10 @@ export const buildMenuItems = (
   // Language switching is handled by the LocaleSwitcher component via the
   // `locale` prop on GlobalHeaderProps — not as regular menu items.
 
-  return items;
+  return items.map((item) => ({
+    ...item,
+    className: globalMenuItemClassName(item.id),
+  }));
 };
 
 export const buildDesktopMenu = (
