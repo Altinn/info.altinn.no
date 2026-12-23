@@ -155,8 +155,8 @@ public class ContentTextExtractor
                 ingress = text;
         }
 
-        var title = content.GetCultureName(culture)
-            ?? content.Name
+        var title = content.GetPublishName(culture)
+            ?? content.PublishName
             ?? "";
 
         var page = CreateDocument(content, culture, $"{content.Id}_{culture}", title, url);
@@ -201,12 +201,13 @@ public class ContentTextExtractor
         return alias;
     }
 
+    // Without published: true, GetValue returns the draft, which would make unpublished text searchable.
     private static object? GetPropertyValue(IContent content, IPropertyType propertyType, string culture)
     {
         var isCultureVariant = propertyType.Variations.HasFlag(ContentVariation.Culture);
         return isCultureVariant
-            ? content.GetValue(propertyType.Alias, culture)
-            : content.GetValue(propertyType.Alias);
+            ? content.GetValue(propertyType.Alias, culture, published: true)
+            : content.GetValue(propertyType.Alias, published: true);
     }
 
     private string ExtractTextFromValue(object value, string editorAlias)
@@ -306,6 +307,21 @@ public class ContentTextExtractor
         return string.Join(" ", segments);
     }
 
+    // Before Umbraco 15, a block's properties were stored directly on it instead of in "values". Pages keep that format
+    // until they are published again.
+    private static string ExtractTextFromOldBlock(JsonElement block)
+    {
+        var segments = block.EnumerateObject()
+            .Where(property => property.Name is not ("key" or "contentTypeKey")
+                && property.Value.ValueKind == JsonValueKind.String)
+            .Select(property => property.Value.GetString()!)
+            .Where(value => !value.StartsWith("umb://", StringComparison.Ordinal))
+            .Select(StripHtml)
+            .Where(text => text.Length > 0);
+
+        return string.Join(" ", segments);
+    }
+
     private string ExtractBlockListText(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -324,12 +340,14 @@ public class ContentTextExtractor
             var segments = new List<string>();
             foreach (var block in contentData.EnumerateArray())
             {
-                if (block.ValueKind == JsonValueKind.Object && block.TryGetProperty("values", out var values))
-                {
-                    var text = ExtractTextFromBlockValues(values);
-                    if (!string.IsNullOrWhiteSpace(text))
-                        segments.Add(text);
-                }
+                if (block.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var text = block.TryGetProperty("values", out var values)
+                    ? ExtractTextFromBlockValues(values)
+                    : ExtractTextFromOldBlock(block);
+                if (!string.IsNullOrWhiteSpace(text))
+                    segments.Add(text);
             }
             return string.Join(" ", segments);
         }
