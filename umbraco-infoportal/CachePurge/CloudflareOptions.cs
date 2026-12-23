@@ -17,4 +17,15 @@ public class CloudflareOptions
     public int MaxUrlsPerRequest { get; set; } = 30;
     public int TimeoutSeconds { get; set; } = 5;
     public int AffectedUrlThreshold { get; set; } = 50;
+
+    // A purge of the whole site goes section by section, so the pages are not all rebuilt against Umbraco at once.
+    public int FullPurgeStepIntervalSeconds { get; set; } = 30;
+    public int FullPurgeMaxPagesPerStep { get; set; } = 500;
+
+    // Pages Astro serves outside the content tree, purged in the last step.
+    public string[] FullPurgeExtraPaths { get; set; } =
+    [
+        "/sitemap.xml", "/nb/sitemap.xml", "/nn/sitemap.xml", "/en/sitemap.xml",
+        "/robots.txt", "/llms.txt", "/.well-known/security.txt",
+    ];
 }

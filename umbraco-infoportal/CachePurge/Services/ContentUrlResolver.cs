@@ -68,6 +68,27 @@ public class ContentUrlResolver
         }
     }
 
+    // For many pages at once: the caller holds the Umbraco context, which Url() needs.
+    public IReadOnlyList<string> GetPublishedUrls(IPublishedContent published, string siteBaseUrl)
+    {
+        // Invariant content has a single culture, the empty string.
+        IEnumerable<string> cultures = published.Cultures.Count > 0 ? published.Cultures.Keys : [string.Empty];
+        try
+        {
+            return cultures
+                .Select(culture => published.Url(culture, UrlMode.Relative))
+                .Where(url => !string.IsNullOrEmpty(url) && url != "#")
+                .Select(url => CombineUrl(siteBaseUrl, url))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to resolve URLs for content {ContentId}", published.Id);
+            return [];
+        }
+    }
+
     public static string CombineUrl(string siteBaseUrl, string relativeUrl)
     {
         string baseUrl = siteBaseUrl.TrimEnd('/');

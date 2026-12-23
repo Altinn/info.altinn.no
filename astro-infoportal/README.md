@@ -86,7 +86,9 @@ If you are not logged in to Cloudflare, Wrangler asks you to log in (`pnpm wrang
 
 ### Cache after a deploy
 
-The deploy does not purge any cache. `cache-infoportal` keeps pages in Cloudflare's edge cache for up to 24 hours (`s-maxage`), so pages that are already cached keep showing the previous version until they expire or Umbraco purges them on publish. Pages that are not cached show the new version right away. Do not use purge everything: every page would then be rebuilt against Umbraco at the same time.
+The deploy does not purge any cache. `cache-infoportal` keeps pages in Cloudflare's edge cache for up to 24 hours (`s-maxage`), so pages that are already cached keep showing the previous version until they expire or Umbraco purges them on publish. Pages that are not cached show the new version right away.
+
+When a deploy changes every page, purge the site from **Settings → Cache Purge** in the Umbraco backoffice of that environment. It purges one section at a time, so Umbraco does not have to rebuild every page at once. Do not use purge everything in Cloudflare: every page would then be rebuilt against Umbraco at the same time, in every environment, as they share the zone.
 
 To check that the new version is running, request a page with a cache buster and look for something you know is new:
 
