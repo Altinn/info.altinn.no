@@ -3,6 +3,7 @@ import {
   fetchUmbracoContentById,
   resolveBlockReferences,
 } from "@api/umbraco/client";
+import { getSiteLinks } from "@constants/siteLinks";
 import { type Locale, t } from "@i18n/index";
 import {
   type ProviderInfo,
@@ -76,7 +77,7 @@ export class StartPageTransformer implements IJSONTransformer {
         componentName: "LinkButtonBlock",
         link: {
           text: t("start.findSchema", locale),
-          url: schemaRef.route?.path || "/skjemaoversikt/",
+          url: schemaRef.route?.path || getSiteLinks(locale).schemaOverview,
         },
         icon: "MenuGridIcon",
         buttonType: "Default",

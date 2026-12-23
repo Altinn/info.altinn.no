@@ -11,24 +11,6 @@ export function isHelpPageType(contentType: string | undefined): boolean {
   return contentType ? HELP_PAGE_CONTENT_TYPES.has(contentType) : false;
 }
 
-// Resolves the route path of an Umbraco MultiNodeTreePicker value.
-// The Delivery API serializes picked content as an array of items with { route: { path } }.
-export function resolvePickerUrl(pickerValue: unknown): string | null {
-  if (!pickerValue) return null;
-  const first = Array.isArray(pickerValue) ? pickerValue[0] : pickerValue;
-  const path = (first as { route?: { path?: string } })?.route?.path;
-  return path ?? null;
-}
-
-export function buildLink(
-  pickerValue: unknown,
-  text: string,
-): { text: string; url: string } | null {
-  const url = resolvePickerUrl(pickerValue);
-  if (!url) return null;
-  return { text, url };
-}
-
 // "Banner color" dropdown labels → data-color of the strong Banner. "Blå" and an
 // empty choice keep the company navy of the logged-in banner.
 const BANNER_COLOR_BY_LABEL: Record<string, string> = {

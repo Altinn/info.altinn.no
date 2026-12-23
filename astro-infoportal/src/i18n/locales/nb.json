@@ -74,6 +74,8 @@
   "footer.operationalMessages": "Driftsmeldinger",
   "footer.privacy": "Personvern",
   "footer.accessibility": "Tilgjengelighet",
+  "footer.address1": "Digitaliseringsdirektoratet,",
+  "footer.address2": "Postboks 1382 Vika, 0114 Oslo. Org.nr. 991 825 827",
   "footer.cookieConsent": "Endre samtykke for informasjonskapsler",
 
   "start.searchPlaceholder": "Søk på altinn.no",
@@ -267,6 +269,7 @@
 
   "contactPage.title": "Skriv til Altinn brukerservice",
   "contactPage.breadcrumb": "Skriv til oss",
+  "contactPage.breadcrumbHelp": "Hjelp",
   "contactPage.altinn.heading": "Skriv til Altinn brukerservice",
   "contactPage.altinn.alertHeading": "Det er mange som kontakter oss nå",
   "contactPage.altinn.alertText": "Når du skriver til oss kan det ta opptil 7 arbeidsdager før vi får svart deg.",
