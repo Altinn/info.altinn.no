@@ -1,4 +1,5 @@
 ---
+import { env } from "cloudflare:workers";
 import AstroSiteLayout from "@layouts/AstroSiteLayout.astro";
 import { JSONTransformer } from "@transformers/JSONTransformer";
 import { getContactFormBlocks } from "@transformers/contactFormData";
@@ -7,6 +8,8 @@ import { contactPagePaths } from "@constants/contactPages";
 import { getSiteLinks } from "@constants/siteLinks";
 import { t, type Locale } from "@i18n/index";
 import { resolveEnvironment } from "@api/altinn/environments";
+import { MAX_MESSAGE_LENGTH } from "@services/ContactForm/contactFormSubmission";
+import { pageRecipientToken } from "@services/ContactForm/pageRecipientToken";
 import type { ContactPageVariant } from "./ContactPage.types";
 
 interface Props {
@@ -21,6 +24,12 @@ const contactFormBlock = (await getContactFormBlocks(locale)).find(
   (block) => block.startCompanyFormat === isBusiness,
 );
 
+const recipientToken = await pageRecipientToken(
+  contactFormBlock?.supportEmail,
+  env.CONTACT_FORM_TOKEN_KEYS,
+  env.SEND_CONTACT_FORM_VIA_CLOUDFLARE === "true",
+);
+
 const currentPath = contactPagePaths[locale][variant];
 const phone = t(`contactPage.${variant}.phone`, locale);
 
@@ -29,6 +38,7 @@ const contactPageData = {
   properties: {
     variant,
     schemaId: contactFormBlock?.schemaId ?? "",
+    recipientToken,
     showAttachment: !isBusiness,
     breadcrumb: {
       breadcrumbs: [
@@ -80,6 +90,10 @@ const contactPageData = {
         locale,
       ),
       messageRequired: t("contactPage.messageRequired", locale),
+      messageTooLong: t("contactPage.messageTooLong", locale).replace(
+        "{max}",
+        MAX_MESSAGE_LENGTH.toLocaleString(locale === "en" ? "en-GB" : "nb-NO"),
+      ),
       errorSummaryHeading: t("contactPage.errorSummaryHeading", locale),
       sendError: t("contactPage.sendError", locale),
       submit: t("contactform.button", locale),

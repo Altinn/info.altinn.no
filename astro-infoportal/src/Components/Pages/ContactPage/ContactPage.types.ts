@@ -32,6 +32,7 @@ export interface ContactPageTexts {
   orgNumberInvalid: string;
   subjectRequired: string;
   messageRequired: string;
+  messageTooLong: string;
   errorSummaryHeading: string;
   sendError: string;
   submit: string;
@@ -41,6 +42,7 @@ export interface ContactPageTexts {
 export interface ContactPageProps {
   variant: ContactPageVariant;
   schemaId: string;
+  recipientToken: string;
   showAttachment: boolean;
   breadcrumb?: any;
   texts: ContactPageTexts;

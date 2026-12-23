@@ -300,6 +300,7 @@
   "contactPage.subjectRequired": "Enter a subject",
   "contactPage.subjectChoiceRequired": "Select a subject",
   "contactPage.messageRequired": "Write your question",
+  "contactPage.messageTooLong": "Your question can have at most {max} characters",
   "contactPage.errorSummaryHeading": "To continue, you must correct the following errors:",
   "contactPage.successHeading": "We have received your message",
   "contactPage.sendError": "We could not send your message. Please try again later.",

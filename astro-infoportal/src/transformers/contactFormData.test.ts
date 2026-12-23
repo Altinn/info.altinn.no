@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { fetchUmbracoContent, fetchUmbracoContentList } = vi.hoisted(() => ({
+  fetchUmbracoContent: vi.fn(),
+  fetchUmbracoContentList: vi.fn(),
+}));
+
+vi.mock("@api/umbraco/client", () => ({
+  fetchUmbracoContent,
+  fetchUmbracoContentList,
+}));
+
+import { getContactFormBlocks } from "./contactFormData";
+
+const pageReference = { id: "page-id", route: { path: "/kontakt/" } };
+
+function contactFormPage(formTypeArea: unknown) {
+  return { id: "page-id", properties: { formTypeArea } };
+}
+
+describe("getContactFormBlocks", () => {
+  beforeEach(() => {
+    fetchUmbracoContent.mockReset();
+    fetchUmbracoContentList.mockReset();
+    fetchUmbracoContentList.mockResolvedValue([pageReference]);
+  });
+
+  it("reads the trimmed support address of a block node the page picks", async () => {
+    const blockReference = { id: "block-id", route: { path: "/bedrift/" } };
+    fetchUmbracoContent.mockImplementation(async (target: string) =>
+      target === "/kontakt/"
+        ? contactFormPage([blockReference])
+        : {
+            id: "block-id",
+            properties: {
+              supportEmail: "  business@example.com \n",
+              startCompanyFormat: true,
+            },
+          },
+    );
+
+    expect(await getContactFormBlocks("nb")).toEqual([
+      {
+        schemaId: "block-id",
+        supportEmail: "business@example.com",
+        startCompanyFormat: true,
+      },
+    ]);
+    expect(fetchUmbracoContent).toHaveBeenCalledWith("/bedrift/", "nb");
+  });
+
+  it("reads the support address of a block with its content inline", async () => {
+    fetchUmbracoContent.mockResolvedValue(
+      contactFormPage({
+        items: [
+          {
+            content: {
+              id: "inline-id",
+              properties: { supportEmail: " altinn@example.com " },
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(await getContactFormBlocks("en")).toEqual([
+      {
+        schemaId: "inline-id",
+        supportEmail: "altinn@example.com",
+        startCompanyFormat: false,
+      },
+    ]);
+    expect(fetchUmbracoContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps each address with its own form, so each page sends to its own mailbox", async () => {
+    fetchUmbracoContent.mockResolvedValue(
+      contactFormPage([
+        {
+          content: {
+            id: "altinn-id",
+            properties: { supportEmail: "altinn@example.com" },
+          },
+        },
+        {
+          content: {
+            id: "business-id",
+            properties: {
+              supportEmail: "business@example.com",
+              startCompanyFormat: true,
+            },
+          },
+        },
+      ]),
+    );
+
+    expect(await getContactFormBlocks("nb")).toEqual([
+      {
+        schemaId: "altinn-id",
+        supportEmail: "altinn@example.com",
+        startCompanyFormat: false,
+      },
+      {
+        schemaId: "business-id",
+        supportEmail: "business@example.com",
+        startCompanyFormat: true,
+      },
+    ]);
+  });
+
+  it("gives an empty address when the block has none", async () => {
+    fetchUmbracoContent.mockResolvedValue(
+      contactFormPage([{ content: { id: "no-email", properties: {} } }]),
+    );
+
+    expect(await getContactFormBlocks("nb")).toEqual([
+      { schemaId: "no-email", supportEmail: "", startCompanyFormat: false },
+    ]);
+  });
+});

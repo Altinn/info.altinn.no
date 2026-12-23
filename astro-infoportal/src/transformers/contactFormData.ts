@@ -7,13 +7,9 @@ import type { Locale } from "@i18n/index";
 
 export interface ContactFormBlockData {
   schemaId: string;
+  supportEmail: string;
   startCompanyFormat: boolean;
 }
-
-const contactFormBlocksCache = new Map<
-  Locale,
-  Promise<ContactFormBlockData[]>
->();
 
 async function fetchReferencedContent(reference: any, locale: Locale) {
   const target = reference?.route?.path || reference?.id;
@@ -25,7 +21,10 @@ async function fetchReferencedContent(reference: any, locale: Locale) {
   return fetchUmbracoContent(target, locale);
 }
 
-async function loadContactFormBlocks(locale: Locale) {
+// Not cached in the isolate: the page carries supportEmail, so a re-render after a purge must see a changed address.
+export async function getContactFormBlocks(
+  locale: Locale,
+): Promise<ContactFormBlockData[]> {
   const pages = await fetchUmbracoContentList(
     ["contentType:contactFormPage"],
     1,
@@ -47,21 +46,11 @@ async function loadContactFormBlocks(locale: Locale) {
       return {
         // Umbraco GUID of the contactFormBlock — backend looks up supportEmail from this.
         schemaId: blockData?.id ?? rawBlock?.id ?? "",
+        supportEmail: String(props.supportEmail ?? "").trim(),
         startCompanyFormat: !!props.startCompanyFormat,
       };
     }),
   );
-}
-
-export function getContactFormBlocks(locale: Locale) {
-  const cached = contactFormBlocksCache.get(locale);
-  if (cached) {
-    return cached;
-  }
-
-  const loadPromise = loadContactFormBlocks(locale);
-  contactFormBlocksCache.set(locale, loadPromise);
-  return loadPromise;
 }
 
 export function addContactPageUrls(value: any, locale: Locale): any {

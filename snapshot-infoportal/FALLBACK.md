@@ -44,7 +44,12 @@ browser → cache-infoportal → edge cache ─ miss ┤
 
 What does not work in fallback mode:
 
-- Contact forms. They post to `/api/contactform/send`, which goes to origin also in fallback mode, like all of `/api/`. If Umbraco is down, the form shows its usual error message. Other posts outside `/api/` get 503.
+- Contact forms, where `SEND_CONTACT_FORM_VIA_CLOUDFLARE` is off. They post to `/api/contactform/send`, which goes to
+  Astro also in fallback mode, like all of `/api/`, and Astro then passes it on to Umbraco. If Umbraco is down, the
+  form shows its usual error message. With the flag on, Astro sends the form itself, so it works from the snapshot
+  too (see the [Astro README](../astro-infoportal/README.md#contact-form)), as long as the snapshot is younger than
+  `CONTACT_FORM_TOKEN_MAX_AGE_HOURS` (a week): the token in an older snapshot's contact pages has expired. That holds
+  only where snapshots are taken regularly, which at22 does not do. Other posts outside `/api/` get 503.
 - Search results and other dynamic data (`/sok/?q=...`, `/inforportalapi/...`). The empty search page is shown.
 - Media (`/media/...`) that no captured page, CSS or JavaScript links to. Images and documents that pages link to are
   in the snapshot, each image in the sizes pages ask for (`?width=...`). Files over 50 MB are skipped.

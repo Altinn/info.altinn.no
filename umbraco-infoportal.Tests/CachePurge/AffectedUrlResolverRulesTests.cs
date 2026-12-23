@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Infoportal.Cms.CachePurge.Services;
 
@@ -70,6 +71,25 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
     }
 
+    [Theory]
+    [InlineData("contactFormPage")]
+    [InlineData("contactFormBlock")]
+    public void Changes_to_a_support_address_purge_the_contact_form_pages(string alias)
+    {
+        ContentTypeRule rule = AffectedUrlResolver.Rules[alias];
+
+        Assert.Equal(AffectedUrlResolver.ContactFormUrls, rule.StaticUrls);
+        Assert.Empty(rule.CrossPagePurgeOnDirtyProperties);
+    }
+
+    [Fact]
+    public void The_contact_form_urls_are_the_paths_Astro_serves_the_contact_pages_on()
+    {
+        Assert.Equal(
+            AstroContactPagePaths().Order(StringComparer.Ordinal),
+            AffectedUrlResolver.ContactFormUrls.Order(StringComparer.Ordinal));
+    }
+
     private static HashSet<string> PropertiesOf(string alias)
     {
         HashSet<string> properties = new(StringComparer.Ordinal);
@@ -121,6 +141,29 @@ public class AffectedUrlResolverRulesTests
         }
 
         throw new DirectoryNotFoundException("umbraco-infoportal/uSync/v18/ContentTypes not found above " + AppContext.BaseDirectory);
+    }
+
+    // The string values of contactPagePaths in astro-infoportal/src/Constants/contactPages.ts.
+    private static string[] AstroContactPagePaths()
+    {
+        string source = File.ReadAllText(FindAbove(Path.Combine("astro-infoportal", "src", "Constants", "contactPages.ts")));
+        int start = source.IndexOf("contactPagePaths", StringComparison.Ordinal);
+        string declaration = source[start..source.IndexOf("};", start, StringComparison.Ordinal)];
+        return Regex.Matches(declaration, @":\s*""(/[^""]*)""").Select(match => match.Groups[1].Value).ToArray();
+    }
+
+    private static string FindAbove(string relativePath)
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            string path = Path.Combine(directory.FullName, relativePath);
+            if (File.Exists(path))
+            {
+                return path;
+            }
+        }
+
+        throw new FileNotFoundException(relativePath + " not found above " + AppContext.BaseDirectory);
     }
 
     private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties);
