@@ -43,5 +43,5 @@ const SITE_LINKS: Record<Locale, SiteLinks> = {
 };
 
 export function getSiteLinks(locale: Locale): SiteLinks {
-  return SITE_LINKS[locale] ?? SITE_LINKS.nb;
+  return SITE_LINKS[locale];
 }

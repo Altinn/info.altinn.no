@@ -4,7 +4,7 @@ import { JSONTransformer } from "@transformers/JSONTransformer";
 import { getContactFormBlocks } from "@transformers/contactFormData";
 import { getGlobalData } from "@constants/globalData";
 import { contactPagePaths } from "@constants/contactPages";
-import { resolvePickerUrl } from "@constants/startPageLinks";
+import { getSiteLinks } from "@constants/siteLinks";
 import { t, type Locale } from "@i18n/index";
 import { resolveEnvironment } from "@api/altinn/environments";
 import { fetchUmbracoStartPage } from "@api/umbraco/client";
@@ -23,8 +23,6 @@ const contactFormBlock = (await getContactFormBlocks(locale)).find(
   (block) => block.startCompanyFormat === isBusiness,
 );
 
-const helpPage = startPageData?.properties?.helpPage;
-const helpPageItem = Array.isArray(helpPage) ? helpPage[0] : helpPage;
 const currentPath = contactPagePaths[locale][variant];
 const phone = t(`contactPage.${variant}.phone`, locale);
 
@@ -37,7 +35,7 @@ const contactPageData = {
     breadcrumb: {
       breadcrumbs: [
         { linkItem: { text: "Start", url: locale === "nb" ? "/" : `/${locale}/` } },
-        { linkItem: { text: helpPageItem?.name ?? t("header.help", locale), url: resolvePickerUrl(helpPage) ?? "/hjelp/" } },
+        { linkItem: { text: t("contactPage.breadcrumbHelp", locale), url: getSiteLinks(locale).help } },
         { linkItem: { text: t("contactPage.breadcrumb", locale), url: currentPath } },
       ],
     },

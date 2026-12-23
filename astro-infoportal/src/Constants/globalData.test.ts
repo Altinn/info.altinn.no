@@ -3,6 +3,7 @@ import en from "@i18n/locales/en.json";
 import nn from "@i18n/locales/nn.json";
 import { describe, expect, it } from "vitest";
 import { buildMissingTranslationText, getGlobalData } from "./globalData";
+import { getSiteLinks } from "./siteLinks";
 
 const LOCALES: Locale[] = ["nb", "nn", "en"];
 
@@ -54,26 +55,56 @@ describe("buildMissingTranslationText", () => {
 
 describe("header and footer links", () => {
   it.each(LOCALES)("are all present with no CMS content (%s)", (locale) => {
-    const { headerViewModel, footerViewModel } = getGlobalData(locale);
-    const links = [
-      headerViewModel.startAndRunCompany,
-      headerViewModel.helpPage,
-      headerViewModel.schemaOverviewPage,
-      footerViewModel.startAndRunCompany,
-      footerViewModel.helpPage,
-      footerViewModel.aboutAltinnReference,
-      footerViewModel.operationalMessagesReference,
-      footerViewModel.privacyReference,
-      footerViewModel.accessibilityLocation,
-    ];
-    const prefix = locale === "nb" ? "/" : `/${locale}/`;
-    for (const link of links) {
-      expect(link.text).not.toBe("");
-      expect(link.url.startsWith(prefix)).toBe(true);
-    }
-    expect(footerViewModel.address1).toBe(t("footer.address1", locale));
-    expect(footerViewModel.address2).toBe(t("footer.address2", locale));
+    const { headerViewModel: header, footerViewModel: footer } =
+      getGlobalData(locale);
+    const site = getSiteLinks(locale);
+    const urls = {
+      headerStartAndRunCompany: header.startAndRunCompany.url,
+      headerHelp: header.helpPage.url,
+      headerSchemaOverview: header.schemaOverviewPage.url,
+      footerStartAndRunCompany: footer.startAndRunCompany.url,
+      footerHelp: footer.helpPage.url,
+      footerAboutAltinn: footer.aboutAltinnReference.url,
+      footerOperationalMessages: footer.operationalMessagesReference.url,
+      footerPrivacy: footer.privacyReference.url,
+      footerAccessibility: footer.accessibilityLocation.url,
+    };
+    expect(urls).toEqual({
+      headerStartAndRunCompany: site.startAndRunCompany,
+      headerHelp: site.help,
+      headerSchemaOverview: site.schemaOverview,
+      footerStartAndRunCompany: site.startAndRunCompany,
+      footerHelp: site.help,
+      footerAboutAltinn: site.aboutAltinn,
+      footerOperationalMessages: site.operationalMessages,
+      footerPrivacy: site.privacy,
+      footerAccessibility: site.accessibility,
+    });
+    expect(footer.address1).toBe(t("footer.address1", locale));
+    expect(footer.address2).toBe(t("footer.address2", locale));
   });
+
+  // The paths of the pages in Umbraco as prod serves them. A typo here is a broken link on every page.
+  it("links to the bokmål pages that exist", () => {
+    expect(getSiteLinks("nb")).toEqual({
+      startAndRunCompany: "/starte-og-drive/",
+      help: "/hjelp/",
+      schemaOverview: "/skjemaoversikt/",
+      aboutAltinn: "/om-altinn/",
+      operationalMessages: "/om-altinn/driftsmeldinger/",
+      privacy: "/om-altinn/personvern/",
+      accessibility: "/om-altinn/tilgjengelighet/",
+    });
+  });
+
+  it.each(["nn", "en"] as const)(
+    "keeps the %s links in that language",
+    (locale) => {
+      for (const url of Object.values(getSiteLinks(locale))) {
+        expect(url.startsWith(`/${locale}/`)).toBe(true);
+      }
+    },
+  );
 
   it("ignores the links and address on the Umbraco start page", () => {
     const startPage = {

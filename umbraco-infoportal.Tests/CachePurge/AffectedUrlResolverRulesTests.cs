@@ -49,6 +49,14 @@ public class AffectedUrlResolverRulesTests
         }
     }
 
+    // The banner renders on every page, so a change to it must purge the whole site. The header and footer links and
+    // the address come from the frontend's code, so the other start page fields must not.
+    [Fact]
+    public void Only_the_banner_on_the_start_page_purges_the_whole_site()
+    {
+        Assert.Equal(["banner"], AffectedUrlResolver.Rules["startPage"].ForcePurgeEverythingOnDirtyProperties);
+    }
+
     [Theory]
     [InlineData("subsidyPage", "purposes")]
     [InlineData("subsidyPage", "industries")]
