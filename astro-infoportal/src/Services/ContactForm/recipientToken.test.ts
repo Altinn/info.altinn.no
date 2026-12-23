@@ -68,6 +68,19 @@ describe("recipient token", () => {
       await readRecipientToken("attacker@example.com", currentKey),
     ).toBeNull();
     expect(await readRecipientToken("abc", currentKey)).toBeNull();
+    expect(await readRecipientToken("A", currentKey)).toBeNull();
+  });
+
+  it("can not be made for anything but one email address", async () => {
+    for (const recipient of [
+      "a@example.com,b@example.com",
+      "Support <a@example.com>",
+      "",
+    ]) {
+      await expect(
+        createRecipientToken(recipient, currentKey),
+      ).rejects.toThrow();
+    }
   });
 
   it("can not be made without a key", async () => {

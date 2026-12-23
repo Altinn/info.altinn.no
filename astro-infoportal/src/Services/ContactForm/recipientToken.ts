@@ -1,3 +1,5 @@
+import { isEmailAddress } from "./emailAddress";
+
 // The contact page carries its recipient as a token, so the form can be sent without asking Umbraco for the
 // address. AES-GCM keeps the address out of the page and makes a token for any other address impossible to forge.
 
@@ -12,6 +14,9 @@ export async function createRecipientToken(
   recipient: string,
   keys: string,
 ): Promise<string> {
+  if (!isEmailAddress(recipient)) {
+    throw new Error("The recipient is not one email address.");
+  }
   const [key] = await importKeys(keys);
   if (!key) {
     throw new Error("No contact form token key is configured.");
@@ -27,7 +32,10 @@ export async function createRecipientToken(
   return toBase64Url(concat(iv, new Uint8Array(encrypted)));
 }
 
-/** The recipient in the token, or null when no configured key made it or it has been changed. */
+/**
+ * The recipient in the token, or null when no configured key made it or it has been changed. Throws when a
+ * configured key is not a base64 AES key.
+ */
 export async function readRecipientToken(
   token: string,
   keys: string,
@@ -104,7 +112,12 @@ function fromBase64Url(value: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) {
     return null;
   }
-  return fromBase64(value.replace(/-/g, "+").replace(/_/g, "/"));
+  try {
+    return fromBase64(value.replace(/-/g, "+").replace(/_/g, "/"));
+  } catch {
+    // A length that no base64 string has, such as a single character.
+    return null;
+  }
 }
 
 function fromBase64(value: string): Uint8Array {

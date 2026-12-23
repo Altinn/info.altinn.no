@@ -1,3 +1,5 @@
+import { isEmailAddress } from "./emailAddress";
+
 export interface ContactFormFields {
   name: string;
   email: string;
@@ -54,8 +56,6 @@ const ALLOWED_EXTENSIONS = new Set([
   "msg",
 ]);
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /** Reads the posted form, with the same rules as the form itself checks before it sends. */
 export function parseContactForm(form: FormData): ContactFormParseResult {
   if (text(form, "location").trim()) {
@@ -92,7 +92,7 @@ function validateFields(form: FormData): string | null {
   if (name.length < 2 || hasLineBreak(name)) {
     return "Name is required.";
   }
-  if (!EMAIL_PATTERN.test(email)) {
+  if (!isEmailAddress(email)) {
     return "A valid email address is required.";
   }
   if (phone && !/^\d{8}$/.test(phone)) {

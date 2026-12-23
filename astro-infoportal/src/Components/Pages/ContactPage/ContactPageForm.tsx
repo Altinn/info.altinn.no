@@ -13,6 +13,7 @@ import {
   ValidationMessage,
 } from "@digdir/designsystemet-react";
 import { UploadIcon, XMarkIcon } from "@navikt/aksel-icons";
+import { isEmailAddress } from "@services/ContactForm/emailAddress";
 import type React from "react";
 import { useRef, useState } from "react";
 import type { ContactPageTexts, ContactPageVariant } from "./ContactPage.types";
@@ -70,7 +71,6 @@ const ALLOWED_EXTENSIONS = [
   "eml",
   "msg",
 ];
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const normalizePhone = (phone: string) =>
   phone.replace(/[\s-]/g, "").replace(/^(\+47|0047)/, "");
@@ -145,7 +145,7 @@ const ContactPageForm = ({
     if (next.subject.trim().length < 3) result.subject = texts.subjectRequired;
     if (next.name.trim().length < 2) result.name = texts.nameRequired;
     if (!next.email.trim()) result.email = texts.emailRequired;
-    else if (!EMAIL_REGEX.test(next.email.trim()))
+    else if (!isEmailAddress(next.email.trim()))
       result.email = texts.emailInvalid;
     if (next.phone.trim() && !/^[0-9]{8}$/.test(normalizePhone(next.phone))) {
       result.phone = texts.phoneInvalid;

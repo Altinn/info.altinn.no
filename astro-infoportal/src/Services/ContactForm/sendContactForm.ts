@@ -129,7 +129,12 @@ async function readRecipient(
   if (!token || !keys) {
     return null;
   }
-  return readRecipientToken(token, keys);
+  try {
+    return await readRecipientToken(token, keys);
+  } catch (error) {
+    console.error(`[contactform] failed to read the token keys: ${error}`);
+    return null;
+  }
 }
 
 async function toAttachment(file: File | undefined) {

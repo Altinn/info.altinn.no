@@ -117,6 +117,35 @@ describe("sendContactForm", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("answers with the JSON error when the configured key is not an AES key", async () => {
+    const { deps, sent } = dependencies({ tokenKeys: btoa("too short") });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("answers with the JSON error for a token that is not base64", async () => {
+    const { deps, sent } = dependencies();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await sendContactForm(
+      post(validForm({ recipientToken: "A" })),
+      deps,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
   it("sends nothing when no key is configured", async () => {
     const { deps, sent } = dependencies({ tokenKeys: "" });
 
@@ -133,6 +162,8 @@ describe("sendContactForm", () => {
     ["the honeypot is filled in", { location: "Oslo" }],
     ["the name is too short", { name: "A" }],
     ["the email is not an address", { email: "test" }],
+    ["the email has a display name", { email: "x<a@b.no>" }],
+    ["the email is a list", { email: "a,b@x.no" }],
     ["the phone is not 8 digits", { phone: "1234" }],
     [
       "the organisation number is not 9 digits",
