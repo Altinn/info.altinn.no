@@ -26,6 +26,10 @@ export type ContactFormParseResult =
 export const GENERIC_ERROR_MESSAGE =
   "Unable to send contact form. Please try again later.";
 
+// Far above what a person writes, and low enough that the email built from them stays small.
+const MAX_MESSAGE_LENGTH = 50_000;
+const MAX_FIELD_LENGTH = 500;
+
 export const ATTACHMENT_TOO_LARGE_MESSAGE =
   "File is too large. Maximum size is 15 MB";
 
@@ -79,6 +83,16 @@ function validateFields(form: FormData): string | null {
   }
   if (!message) {
     return "Message is required.";
+  }
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return "Message is too long.";
+  }
+  if (
+    [name, email, phone, organizationNumber, subject].some(
+      (value) => value.length > MAX_FIELD_LENGTH,
+    )
+  ) {
+    return GENERIC_ERROR_MESSAGE;
   }
   return null;
 }

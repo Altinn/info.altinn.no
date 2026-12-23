@@ -26,6 +26,7 @@ const contactFormBlock = (await getContactFormBlocks(locale)).find(
 const recipientToken = await pageRecipientToken(
   contactFormBlock?.supportEmail,
   env.CONTACT_FORM_TOKEN_KEYS,
+  env.SEND_CONTACT_FORM_VIA_CLOUDFLARE === "true",
 );
 
 const currentPath = contactPagePaths[locale][variant];

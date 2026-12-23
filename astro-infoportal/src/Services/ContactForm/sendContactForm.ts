@@ -145,39 +145,42 @@ async function readForm(request: Request): Promise<FormData | null> {
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
     return null;
   }
-  const body = await readBody(request, MAX_BODY_BYTES);
-  if (!body) {
-    return null;
-  }
+  // A body without Content-Length, or with a false one, is counted as formData() reads it.
+  let tooLarge = false;
+  const body = request.body?.pipeThrough(
+    byteLimit(MAX_BODY_BYTES, () => {
+      tooLarge = true;
+    }),
+  );
   try {
-    return await new Response(body, {
+    return await new Response(body ?? null, {
       headers: { "content-type": request.headers.get("content-type") ?? "" },
     }).formData();
-  } catch {
+  } catch (error) {
+    if (tooLarge) {
+      return null;
+    }
+    console.warn(`[contactform] could not read the posted form: ${error}`);
     return new FormData();
   }
 }
 
-// A body without Content-Length, or with a false one, is read only up to the limit.
-async function readBody(request: Request, limit: number): Promise<Blob | null> {
-  if (!request.body) {
-    return new Blob();
-  }
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
+function byteLimit(
+  limit: number,
+  onExceeded: () => void,
+): TransformStream<Uint8Array, Uint8Array> {
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      return new Blob(chunks);
-    }
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
+  return new TransformStream({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > limit) {
+        onExceeded();
+        controller.error(new Error("The body is larger than any valid post."));
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+  });
 }
 
 async function readRecipient(

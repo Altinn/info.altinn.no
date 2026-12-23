@@ -126,6 +126,30 @@ describe("sendContactForm", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("answers with the JSON error when the sender disconnects during the upload", async () => {
+    const { deps, sent } = dependencies();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("--x\r\n"));
+        controller.error(new Error("connection reset"));
+      },
+    });
+    const request = new Request("https://info.altinn.no/api/contactform/send", {
+      method: "POST",
+      body,
+      headers: { "content-type": "multipart/form-data; boundary=x" },
+      // @ts-expect-error Node needs duplex for a streamed body.
+      duplex: "half",
+    });
+
+    const response = await sendContactForm(request, deps);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ success: false });
+    expect(sent).toHaveLength(0);
+  });
+
   it("stops reading a body without Content-Length once it passes the limit", async () => {
     const { deps, sent } = dependencies();
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -293,6 +317,8 @@ describe("sendContactForm", () => {
     ],
     ["the subject has a line break", { subject: "Hei\r\nBcc: x@example.com" }],
     ["the message is empty", { message: "   " }],
+    ["the message is too long", { message: "x".repeat(50_001) }],
+    ["the subject is too long", { subject: "x".repeat(501) }],
     [
       "the file type is not allowed",
       { attachment: new File(["x"], "program.exe") },

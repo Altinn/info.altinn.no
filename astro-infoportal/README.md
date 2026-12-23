@@ -126,10 +126,11 @@ The endpoint checks the fields and the attachment with the same rules as the for
 sending a flood of email:
 
 - **For the whole environment, `CONTACT_FORM_MAX_EMAILS_PER_HOUR` emails per clock hour** (100), counted in the
-  `ContactFormQuota` Durable Object, so changing IP addresses does not get past it. A post counts once it has passed
-  the checks of the fields, the attachment and the token, also when Email Service then fails to send it, so retries
-  against a support address that is not verified yet use up the hour too. When the limit is reached, or the count can't be read, the form shows its error message until the next hour,
-  and the Worker logs `hourly email limit reached`. Set the limit to `"0"` to stop all email.
+  `ContactFormQuota` Durable Object, so changing IP addresses does not get past it. A post counts once it has passed the
+  checks of the fields, the attachment and the token, also when Email Service then fails to send it, so retries against
+  a support address that is not verified yet use up the hour too. When the limit is reached, or the count can't be read,
+  the form shows its error message until the next hour, and the Worker logs `hourly email limit reached`. Set the limit
+  to `"0"` to stop all email.
 - **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender can't use up the hour's
   emails for everyone at once.
 
