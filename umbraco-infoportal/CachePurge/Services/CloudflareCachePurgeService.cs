@@ -85,14 +85,6 @@ public class CloudflareCachePurgeService : ICloudflareCachePurgeService
         }
     }
 
-    public Task PurgeEverythingAsync(CancellationToken ct = default)
-    {
-        CloudflareOptions opts = _options.CurrentValue;
-        if (!IsConfigured(opts)) return Task.CompletedTask;
-
-        return PostPurgeAsync(opts, new { purge_everything = true }, ct);
-    }
-
     private bool IsConfigured(CloudflareOptions opts)
     {
         bool tokenMissing = string.IsNullOrWhiteSpace(opts.ApiToken);

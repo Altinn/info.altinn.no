@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.Notifications;
@@ -24,6 +25,10 @@ public class CachePurgeComposer : IComposer
         builder.Services.AddScoped<ContentUrlResolver>();
         builder.Services.AddScoped<AffectedUrlResolver>();
         builder.Services.AddScoped<CachePurgeDispatcher>();
+        builder.Services.AddScoped<FullPurgePlanner>();
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<GradualCachePurge>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<GradualCachePurge>());
 
         builder.AddNotificationHandler<ContentSavedNotification, CachePurgeOnSavedHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, CachePurgeOnPublishHandler>();

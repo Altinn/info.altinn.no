@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;
+using Infoportal.Cms.CachePurge.Models;
 using Infoportal.Cms.EditorGuides;
 using Infoportal.Cms.Hosting.Services;
 using Infoportal.Cms.Search.Services;
@@ -20,6 +21,8 @@ public class CachePurgeDispatcher
     private static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
 
     private readonly AffectedUrlResolver _resolver;
+    private readonly FullPurgePlanner _planner;
+    private readonly GradualCachePurge _gradualPurge;
     private readonly EnvironmentResolver _envResolver;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -27,12 +30,16 @@ public class CachePurgeDispatcher
 
     public CachePurgeDispatcher(
         AffectedUrlResolver resolver,
+        FullPurgePlanner planner,
+        GradualCachePurge gradualPurge,
         EnvironmentResolver envResolver,
         IOptionsMonitor<CloudflareOptions> options,
         IServiceScopeFactory scopeFactory,
         ILogger<CachePurgeDispatcher> logger)
     {
         _resolver = resolver;
+        _planner = planner;
+        _gradualPurge = gradualPurge;
         _envResolver = envResolver;
         _options = options;
         _scopeFactory = scopeFactory;
@@ -67,18 +74,51 @@ public class CachePurgeDispatcher
                 ? BuildSearchPrefixes()
                 : [];
 
-        if (urls.Count == 0 && !forcePurgeEverything && searchPrefixes.Length == 0) return;
+        // The changed pages are still purged right away below, so editors see their change before the rest of the site.
+        if (forcePurgeEverything) DispatchPurgeEverything(reason);
 
-        SchedulePurge(urls.ToArray(), forcePurgeEverything, searchPrefixes, contentIds.ToArray(), reason);
+        if (urls.Count > _options.CurrentValue.AffectedUrlThreshold)
+        {
+            if (!forcePurgeEverything) EnqueueInBatches(urls, reason);
+            urls.Clear();
+        }
+
+        if (urls.Count == 0 && searchPrefixes.Length == 0) return;
+
+        SchedulePurge(urls.ToArray(), searchPrefixes, contentIds.ToArray(), reason);
     }
 
     // Editor guides are read in the backoffice only. Without this they have no URL and no rule, which escalates to
-    // purge_everything.
+    // a purge of the whole site.
     public static bool IsOnSite(IContent content) => !EditorGuideContentTypes.Contains(content.ContentType.Alias);
 
     public void DispatchPurgeEverything(CachePurgeReason reason)
     {
-        SchedulePurge([], forcePurgeEverything: true, searchPrefixes: [], contentIds: [], reason);
+        try
+        {
+            IReadOnlyList<PurgeStep> steps = _planner.PlanFullPurge();
+            if (steps.Count == 0)
+            {
+                _logger.LogWarning("Cache purge ({Reason}): no site URL for this environment, nothing to purge", reason);
+                return;
+            }
+
+            _logger.LogWarning("Cache purge ({Reason}): purging the whole site in {Steps} steps", reason, steps.Count);
+            _gradualPurge.StartFullPurge(steps, reason.ToString());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Cache purge ({Reason}): failed to plan a purge of the whole site", reason);
+        }
+    }
+
+    // More URLs than the threshold are purged a batch at a time, like the steps of a purge of the whole site.
+    private void EnqueueInBatches(HashSet<string> urls, CachePurgeReason reason)
+    {
+        int batchSize = Math.Max(1, _options.CurrentValue.AffectedUrlThreshold);
+        PurgeStep[] steps = urls.Chunk(batchSize).Select(batch => new PurgeStep([], batch)).ToArray();
+        _logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs in {Steps} steps", reason, urls.Count, steps.Length);
+        _gradualPurge.Enqueue(steps, reason.ToString());
     }
 
     private string[] BuildSearchPrefixes()
@@ -92,10 +132,8 @@ public class CachePurgeDispatcher
         return SearchPaths.Select(p => $"{uri.Authority}{p}").ToArray();
     }
 
-    private void SchedulePurge(string[] urls, bool forcePurgeEverything, string[] searchPrefixes, int[] contentIds, CachePurgeReason reason)
+    private void SchedulePurge(string[] urls, string[] searchPrefixes, int[] contentIds, CachePurgeReason reason)
     {
-        int threshold = _options.CurrentValue.AffectedUrlThreshold;
-
         _ = Task.Run(async () =>
         {
             // Fresh scope — the notification-handling scope may be disposed by now.
@@ -105,25 +143,15 @@ public class CachePurgeDispatcher
 
             try
             {
-                if (forcePurgeEverything || urls.Length > threshold)
+                if (urls.Length > 0)
                 {
-                    logger.LogWarning(
-                        "Cache purge ({Reason}): purge_everything (force={Force}, threshold={Threshold}, {Count} collected URLs discarded)",
-                        reason, forcePurgeEverything, threshold, urls.Length);
-                    await purge.PurgeEverythingAsync();
+                    logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs", reason, urls.Length);
+                    await purge.PurgeUrlsAsync(urls);
                 }
-                else
+                if (searchPrefixes.Length > 0)
                 {
-                    if (urls.Length > 0)
-                    {
-                        logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs", reason, urls.Length);
-                        await purge.PurgeUrlsAsync(urls);
-                    }
-                    if (searchPrefixes.Length > 0)
-                    {
-                        logger.LogInformation("Cache purge ({Reason}): purging {Count} search prefixes", reason, searchPrefixes.Length);
-                        await purge.PurgePrefixesAsync(searchPrefixes);
-                    }
+                    logger.LogInformation("Cache purge ({Reason}): purging {Count} search prefixes", reason, searchPrefixes.Length);
+                    await purge.PurgePrefixesAsync(searchPrefixes);
                 }
             }
             catch (Exception ex)

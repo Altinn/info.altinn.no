@@ -108,6 +108,21 @@ The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while sea
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
 
+## Cache purge
+
+On publish, unpublish, move, sort and trash, `CachePurge/` purges the pages the change affects from the Cloudflare
+cache, under this environment's host only, as the zone is shared between the environments. When a change affects more
+than `Cloudflare:AffectedUrlThreshold` pages, it purges them a batch at a time.
+
+A change that affects every page, such as the start page's banner, purges the whole site section by section: a step of
+at most `Cloudflare:FullPurgeMaxPagesPerStep` pages every `Cloudflare:FullPurgeStepIntervalSeconds` seconds, so Umbraco
+does not have to rebuild every page at once. The pages that changed are purged right away. Admins start the same purge
+from **Settings → Cache Purge** in the backoffice, for instance after a deploy that changes every page. The steps are
+kept in memory, so a restart drops what is left, and those pages expire from the cache within 24 hours instead.
+
+To see the purge requests locally without Cloudflare, run `tools/MockCloudflare` and set `Cloudflare:ApiHost` to
+`localhost:5099`, with any `ZoneId` and `ApiToken`.
+
 ## Editor guides
 
 Guides and routine descriptions for editors are content in Umbraco, under a root node of the document type
