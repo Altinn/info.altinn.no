@@ -1,4 +1,5 @@
 import type { SchemaPageProps } from "@components/Pages/SchemaPage/SchemaPage.types";
+import { hasVisibleRichText } from "@components/Shared/RichText/htmlTransforms";
 import { type Locale, t } from "@i18n/index";
 import { ProviderResolver } from "@services/Providers/ProviderResolver";
 import {
@@ -48,6 +49,9 @@ function normalizeAltinnFormDeeplink(raw: string | undefined): string | undefine
   }
   return raw;
 }
+
+const visibleRichText = (richText: any) =>
+  hasVisibleRichText(richText) ? richText : undefined;
 
 export class SchemaPageTransformer implements IJSONTransformer {
   public async Transform(
@@ -252,11 +256,11 @@ export class SchemaPageTransformer implements IJSONTransformer {
       preInstansiated: props.preInstansiated || false,
       schemaNotInUse: props.schemaNotInUse || false,
       deactivateButton: props.deactivateButton || false,
-      deadline: props.deadlineRichText,
+      deadline: visibleRichText(props.deadlineRichText),
       deadlineText: t("schema.deadline", locale),
-      processTime: props.processTimeRichText,
+      processTime: visibleRichText(props.processTimeRichText),
       processTimeText: t("schema.processTime", locale),
-      fee: props.feeRichText,
+      fee: visibleRichText(props.feeRichText),
       feeText: t("schema.fee", locale),
       securityLevelInfo: props.securityLevelInfo || undefined,
       shallowLink: props.shallowLink || undefined,
