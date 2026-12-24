@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasVisibleRichText,
   transformRichTextHtml,
   walkAndTransformRichText,
 } from "./htmlTransforms";
@@ -155,5 +156,30 @@ describe("rewriteTables: responsive scroll wrapper (issue #359)", () => {
     expect((data.items[0] as { html: string }).html).toContain(
       'aria-label="Tabell"',
     );
+  });
+});
+
+describe("hasVisibleRichText", () => {
+  const richText = (html?: string | null) => ({
+    items: [{ componentName: "RichText", html }],
+  });
+
+  it.each([
+    ["no value", undefined],
+    ["no items", { items: [] }],
+    ["no html", richText(null)],
+    ["an empty paragraph", richText("<p></p>")],
+    ["only spaces and line breaks", richText("<p>&nbsp;<br>\u00a0</p>")],
+    ["a block whose content is gone", { items: [{}] }],
+  ])("is false for %s", (_, value) => {
+    expect(hasVisibleRichText(value)).toBe(false);
+  });
+
+  it.each([
+    ["text", richText("<p>4 uker</p>")],
+    ["an image without text", richText('<p><img src="/a.png"></p>')],
+    ["a block", { items: [{ componentName: "LinkBlock" }] }],
+  ])("is true for %s", (_, value) => {
+    expect(hasVisibleRichText(value)).toBe(true);
   });
 });
