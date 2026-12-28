@@ -151,10 +151,10 @@ for the pages that use it. Pages that are not published can show the old block u
 24 hours. So can the `/nn/` and `/en/` addresses of a page that is not published in those languages: the site shows the
 bokmål version there, but publishing the page purges only the addresses of the languages it is published in.
 
-A change to a shared block never purges the whole site, whether the block is published, unpublished, sorted, moved or
-deleted. It purges at most the block's own address, such as `/eksterne-linker/...`, which only blocks published in
-bokmål have. After it is unpublished or deleted, a block can therefore show for up to 24 hours at that address, and on
-the pages that used it unless editors publish them.
+A change to a shared block therefore purges nothing, whether the block is published, unpublished, sorted, deleted, or
+moved within "Delte blokker". The site shows no page at a block's own address, so nothing goes stale there. Editors who
+unpublish or delete a block also publish the pages that used it, which can otherwise show it for up to 24 hours. Moving
+a block out of "Delte blokker", or into it from elsewhere, still purges the whole site.
 
 Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing most
 content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice

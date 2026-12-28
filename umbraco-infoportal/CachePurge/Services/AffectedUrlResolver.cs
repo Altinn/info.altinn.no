@@ -198,7 +198,6 @@ public class AffectedUrlResolver
     private readonly ContentUrlResolver _urlResolver;
     private readonly IContentService _contentService;
     private readonly IContentChangeTracker _changeTracker;
-    private readonly SharedBlocks _sharedBlocks;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly ILogger<AffectedUrlResolver> _logger;
 
@@ -206,14 +205,12 @@ public class AffectedUrlResolver
         ContentUrlResolver urlResolver,
         IContentService contentService,
         IContentChangeTracker changeTracker,
-        SharedBlocks sharedBlocks,
         IOptionsMonitor<CloudflareOptions> options,
         ILogger<AffectedUrlResolver> logger)
     {
         _urlResolver = urlResolver;
         _contentService = contentService;
         _changeTracker = changeTracker;
-        _sharedBlocks = sharedBlocks;
         _options = options;
         _logger = logger;
     }
@@ -248,8 +245,6 @@ public class AffectedUrlResolver
 
         if (urls.Count == 0 && !ruleApplied)
         {
-            if (_sharedBlocks.Contains(content.Path)) return new AffectedUrlSet(urls, ForcePurgeEverything: false);
-
             LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);
         }

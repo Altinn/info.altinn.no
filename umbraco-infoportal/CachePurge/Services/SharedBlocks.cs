@@ -6,8 +6,8 @@ using Umbraco.Cms.Core.Services;
 namespace Infoportal.Cms.CachePurge.Services;
 
 /// <summary>
-/// "Delte blokker" and what is below it. Editors publish the pages that use a block when they change it, so a change
-/// here never purges the whole site.
+/// "Delte blokker" and what is below it. A change that stays in here purges nothing: editors publish the pages that use
+/// a block when they change it, and a block shows nothing at an address of its own.
 /// </summary>
 public class SharedBlocks
 {
