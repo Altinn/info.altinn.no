@@ -70,6 +70,15 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
     }
 
+    // Editors publish the pages that use a shared block when they change it. The README says more, under "Shared blocks
+    // and the cache".
+    [Fact]
+    public void Blocks_have_no_rules()
+    {
+        Assert.Contains("urlBlock", ContentTypes.Value.Keys);
+        Assert.DoesNotContain(AffectedUrlResolver.Rules.Keys, alias => alias.EndsWith("Block", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static HashSet<string> PropertiesOf(string alias)
     {
         HashSet<string> properties = new(StringComparer.Ordinal);

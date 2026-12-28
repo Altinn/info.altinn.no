@@ -141,3 +141,21 @@ A guide can show a table of contents, with the toggle "Vis innholdsfortegnelse".
 guide's H2 and H3 headings, with each H3 under the H2 before it, and gives the headings ids from their text. As the
 guide is in a shadow root and Umbraco's router handles every link click that reaches the window, the reader follows
 the table of contents' links itself.
+
+## Shared blocks and the cache
+
+Pages show the content of the blocks under "Delte blokker" that are picked on them. When editors change such a block,
+they also publish the pages that use it, which purges those pages from the Cloudflare cache. This is a deliberate
+choice, so `CachePurge/` has no rules for blocks: publishing a block purges only the block's own address, such as
+`/eksterne-linker/...`. Pages that are not published show the old block until they expire from the cache, within
+24 hours. Publishing a page purges it also when the page itself has no changes. Unpublishing or deleting a block is
+different: the block has no address any more, so that purges the whole site.
+
+Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing
+content without a rule falls back to `purge_everything`, where an environment with a site address purges one URL. Set
+these to make local content have URLs too. Nothing is sent to Cloudflare without `ZoneId` and `ApiToken`:
+
+```
+Umbraco__CMS__Security__BackOfficeHost=http://cms.local.altinn.info:43450
+Cloudflare__SiteBaseUrls__local=https://local.example
+```
