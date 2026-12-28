@@ -127,10 +127,12 @@ take a new snapshot, since the forms in the old snapshot stop working too.
 The endpoint checks the fields and the attachment with the same rules as the form. To keep an attack from sending a
 flood of email, the environment sends at most 3 emails a minute: `CONTACT_FORM_RATE_LIMITER` in `wrangler.jsonc`, a
 Workers [rate limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) with the
-same key for every post, so changing IP addresses does not get past it. Cloudflare counts it in each of its locations,
-and only roughly: most visitors from Norway reach one or a few locations, but an attack spread over many countries can
-get 3 a minute in each. Since a token only sends to a support address in Umbraco, a flood fills a support mailbox; it
-can't send to anyone else. The binding's period can only be 10 or 60 seconds, so it can't count per hour.
+same key for every post, so changing IP addresses does not get past it. Its `"scope": "global"` counts across all
+Cloudflare locations. Wrangler accepts it, but Cloudflare's docs don't describe it yet, so check after the first deploy
+that the deploy went through; if Cloudflare ignores it, each location counts on its own, and only roughly, so an attack
+spread over many countries can get 3 a minute in each. Since a token only sends to a support address in Umbraco, a flood
+fills a support mailbox; it can't send to anyone else. The binding's period can only be 10 or 60 seconds, so it can't
+count per hour.
 
 A post counts once it has passed the checks of the fields, the attachment and the token, also when Email Service then
 fails to send it. When the limit is reached, the form shows its error message, and the Worker logs `email limit

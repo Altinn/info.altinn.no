@@ -36,8 +36,7 @@ export const POST: APIRoute = async ({ request, url }) => {
   });
 };
 
-// One key for every post, so the limit in wrangler.jsonc is for the whole environment, though Cloudflare counts it
-// in each of its locations.
+// One key for every post, so the limit in wrangler.jsonc is for the whole environment.
 function environmentLimit(): EmailLimit {
   const limiter = env.CONTACT_FORM_RATE_LIMITER as unknown as RateLimiter;
   return {

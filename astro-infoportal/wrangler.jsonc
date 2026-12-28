@@ -29,7 +29,7 @@
 	},
 	"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 	"ratelimits": [
-		{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+		{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 }, "scope": "global" }
 	],
 	"env": {
 		"prod": {
@@ -46,7 +46,7 @@
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } }
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 }, "scope": "global" }
 			]
 		},
 		"at22": {
@@ -63,7 +63,7 @@
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 3, "period": 60 } }
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 3, "period": 60 }, "scope": "global" }
 			]
 		},
 		"at23": {
@@ -80,7 +80,7 @@
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1004", "simple": { "limit": 3, "period": 60 } }
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1004", "simple": { "limit": 3, "period": 60 }, "scope": "global" }
 			]
 		},
 		"tt02": {
@@ -97,7 +97,7 @@
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
 			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1005", "simple": { "limit": 3, "period": 60 } }
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1005", "simple": { "limit": 3, "period": 60 }, "scope": "global" }
 			]
 		}
 	}
