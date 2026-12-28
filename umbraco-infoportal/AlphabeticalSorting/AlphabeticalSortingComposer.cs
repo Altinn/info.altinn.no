@@ -13,6 +13,8 @@ public class AlphabeticalSortingComposer : IComposer
             builder.Config.GetSection(AlphabeticalSortingOptions.SectionName));
         builder.Services.AddSingleton<SortedParentFinder>();
         builder.Services.AddSingleton<ChildSorter>();
+        builder.Services.AddSingleton<IAlphabeticalSorter, AlphabeticalSorter>();
+        builder.Services.AddSingleton<SortingRunner>();
         builder.Services.AddSingleton<IDistributedBackgroundJob, AlphabeticalSortingJob>();
     }
 }

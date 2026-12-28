@@ -1,0 +1,23 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Altinn.AlphabeticalSorting",
+  "version": "0.1.0",
+  "extensions": [
+    {
+      "type": "dashboard",
+      "alias": "Altinn.Dashboard.AlphabeticalSorting",
+      "name": "Alphabetical Sorting",
+      "element": "/App_Plugins/AlphabeticalSorting/dashboard.js",
+      "elementName": "altinn-alphabetical-sorting",
+      "weight": 29,
+      "meta": {
+        "label": "Alphabetical Sorting",
+        "pathname": "alphabetical-sorting"
+      },
+      "conditions": [
+        { "alias": "Umb.Condition.SectionAlias", "match": "Umb.Section.Settings" },
+        { "alias": "Umb.Condition.CurrentUser.IsAdmin" }
+      ]
+    }
+  ]
+}
