@@ -25,6 +25,9 @@ async function fetchReferencedContent(reference: any, locale: Locale) {
 // on every render, so a render after a purge sees a changed support address.
 const lastReadBlocks = new Map<Locale, ContactFormBlockData[]>();
 
+// How long a render waits for Umbraco when it has contact forms to fall back on.
+const READ_TIMEOUT_MS = 3000;
+
 export interface ContactFormBlocks {
   blocks: ContactFormBlockData[];
   /** Read earlier, because Umbraco can't be reached: a page made from them must not be cached. */
@@ -34,12 +37,18 @@ export interface ContactFormBlocks {
 export async function getContactFormBlocks(
   locale: Locale,
 ): Promise<ContactFormBlocks> {
+  const lastRead = lastReadBlocks.get(locale);
   try {
-    const blocks = await readContactFormBlocks(locale);
+    const blocks = await (lastRead
+      ? withTimeout(readContactFormBlocks(locale), READ_TIMEOUT_MS)
+      : readContactFormBlocks(locale));
+    // Umbraco's client gives an empty list for some failures, such as a failed bokmål retry.
+    if (blocks.length === 0 && lastRead) {
+      throw new Error("Umbraco gave no contact forms");
+    }
     lastReadBlocks.set(locale, blocks);
     return { blocks, fromLastRead: false };
   } catch (error) {
-    const lastRead = lastReadBlocks.get(locale);
     if (!lastRead) {
       throw error;
     }
@@ -47,6 +56,21 @@ export async function getContactFormBlocks(
       `[contactform] Umbraco can't be reached, so the page uses the contact forms it last read: ${error}`,
     );
     return { blocks: lastRead, fromLastRead: true };
+  }
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`no answer within ${ms} ms`)),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

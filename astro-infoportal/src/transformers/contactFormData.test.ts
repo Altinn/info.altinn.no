@@ -149,4 +149,54 @@ describe("getContactFormBlocks", () => {
 
     await expect(fresh.getContactFormBlocks("en")).rejects.toThrow("503");
   });
+
+  it("keeps the contact forms it last read when Umbraco gives an empty list", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchUmbracoContent.mockResolvedValue(
+      contactFormPage([
+        {
+          content: {
+            id: "kept",
+            properties: { supportEmail: "a@example.com" },
+          },
+        },
+      ]),
+    );
+    await getContactFormBlocks("en");
+
+    fetchUmbracoContentList.mockResolvedValueOnce([]);
+    expect(await getContactFormBlocks("en")).toMatchObject({
+      blocks: [{ schemaId: "kept" }],
+      fromLastRead: true,
+    });
+    expect((await getContactFormBlocks("en")).fromLastRead).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it("uses the contact forms it last read when Umbraco doesn't answer within 3 seconds", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchUmbracoContent.mockResolvedValue(
+      contactFormPage([
+        {
+          content: {
+            id: "kept",
+            properties: { supportEmail: "a@example.com" },
+          },
+        },
+      ]),
+    );
+    await getContactFormBlocks("nb");
+    vi.useFakeTimers();
+    fetchUmbracoContentList.mockReturnValueOnce(new Promise(() => {}));
+
+    const blocks = getContactFormBlocks("nb");
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(await blocks).toMatchObject({
+      blocks: [{ schemaId: "kept" }],
+      fromLastRead: true,
+    });
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 });
