@@ -33,16 +33,15 @@ async function postValidForm(tokenAgeMs: number) {
 }
 
 function useCloudflareBindings() {
-  const take = vi.fn(async () => true);
-  const idFromName = vi.fn((name: string) => name);
+  const limit = vi.fn(async () => ({ success: true }));
   const send = vi.fn(async () => ({ messageId: "id-1" }));
   Object.assign(bindings, {
     SEND_CONTACT_FORM_VIA_CLOUDFLARE: "true",
     CONTACT_FORM_TOKEN_KEYS: tokenKeys,
-    CONTACT_FORM_QUOTA: { idFromName, get: () => ({ take }) },
+    CONTACT_FORM_RATE_LIMITER: { limit },
     CONTACT_FORM_EMAIL: { send },
   });
-  return { take, idFromName, send };
+  return { limit, send };
 }
 
 function call() {
@@ -62,15 +61,14 @@ describe("POST /api/contactform/send", () => {
     vi.restoreAllMocks();
   });
 
-  it("counts the email in the environment's quota of 100 an hour, and sends it", async () => {
-    const { take, idFromName, send } = useCloudflareBindings();
+  it("counts the email against the limit for the whole environment, and sends it", async () => {
+    const { limit, send } = useCloudflareBindings();
     vi.spyOn(console, "log").mockImplementation(() => {});
 
     const response = await postValidForm(HOUR_MS);
 
     expect(response.status).toBe(200);
-    expect(idFromName).toHaveBeenCalledWith("environment");
-    expect(take).toHaveBeenCalledWith(100);
+    expect(limit).toHaveBeenCalledWith({ key: "environment" });
     expect(send).toHaveBeenCalledOnce();
   });
 

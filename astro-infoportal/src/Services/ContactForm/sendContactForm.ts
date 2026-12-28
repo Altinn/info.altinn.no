@@ -16,14 +16,14 @@ export interface EmailSender {
   send(message: ContactFormEmail): Promise<{ messageId: string }>;
 }
 
-/** The emails left for the whole environment this hour. */
-export interface EmailQuota {
+/** Whether the environment may send one more email now. */
+export interface EmailLimit {
   take(): Promise<boolean>;
 }
 
 export interface ContactFormDependencies {
   email: EmailSender;
-  emailQuota: EmailQuota;
+  emailLimit: EmailLimit;
   tokenKeys: string;
   /** How long after the page made it a token still sends. */
   tokenMaxAgeMs: number;
@@ -86,9 +86,9 @@ async function handlePost(
     return failure(400, GENERIC_ERROR_MESSAGE);
   }
 
-  // Counted last, so posts that would send nothing do not use up the hour's emails.
-  if (!(await takeFromQuota(dependencies.emailQuota))) {
-    console.error("[contactform] rejected: hourly email limit reached");
+  // Counted last, so posts that would send nothing do not use up the limit.
+  if (!(await takeFromLimit(dependencies.emailLimit))) {
+    console.error("[contactform] rejected: email limit reached");
     return failure(429, GENERIC_ERROR_MESSAGE);
   }
 
@@ -119,13 +119,11 @@ async function deliver(
   }
 }
 
-async function takeFromQuota(quota: EmailQuota): Promise<boolean> {
+async function takeFromLimit(limit: EmailLimit): Promise<boolean> {
   try {
-    return await quota.take();
+    return await limit.take();
   } catch (error) {
-    console.error(
-      `[contactform] failed to check the hourly email limit: ${error}`,
-    );
+    console.error(`[contactform] failed to check the email limit: ${error}`);
     return false;
   }
 }

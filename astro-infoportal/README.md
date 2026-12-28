@@ -116,7 +116,7 @@ so a changed address reaches the page. While Umbraco can't be reached, a render 
 read, so the page still shows the form. With the flag on, a page that gets no contact form from Umbraco fails rather
 than be cached with a form that can't send.
 
-A token also carries when it was made, and the endpoint sends only within a week of that (`TOKEN_MAX_AGE_HOURS` in
+A token also carries when it was made, and the endpoint sends only within a week of that (`TOKEN_MAX_AGE_MS` in
 `src/pages/api/contactform/send.ts`). So after an editor changes a support address, a page saved or cached with the old
 address stops sending to it within a week. The age has to cover a page that is a day old in the edge cache, and in
 fallback mode a snapshot that is as old as the outage: with a week, the form keeps working from the snapshot through an
@@ -125,44 +125,21 @@ it. To stop an old address at once, change the key and drop the old one (see bel
 take a new snapshot, since the forms in the old snapshot stop working too.
 
 The endpoint checks the fields and the attachment with the same rules as the form. To keep an attack from sending a
-flood of email, the whole environment sends at most 100 emails per clock hour (`MAX_EMAILS_PER_HOUR` in
-`src/pages/api/contactform/send.ts`), as Umbraco did. They are counted in the `ContactFormQuota` Durable Object, so
-changing IP addresses does not get past the limit. One sender can still use up the hour, and the form then stops for
-everyone until the next hour: that is the cost of a limit for the whole environment.
+flood of email, the environment sends at most 3 emails a minute: `CONTACT_FORM_RATE_LIMITER` in `wrangler.jsonc`, a
+Workers [rate limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) with the
+same key for every post, so changing IP addresses does not get past it. Cloudflare counts it in each of its locations,
+and only roughly: most visitors from Norway reach one or a few locations, but an attack spread over many countries can
+get 3 a minute in each. Since a token only sends to a support address in Umbraco, a flood fills a support mailbox; it
+can't send to anyone else. The binding's period can only be 10 or 60 seconds, so it can't count per hour.
 
 A post counts once it has passed the checks of the fields, the attachment and the token, also when Email Service then
-fails to send it, so retries against a support address that is not verified yet use up the hour too. When the limit is
-reached, the form shows its error message until the next hour, and the Worker logs `hourly email limit reached`. While
-the count can't be read, the form shows its error message too, and the Worker logs `failed to check the hourly email
-limit`. To stop email from Cloudflare at once, set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"false"` and deploy: the form
-then goes to Umbraco again.
+fails to send it. When the limit is reached, the form shows its error message, and the Worker logs `email limit
+reached`; a minute later, the form sends again. When the limit can't be checked, nothing is sent, and the Worker logs
+`failed to check the email limit`. To stop email from Cloudflare at once, set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to
+`"false"` and deploy: the form then goes to Umbraco again.
 
-The Durable Object is why `wrangler.jsonc` sets `main` to `src/worker.ts`: the Worker's entry must export the class.
-Wrangler creates it on deploy, from `migrations`. Each env gets `migrations` from the top level, but the
-`durable_objects` binding must be repeated in each env, since Wrangler does not pass bindings on.
-
-### Rolling back past the Durable Object
-
-The first deploy with the `v1` migration creates `ContactFormQuota` in the environment, also while the flag is off.
-After that, Cloudflare refuses `wrangler rollback` to a version from before the migration, and a deploy of older code
-fails, because that code doesn't export the class. Rolling back between versions that have the same migrations works
-as usual.
-
-So when something else in a later change breaks, revert that change and keep `src/worker.ts`, `ContactFormQuota` and
-their configuration. To go back to code without the Durable Object, deploy that code with a `wrangler.jsonc` that:
-
-1. has no `durable_objects` binding, and
-2. keeps the `v1` migration and adds one that deletes the class, at the top level:
-
-   ```jsonc
-   "migrations": [
-     { "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] },
-     { "tag": "v2", "deleted_classes": ["ContactFormQuota"] }
-   ],
-   ```
-
-This deletes the hour's count, which is all the class stores. Adding the class again later needs a new tag, such as
-`v3` with `new_sqlite_classes`.
+The `send_email` and `ratelimits` bindings are repeated in each env in `wrangler.jsonc`, since Wrangler does not pass
+bindings on to envs. Each environment has a `namespace_id` of its own, so they don't share a count.
 
 ### Turn it on in an environment
 

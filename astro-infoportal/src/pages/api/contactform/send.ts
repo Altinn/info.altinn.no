@@ -1,8 +1,7 @@
 import { env } from "cloudflare:workers";
 import { UMBRACO_API_URL } from "@api/umbraco/client";
-import { HOUR_MS } from "@services/ContactForm/hourlyQuota";
 import {
-  type EmailQuota,
+  type EmailLimit,
   type EmailSender,
   sendContactForm,
 } from "@services/ContactForm/sendContactForm";
@@ -12,15 +11,12 @@ export const prerender = false;
 
 // Must be in allowed_sender_addresses of CONTACT_FORM_EMAIL in wrangler.jsonc.
 const FROM_ADDRESS = "noreply@altinn.no";
-// Like Umbraco's limit for the contact form.
-const MAX_EMAILS_PER_HOUR = 100;
-// Covers a page a day old in the edge cache and a snapshot as old as an outage of up to six days.
-const TOKEN_MAX_AGE_HOURS = 168;
+// A week: covers a page a day old in the edge cache and a snapshot as old as an outage of up to six days.
+const TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-// The calls the route makes on the ContactFormQuota Durable Object binding.
-interface QuotaNamespace {
-  idFromName(name: string): unknown;
-  get(id: unknown): { take(limit: number): Promise<boolean> };
+// The call the route makes on the CONTACT_FORM_RATE_LIMITER binding.
+interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
 export const POST: APIRoute = async ({ request, url }) => {
@@ -33,19 +29,18 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   return sendContactForm(request, {
     email: env.CONTACT_FORM_EMAIL as unknown as EmailSender,
-    emailQuota: environmentQuota(),
+    emailLimit: environmentLimit(),
     tokenKeys: env.CONTACT_FORM_TOKEN_KEYS ?? "",
-    tokenMaxAgeMs: TOKEN_MAX_AGE_HOURS * HOUR_MS,
+    tokenMaxAgeMs: TOKEN_MAX_AGE_MS,
     fromAddress: FROM_ADDRESS,
   });
 };
 
-function environmentQuota(): EmailQuota {
-  const namespace = env.CONTACT_FORM_QUOTA as unknown as QuotaNamespace;
+// One key for every post, so the limit in wrangler.jsonc is for the whole environment, though Cloudflare counts it
+// in each of its locations.
+function environmentLimit(): EmailLimit {
+  const limiter = env.CONTACT_FORM_RATE_LIMITER as unknown as RateLimiter;
   return {
-    take: () =>
-      namespace
-        .get(namespace.idFromName("environment"))
-        .take(MAX_EMAILS_PER_HOUR),
+    take: async () => (await limiter.limit({ key: "environment" })).success,
   };
 }

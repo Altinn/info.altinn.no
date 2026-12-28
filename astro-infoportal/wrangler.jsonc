@@ -1,6 +1,5 @@
 {
 	"name": "astro-infoportal-at22",
-	"main": "./src/worker.ts",
 	"compatibility_date": "2026-05-01",
 	"compatibility_flags": [
 		"nodejs_compat",
@@ -29,8 +28,9 @@
 		"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 	},
 	"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-	"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] },
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] }],
+	"ratelimits": [
+		{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+	],
 	"env": {
 		"prod": {
 			"name": "astro-infoportal-prod",
@@ -45,7 +45,9 @@
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
+			"ratelimits": [
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } }
+			]
 		},
 		"at22": {
 			"name": "astro-infoportal-at22",
@@ -60,7 +62,9 @@
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
+			"ratelimits": [
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 3, "period": 60 } }
+			]
 		},
 		"at23": {
 			"name": "astro-infoportal-at23",
@@ -75,7 +79,9 @@
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
+			"ratelimits": [
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1004", "simple": { "limit": 3, "period": 60 } }
+			]
 		},
 		"tt02": {
 			"name": "astro-infoportal-tt02",
@@ -90,7 +96,9 @@
 				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
+			"ratelimits": [
+				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1005", "simple": { "limit": 3, "period": 60 } }
+			]
 		}
 	}
 }

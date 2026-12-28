@@ -54,7 +54,7 @@ function dependencies(overrides: Partial<ContactFormDependencies> = {}) {
         return { messageId: "id-1" };
       }),
     },
-    emailQuota: { take: vi.fn(async () => true) },
+    emailLimit: { take: vi.fn(async () => true) },
     tokenKeys,
     tokenMaxAgeMs: HOUR_MS,
     fromAddress: "noreply@example.com",
@@ -431,9 +431,9 @@ describe("sendContactForm", () => {
     vi.restoreAllMocks();
   });
 
-  it("sends nothing when the environment has sent its emails for the hour", async () => {
+  it("sends nothing when the environment has reached its email limit", async () => {
     const { deps, sent } = dependencies({
-      emailQuota: { take: vi.fn(async () => false) },
+      emailLimit: { take: vi.fn(async () => false) },
     });
     vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -447,9 +447,9 @@ describe("sendContactForm", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("sends nothing when the hourly limit can't be checked", async () => {
+  it("sends nothing when the email limit can't be checked", async () => {
     const { deps, sent } = dependencies({
-      emailQuota: { take: vi.fn().mockRejectedValue(new Error("unavailable")) },
+      emailLimit: { take: vi.fn().mockRejectedValue(new Error("unavailable")) },
     });
     vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -462,9 +462,9 @@ describe("sendContactForm", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("does not count posts that send nothing against the hourly limit", async () => {
+  it("does not count posts that send nothing against the email limit", async () => {
     const take = vi.fn(async () => true);
-    const { deps } = dependencies({ emailQuota: { take } });
+    const { deps } = dependencies({ emailLimit: { take } });
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await sendContactForm(post(validForm({ recipientToken: "forged" })), deps);
