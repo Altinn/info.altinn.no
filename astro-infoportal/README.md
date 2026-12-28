@@ -125,12 +125,13 @@ a new snapshot, since the forms in the old snapshot stop working too.
 The endpoint checks the fields and the attachment with the same rules as the form. Two limits keep an attack from
 sending a flood of email:
 
-- **For the whole environment, `CONTACT_FORM_MAX_EMAILS_PER_HOUR` emails per clock hour** (100), counted in the
-  `ContactFormQuota` Durable Object, so changing IP addresses does not get past it. A post counts once it has passed the
-  checks of the fields, the attachment and the token, also when Email Service then fails to send it, so retries against
-  a support address that is not verified yet use up the hour too. When the limit is reached, or the count can't be read,
-  the form shows its error message until the next hour, and the Worker logs `hourly email limit reached`. Set the limit
-  to `"0"` to stop all email.
+- **100 emails per clock hour for the whole environment** (`MAX_EMAILS_PER_HOUR` in
+  `src/pages/api/contactform/send.ts`), counted in the `ContactFormQuota` Durable Object, so changing IP addresses does
+  not get past it. A post counts once it has passed the checks of the fields, the attachment and the token, also when
+  Email Service then fails to send it, so retries against a support address that is not verified yet use up the hour
+  too. When the limit is reached, or the count can't be read, the form shows its error message until the next hour, and
+  the Worker logs `hourly email limit reached`. To stop email from Cloudflare at once, set
+  `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"false"` and deploy: the form then goes to Umbraco again.
 - **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender needs about 20 minutes to
   use up the hour's emails, rather than seconds. It can still do so, and the form then stops for everyone until the
   next hour: that is the cost of a limit for the whole environment.

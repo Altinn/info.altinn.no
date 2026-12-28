@@ -39,7 +39,6 @@ function useCloudflareBindings() {
   Object.assign(bindings, {
     SEND_CONTACT_FORM_VIA_CLOUDFLARE: "true",
     CONTACT_FORM_TOKEN_KEYS: tokenKeys,
-    CONTACT_FORM_MAX_EMAILS_PER_HOUR: "7",
     CONTACT_FORM_TOKEN_MAX_AGE_HOURS: "2",
     CONTACT_FORM_QUOTA: { idFromName, get: () => ({ take }) },
     CONTACT_FORM_EMAIL: { send },
@@ -64,7 +63,7 @@ describe("POST /api/contactform/send", () => {
     vi.restoreAllMocks();
   });
 
-  it("counts the email in the environment's quota with the configured limit, and sends it", async () => {
+  it("counts the email in the environment's quota of 100 an hour, and sends it", async () => {
     const { take, idFromName, send } = useCloudflareBindings();
     vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -72,7 +71,7 @@ describe("POST /api/contactform/send", () => {
 
     expect(response.status).toBe(200);
     expect(idFromName).toHaveBeenCalledWith("environment");
-    expect(take).toHaveBeenCalledWith(7);
+    expect(take).toHaveBeenCalledWith(100);
     expect(send).toHaveBeenCalledOnce();
   });
 

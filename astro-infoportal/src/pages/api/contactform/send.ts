@@ -13,7 +13,8 @@ import type { APIRoute } from "astro";
 export const prerender = false;
 
 const DEFAULT_FROM_ADDRESS = "noreply@altinn.no";
-const DEFAULT_MAX_EMAILS_PER_HOUR = 100;
+// Like Umbraco's limit for the contact form.
+const MAX_EMAILS_PER_HOUR = 100;
 const DEFAULT_TOKEN_MAX_AGE_HOURS = 168;
 
 // The calls the route makes on the ContactFormQuota Durable Object binding.
@@ -47,12 +48,10 @@ export const POST: APIRoute = async ({ request, url }) => {
 
 function environmentQuota(): EmailQuota {
   const namespace = env.CONTACT_FORM_QUOTA as unknown as QuotaNamespace;
-  const limit = numberSetting(
-    "CONTACT_FORM_MAX_EMAILS_PER_HOUR",
-    env.CONTACT_FORM_MAX_EMAILS_PER_HOUR,
-    DEFAULT_MAX_EMAILS_PER_HOUR,
-  );
   return {
-    take: () => namespace.get(namespace.idFromName("environment")).take(limit),
+    take: () =>
+      namespace
+        .get(namespace.idFromName("environment"))
+        .take(MAX_EMAILS_PER_HOUR),
   };
 }
