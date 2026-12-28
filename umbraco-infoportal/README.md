@@ -151,9 +151,9 @@ for the pages that use it. Pages that are not published can show the old block u
 24 hours. So can the `/nn/` and `/en/` addresses of a page that is not published in those languages: the site shows the
 bokmål version there, but publishing the page purges only the addresses of the languages it is published in.
 
-What publishing, unpublishing or deleting a shared block purges depends on whether the block has an address of its own, such as
-`/eksterne-linker/...`. Only a block published in bokmål has one, since "Delte blokker" is outside the start page,
-which has the addresses for the other languages:
+What publishing, unpublishing or deleting a shared block purges depends on whether the block has an address of its own,
+such as `/eksterne-linker/...`. Only a block published in bokmål has one, since "Delte blokker" is outside the start
+page, which has the addresses for the other languages:
 
 | Change                                                              | Purges                  |
 |---------------------------------------------------------------------|-------------------------|
