@@ -116,6 +116,27 @@ describe("readPostedForm", () => {
     },
   );
 
+  it("stops reading a body that has not arrived after 50 seconds", async () => {
+    vi.useFakeTimers();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("--b0undary\r\n"));
+      },
+    });
+    const request = new Request(URL, {
+      method: "POST",
+      body,
+      duplex: "half",
+      headers: { "content-type": "multipart/form-data; boundary=b0undary" },
+    } as RequestInit);
+
+    const posted = readPostedForm(request);
+    await vi.advanceTimersByTimeAsync(50_000);
+
+    expect(await posted).toEqual({ ok: false, reason: "tooSlow" });
+    vi.useRealTimers();
+  });
+
   it("reads a quoted boundary", async () => {
     const request = new Request(URL, {
       method: "POST",

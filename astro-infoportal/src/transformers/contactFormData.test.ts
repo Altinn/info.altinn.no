@@ -117,4 +117,34 @@ describe("getContactFormBlocks", () => {
       { schemaId: "no-email", supportEmail: "", startCompanyFormat: false },
     ]);
   });
+
+  it("uses the contact forms it last read when Umbraco can't be reached, and Umbraco's again once it answers", async () => {
+    const block = (supportEmail: string) =>
+      contactFormPage([
+        { content: { id: "block-id", properties: { supportEmail } } },
+      ]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchUmbracoContent.mockResolvedValue(block("old@example.com"));
+    await getContactFormBlocks("nn");
+
+    fetchUmbracoContentList.mockRejectedValueOnce(new Error("503"));
+    expect((await getContactFormBlocks("nn"))[0].supportEmail).toBe(
+      "old@example.com",
+    );
+    expect(warn).toHaveBeenCalledOnce();
+
+    fetchUmbracoContent.mockResolvedValue(block("new@example.com"));
+    expect((await getContactFormBlocks("nn"))[0].supportEmail).toBe(
+      "new@example.com",
+    );
+    warn.mockRestore();
+  });
+
+  it("fails when Umbraco can't be reached and it has read no contact forms for the language", async () => {
+    vi.resetModules();
+    const fresh = await import("./contactFormData");
+    fetchUmbracoContentList.mockRejectedValueOnce(new Error("503"));
+
+    await expect(fresh.getContactFormBlocks("en")).rejects.toThrow("503");
+  });
 });

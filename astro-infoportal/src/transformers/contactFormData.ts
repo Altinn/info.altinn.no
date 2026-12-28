@@ -21,8 +21,30 @@ async function fetchReferencedContent(reference: any, locale: Locale) {
   return fetchUmbracoContent(target, locale);
 }
 
-// Not cached in the isolate: the page carries supportEmail, so a re-render after a purge must see a changed address.
+// Used only when Umbraco can't be reached, so the contact page and its form keep working. Otherwise Umbraco is asked
+// on every render, so a render after a purge sees a changed support address.
+const lastReadBlocks = new Map<Locale, ContactFormBlockData[]>();
+
 export async function getContactFormBlocks(
+  locale: Locale,
+): Promise<ContactFormBlockData[]> {
+  try {
+    const blocks = await readContactFormBlocks(locale);
+    lastReadBlocks.set(locale, blocks);
+    return blocks;
+  } catch (error) {
+    const lastRead = lastReadBlocks.get(locale);
+    if (!lastRead) {
+      throw error;
+    }
+    console.warn(
+      `[contactform] Umbraco can't be reached, so the page uses the contact forms it last read: ${error}`,
+    );
+    return lastRead;
+  }
+}
+
+async function readContactFormBlocks(
   locale: Locale,
 ): Promise<ContactFormBlockData[]> {
   const pages = await fetchUmbracoContentList(

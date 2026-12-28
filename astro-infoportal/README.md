@@ -108,11 +108,13 @@ The contact forms (`/hjelp/skriv-til-oss/altinn/` and `/hjelp/skriv-til-oss/bedr
 [Cloudflare Email Service](https://developers.cloudflare.com/email-service/), so the form works when Umbraco is down,
 also from the snapshot in fallback mode. Otherwise Astro passes the post on to Umbraco's `ContactForm`, as before.
 
-The support address comes from the `supportEmail` of the `contactFormBlock` in Umbraco. When Astro renders the page,
-it encrypts the address into a token in the page (`src/Services/ContactForm/recipientToken.ts`), and the endpoint
-sends only to the address in a valid token. So no one can use the endpoint to send to an address of their own, and
-the address is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock`
-is published, so a changed address reaches the page.
+The support address comes from the `supportEmail` of the `contactFormBlock` in Umbraco. When Astro renders the page, it
+encrypts the address into a token in the page (`src/Services/ContactForm/recipientToken.ts`), and the endpoint sends
+only to the address in a valid token. So no one can use the endpoint to send to an address of their own, and the address
+is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock` is published,
+so a changed address reaches the page. While Umbraco can't be reached, a render uses the contact forms the isolate last
+read, so the page still shows the form. With the flag on, a page that gets no contact form from Umbraco fails rather
+than be cached with a form that can't send.
 
 A token also carries when it was made, and the endpoint sends only within a week of that (`TOKEN_MAX_AGE_HOURS` in
 `src/pages/api/contactform/send.ts`). So after an editor changes a support address, a page saved or cached with the old
@@ -178,13 +180,15 @@ This deletes the hour's count, which is all the class stores. Adding the class a
    ```
 
 4. Deploy, and wait until the contact pages carry a token. Pages cached before the secret existed have none, so purge
-   the six contact page URLs.
+   the six contact page URLs. Where fallback mode can be turned on, take a new snapshot too: the contact pages of an
+   older one have no token.
 5. Set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"true"` for the environment in `wrangler.jsonc`, deploy, and send a test
    message from each form. Send one with an attachment of close to 15 MB too, and check that it arrives and that the
    Worker's logs show no memory error: an isolate has 128 MB, and the attachment is in memory more than once while the
    email is sent. That is also why an isolate handles one post at a time: a post that comes while another is being
    sent gets the form's error message at once (503, `another post is being sent` in the logs), and the visitor sends
-   it again. A post that has run for a minute no longer blocks the next, in case Cloudflare cancelled it.
+   it again. A post that has run for a minute no longer blocks the next, in case Cloudflare cancelled it, and a body
+   that has not arrived after 50 seconds is refused, so it is no longer in memory by then.
 
 To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
 until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.

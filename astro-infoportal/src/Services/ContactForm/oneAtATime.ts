@@ -1,8 +1,4 @@
-/**
- * Runs one task at a time, and refuses the others: their result is undefined. A task that has run for `maxMs` no
- * longer holds the slot, since the runtime can cancel a request, without running its `finally`, when the client goes
- * away.
- */
+// A task frees the slot after maxMs anyway, since the runtime can cancel a request without running its finally.
 export function oneAtATime(maxMs: number, now: () => number = Date.now) {
   let holder: { since: number } | undefined;
 

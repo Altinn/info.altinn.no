@@ -1,16 +1,16 @@
 import { isEmailAddress } from "./emailAddress";
 import { createRecipientToken } from "./recipientToken";
 
-/**
- * The token a contact page carries for its support address, or "" when it can't have one. Only when the form sends
- * through Cloudflare (`required`) does a missing token matter: a support address that is not one email address is
- * then logged, and a missing or unusable key throws.
- */
 export async function pageRecipientToken(
   supportEmail: string | undefined,
   keys: string | undefined,
   required: boolean,
 ): Promise<string> {
+  // supportEmail is undefined when Umbraco gave no contact form. No purge follows when it recovers, so the page fails
+  // rather than be cached with a form that can't send.
+  if (supportEmail === undefined && required) {
+    throw new Error("Umbraco gave no contact form for the page.");
+  }
   if (!supportEmail || !isEmailAddress(supportEmail)) {
     // An editor fixes this by publishing the block, which purges the page, so the page can be cached without a token.
     if (required) {

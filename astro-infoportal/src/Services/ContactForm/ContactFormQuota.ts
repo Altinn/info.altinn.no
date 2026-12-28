@@ -3,11 +3,8 @@ import { type HourlyWindow, takeFromHourlyWindow } from "./hourlyQuota";
 
 const WINDOW_KEY = "window";
 
-/**
- * The number of contact form emails an environment may send in an hour, counted in one instance for the whole
- * environment, so an attack from changing IP addresses cannot get past it. A Durable Object handles one call at a
- * time, so two posts can't both take the last email of the hour.
- */
+// One instance for the whole environment, so changing IP addresses doesn't get past the limit. It handles one call at
+// a time, so two posts can't both take the hour's last email.
 export class ContactFormQuota extends DurableObject {
   async take(limit: number): Promise<boolean> {
     const stored = await this.ctx.storage.get<HourlyWindow>(WINDOW_KEY);

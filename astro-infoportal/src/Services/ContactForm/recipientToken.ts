@@ -1,8 +1,6 @@
 import { isEmailAddress } from "./emailAddress";
 
-// The contact page carries its recipient as a token, so the form can be sent without asking Umbraco for the
-// address. AES-GCM keeps the address out of the page and makes a token for any other address impossible to forge.
-// The token also carries when it was made, so a token for an address an editor has since changed stops working.
+// AES-GCM keeps the support address out of the page and makes a token for another address impossible to forge.
 
 const IV_BYTES = 12;
 const PURPOSE = new TextEncoder().encode("contact-form-recipient");

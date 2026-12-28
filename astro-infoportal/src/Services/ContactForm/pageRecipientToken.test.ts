@@ -57,6 +57,19 @@ describe("pageRecipientToken", () => {
     },
   );
 
+  it("fails the page, so it is not cached, when Umbraco gave no contact form while the form goes through Cloudflare", async () => {
+    await expect(pageRecipientToken(undefined, keys, true)).rejects.toThrow(
+      "no contact form",
+    );
+  });
+
+  it("gives no token, and logs nothing, when Umbraco gave no contact form while the form goes through Umbraco", async () => {
+    const error = vi.spyOn(console, "error");
+
+    expect(await pageRecipientToken(undefined, keys, false)).toBe("");
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["no keys", undefined],
     ["a first key that can't be used", "not-a-key"],

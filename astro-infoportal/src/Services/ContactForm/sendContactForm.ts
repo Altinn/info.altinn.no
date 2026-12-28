@@ -73,7 +73,7 @@ async function handlePost(
     return failure(400, parsed.errorMessage);
   }
 
-  const token = await readRecipient(
+  const token = await readRecipientToken(
     parsed.submission.recipientToken,
     dependencies.tokenKeys,
   );
@@ -128,16 +128,6 @@ async function takeFromQuota(quota: EmailQuota): Promise<boolean> {
     );
     return false;
   }
-}
-
-async function readRecipient(
-  token: string,
-  keys: string,
-): Promise<RecipientToken | null> {
-  if (!token || !keys) {
-    return null;
-  }
-  return readRecipientToken(token, keys);
 }
 
 function isFresh({ issuedAt }: RecipientToken, maxAgeMs: number): boolean {

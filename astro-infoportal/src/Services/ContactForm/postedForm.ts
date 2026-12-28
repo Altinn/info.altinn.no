@@ -7,9 +7,16 @@ const MAX_BODY_BYTES = MAX_ATTACHMENT_BYTES + 1024 * 1024;
 // the size limit, can still use far more memory than a Worker has.
 const MAX_PARTS = 20;
 
+// Shorter than the minute a post holds an isolate's one post slot, so a body that trickles in is no longer in memory
+// when the next post takes the slot. 15 MB still uploads at 3 Mbit/s.
+const MAX_READ_MS = 50_000;
+
 export type PostedForm =
   | { ok: true; form: FormData }
-  | { ok: false; reason: "notMultipart" | "tooLarge" | "tooManyParts" };
+  | {
+      ok: false;
+      reason: "notMultipart" | "tooLarge" | "tooManyParts" | "tooSlow";
+    };
 
 /**
  * Reads the posted multipart form, refusing a body that is larger or has more parts than any valid post before it
@@ -26,6 +33,7 @@ export async function readPostedForm(request: Request): Promise<PostedForm> {
   }
 
   const limit = new BodyLimit(boundary);
+  const deadline = setTimeout(() => limit.stop("tooSlow"), MAX_READ_MS);
   try {
     const form = await new Response(
       request.body?.pipeThrough(limit.stream()) ?? null,
@@ -38,6 +46,8 @@ export async function readPostedForm(request: Request): Promise<PostedForm> {
     }
     console.warn(`[contactform] could not read the posted form: ${error}`);
     return { ok: true, form: new FormData() };
+  } finally {
+    clearTimeout(deadline);
   }
 }
 
@@ -51,11 +61,14 @@ function multipartBoundary(contentType: string): string | null {
   return match?.[1] ?? match?.[2] ?? null;
 }
 
+type Exceeded = "tooLarge" | "tooManyParts" | "tooSlow";
+
 /** Counts the bytes and the multipart delimiters of a body as it streams, and stops it past either limit. */
 export class BodyLimit {
-  exceeded: "tooLarge" | "tooManyParts" | null = null;
+  exceeded: Exceeded | null = null;
   private readonly delimiters: DelimiterCounter;
   private size = 0;
+  private controller?: TransformStreamDefaultController<Uint8Array>;
 
   constructor(boundary: string) {
     this.delimiters = new DelimiterCounter(`--${boundary}`);
@@ -63,15 +76,23 @@ export class BodyLimit {
 
   stream(): TransformStream<Uint8Array, Uint8Array> {
     return new TransformStream({
+      start: (controller) => {
+        this.controller = controller;
+      },
       transform: (chunk, controller) => {
-        this.exceeded = this.check(chunk);
-        if (this.exceeded) {
-          controller.error(new Error(`The body is ${this.exceeded}.`));
+        const exceeded = this.check(chunk);
+        if (exceeded) {
+          this.stop(exceeded);
           return;
         }
         controller.enqueue(chunk);
       },
     });
+  }
+
+  stop(reason: Exceeded): void {
+    this.exceeded = reason;
+    this.controller?.error(new Error(`The body is ${reason}.`));
   }
 
   private check(chunk: Uint8Array): "tooLarge" | "tooManyParts" | null {
