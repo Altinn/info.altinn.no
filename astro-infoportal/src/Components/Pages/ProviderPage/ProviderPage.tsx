@@ -66,7 +66,7 @@ const ProviderPage = ({
                 return (
                   <Fragment key={id ?? idx}>
                     <SearchItem
-                      className="search-item__item"
+                      className="search-item__item search-item__item--provider"
                       as="a"
                       href={url}
                       title={
