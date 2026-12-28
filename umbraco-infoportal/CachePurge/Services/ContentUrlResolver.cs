@@ -11,6 +11,11 @@ namespace Infoportal.Cms.CachePurge.Services;
 // inside a notification handler — IUmbracoContextFactory isn't background-thread safe.
 public class ContentUrlResolver
 {
+    private const string BokmalCulture = "nb";
+
+    // The site shows the bokmål version of a page under these prefixes when the page is not published in the language.
+    private static readonly string[] CulturesWithFallback = ["nn", "en"];
+
     private readonly IUmbracoContextFactory _umbracoContextFactory;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly EnvironmentResolver _envResolver;
@@ -54,18 +59,32 @@ public class ContentUrlResolver
         }
     }
 
+    // Every address the site serves the content at, also in the languages where it falls back to bokmål.
     public IEnumerable<string> GetUrlsForAllCultures(IContent content)
     {
         // Invariant content has no PublishedCultures — single null-culture pass.
-        IEnumerable<string> cultures = content.PublishedCultures.Any()
-            ? content.PublishedCultures
+        string[] cultures = content.PublishedCultures.Any()
+            ? content.PublishedCultures.ToArray()
             : [string.Empty];
 
         foreach (string culture in cultures)
         {
             string? url = GetContentUrl(content, culture);
-            if (!string.IsNullOrEmpty(url)) yield return url;
+            if (string.IsNullOrEmpty(url)) continue;
+
+            yield return url;
+            if (!culture.Equals(BokmalCulture, StringComparison.OrdinalIgnoreCase)) continue;
+
+            foreach (string fallbackUrl in FallbackUrls(url, GetSiteBaseUrl(), cultures)) yield return fallbackUrl;
         }
+    }
+
+    public static IEnumerable<string> FallbackUrls(string bokmalUrl, string siteBaseUrl, IReadOnlyCollection<string> publishedCultures)
+    {
+        string baseUrl = siteBaseUrl.TrimEnd('/');
+        return CulturesWithFallback
+            .Except(publishedCultures, StringComparer.OrdinalIgnoreCase)
+            .Select(culture => $"{baseUrl}/{culture}{bokmalUrl[baseUrl.Length..]}");
     }
 
     public static string CombineUrl(string siteBaseUrl, string relativeUrl)
