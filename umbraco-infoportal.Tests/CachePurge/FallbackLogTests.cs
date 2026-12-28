@@ -25,7 +25,7 @@ public class FallbackLogTests
         // Without an Umbraco context, no content has a URL.
         var urls = new ContentUrlResolver(
             null!, options, new EnvironmentResolver(configuration), NullLogger<ContentUrlResolver>.Instance);
-        var resolver = new AffectedUrlResolver(urls, null!, new ContentChangeTracker(), options, log);
+        var resolver = new AffectedUrlResolver(urls, null!, new ContentChangeTracker(), SharedBlocksTests.Create(null), options, log);
         var type = new ContentType(new DefaultShortStringHelper(new DefaultShortStringHelperConfig()), -1) { Alias = "urlBlock" };
 
         AffectedUrlSet affected = resolver.Resolve(new Content("Test", -1, type), CachePurgeReason.Publish);
