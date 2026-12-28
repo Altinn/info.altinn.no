@@ -8,6 +8,7 @@ import { notFoundCacheControl, pageCacheControl } from '@constants/cache';
 import { buildMetadata } from '@constants/metadata';
 import { resolveEnvironment } from '@api/altinn/environments';
 import type { Locale } from '@i18n/index';
+import { legacyContentRedirectPath } from '@utils/legacyContentRedirect';
 
 
 let path = Astro.url.pathname;
@@ -37,13 +38,9 @@ if (
   return plainNotFound('no-store');
 }
 
-/* Temporary fix as some links starting with /EPiServer/CMS/Content were not converted correctly during import */
-const legacyInternalUrlPrefix = "/EPiServer/CMS/Content";
-if (path.startsWith(legacyInternalUrlPrefix)) {
-  let actualUrl = Astro.url.href;
-  actualUrl = actualUrl.replace(legacyInternalUrlPrefix, "");
-  actualUrl = actualUrl.substring(0, actualUrl.indexOf(","));
-  return Astro.redirect(actualUrl, 301);
+const legacyContentPath = legacyContentRedirectPath(path);
+if (legacyContentPath !== null) {
+  return Astro.redirect(new URL(legacyContentPath, Astro.url.origin).href, 301);
 }
 
 if (path.startsWith("/media/") || path.startsWith("/contentassets/") || path.startsWith("/publicassets/")) {
