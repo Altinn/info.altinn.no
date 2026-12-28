@@ -21,6 +21,44 @@ public class SortingRunnerTests
         Assert.Equal(3, status.LastRun!.Sorted);
     }
 
+    [Fact]
+    public async Task Only_the_backoffice_run_is_in_the_background()
+    {
+        await Runner(new FakeSorter()).TryStartAsync();
+        Assert.True(_operations.RanInBackground);
+
+        var nightlyOperations = new FakeOperationService();
+        await new SortingRunner(new FakeSorter(), nightlyOperations, NullLogger<SortingRunner>.Instance)
+            .TryRunAsync(CancellationToken.None);
+        Assert.False(nightlyOperations.RanInBackground);
+    }
+
+    // Otherwise a run longer than Umbraco's expiry goes stale, and another can start beside it.
+    [Fact]
+    public async Task The_operation_returns_its_task_before_the_sorting_is_done()
+    {
+        using var gate = new ManualResetEventSlim();
+        SortingRunner runner = Runner(new FakeSorter
+        {
+            Sort = () =>
+            {
+                gate.Wait(TimeSpan.FromSeconds(30));
+                return new SortingResult { Completed = true };
+            },
+        });
+
+        Task<bool> run = Task.Run(runner.TryStartAsync);
+        try
+        {
+            await _operations.OperationReturned.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            gate.Set();
+            await run;
+        }
+    }
+
     [Theory]
     [InlineData(LongRunningOperationStatus.Enqueued)]
     [InlineData(LongRunningOperationStatus.Running)]

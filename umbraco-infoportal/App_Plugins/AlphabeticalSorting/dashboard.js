@@ -109,8 +109,9 @@ class AltinnAlphabeticalSortingElement extends UmbElementMixin(LitElement) {
     return html`
       <uui-box headline="Alphabetical sorting">
         <p>
-          Puts the children of the shared block folders, the "Sideblokker" folders, the form catalogue and
-          "Støtteordninger" in alphabetical order, as the nightly job does. The numbers count parent nodes.
+          Puts the children of the shared block folders, the "Sideblokker" folders, the form catalogue, the form
+          categories except "Starte, endre, avvikle", and "Støtteordninger" in alphabetical order, as the nightly job
+          does. The numbers count parent nodes.
         </p>
         <p>It can take a few minutes when many nodes are out of order. You can leave this page meanwhile.</p>
         <div aria-live="polite">

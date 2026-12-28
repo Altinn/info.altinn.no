@@ -12,6 +12,14 @@ internal sealed class FakeOperationService : ILongRunningOperationService
 {
     private readonly List<LongRunningOperation> _operations = [];
     private readonly Dictionary<Guid, object?> _results = [];
+    private readonly TaskCompletionSource _operationReturned = new();
+
+    public bool? RanInBackground { get; private set; }
+
+    /// <summary>
+    /// Completes when the operation has returned its task, which is when Umbraco starts renewing its expiry.
+    /// </summary>
+    public Task OperationReturned => _operationReturned.Task;
 
     public void Add(LongRunningOperationStatus status, object? result = null) =>
         _results[AddOperation("InfoportalAlphabeticalSorting", status)] = result;
@@ -28,7 +36,10 @@ internal sealed class FakeOperationService : ILongRunningOperationService
             return Attempt.FailWithStatus(LongRunningOperationEnqueueStatus.AlreadyRunning, Guid.Empty);
         }
 
-        T result = await operation(CancellationToken.None);
+        RanInBackground = runInBackground;
+        Task<T> running = operation(CancellationToken.None);
+        _operationReturned.SetResult();
+        T result = await running;
         Guid id = AddOperation(type, LongRunningOperationStatus.Success);
         _results[id] = result;
         return Attempt.SucceedWithStatus(LongRunningOperationEnqueueStatus.Success, id);
