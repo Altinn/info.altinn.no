@@ -199,4 +199,15 @@ describe("getContactFormBlocks", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+
+  it("does not keep an empty list as the contact forms to fall back on", async () => {
+    vi.resetModules();
+    const fresh = await import("./contactFormData");
+    fetchUmbracoContentList.mockResolvedValueOnce([]);
+    expect((await fresh.getContactFormBlocks("nn")).blocks).toEqual([]);
+
+    fetchUmbracoContentList.mockRejectedValueOnce(new Error("503"));
+
+    await expect(fresh.getContactFormBlocks("nn")).rejects.toThrow("503");
+  });
 });

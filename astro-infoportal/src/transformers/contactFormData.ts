@@ -42,9 +42,12 @@ export async function getContactFormBlocks(
     const blocks = await (lastRead
       ? withTimeout(readContactFormBlocks(locale), READ_TIMEOUT_MS)
       : readContactFormBlocks(locale));
-    // Umbraco's client gives an empty list for some failures, such as a failed bokmål retry.
-    if (blocks.length === 0 && lastRead) {
-      throw new Error("Umbraco gave no contact forms");
+    // Umbraco's client gives an empty list for some failures, such as a failed bokmål retry, so it is never kept.
+    if (blocks.length === 0) {
+      if (lastRead) {
+        throw new Error("Umbraco gave no contact forms");
+      }
+      return { blocks, fromLastRead: false };
     }
     lastReadBlocks.set(locale, blocks);
     return { blocks, fromLastRead: false };
