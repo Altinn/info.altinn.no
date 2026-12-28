@@ -153,7 +153,8 @@ bokmål version there, but publishing the page purges only the addresses of the 
 
 A change to a shared block never purges the whole site, whether the block is published, unpublished, sorted, moved or
 deleted. It purges at most the block's own address, such as `/eksterne-linker/...`, which only blocks published in
-bokmål have. Editors who unpublish or delete a block therefore also publish the pages that used it.
+bokmål have. After it is unpublished or deleted, a block can therefore show for up to 24 hours at that address, and on
+the pages that used it unless editors publish them.
 
 Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing most
 content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice
