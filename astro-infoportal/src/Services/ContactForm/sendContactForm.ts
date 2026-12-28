@@ -34,9 +34,8 @@ export interface ContactFormDependencies {
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 // A post can hold its attachment in memory a few times over while it is read and sent, and an isolate has 128 MB, so an
-// isolate handles one post at a time. The posts that wait have not read their bodies yet.
-const MAX_WAITING_POSTS = 10;
-const onePostAtATime = oneAtATime(MAX_WAITING_POSTS);
+// isolate handles one post at a time.
+const onePostAtATime = oneAtATime(60_000);
 
 /**
  * Sends a posted contact form to the support address its page names, without Umbraco. Answers with the
@@ -50,7 +49,7 @@ export async function sendContactForm(
     handlePost(request, dependencies),
   );
   if (!response) {
-    console.warn("[contactform] rejected: too many posts at once");
+    console.warn("[contactform] rejected: another post is being sent");
     return failure(503, GENERIC_ERROR_MESSAGE);
   }
   return response;

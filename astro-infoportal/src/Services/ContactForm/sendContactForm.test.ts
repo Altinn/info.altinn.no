@@ -393,7 +393,7 @@ describe("sendContactForm", () => {
     warn.mockRestore();
   });
 
-  it("handles one post at a time, and refuses posts when 10 already wait", async () => {
+  it("refuses a post while another is being sent, and takes the next one after", async () => {
     let finishSending = () => {};
     const sending = new Promise<void>((resolve) => {
       finishSending = resolve;
@@ -405,30 +405,29 @@ describe("sendContactForm", () => {
     const { deps } = dependencies({ email: { send } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const forms = await Promise.all(
-      Array.from({ length: 12 }, () => withToken(validForm())),
-    );
 
-    const responses = forms.map((form) => sendContactForm(post(form), deps));
-    const refused = await responses[11];
+    const first = sendContactForm(post(await withToken(validForm())), deps);
     try {
       await vi.waitFor(() => expect(send).toHaveBeenCalled());
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(send).toHaveBeenCalledOnce();
+      const refused = await sendContactForm(
+        post(await withToken(validForm())),
+        deps,
+      );
+
+      expect(refused.status).toBe(503);
+      expect(await refused.json()).toMatchObject({ success: false });
+      expect(warn).toHaveBeenCalledWith(
+        "[contactform] rejected: another post is being sent",
+      );
     } finally {
       finishSending();
     }
-
-    expect(refused.status).toBe(503);
-    expect(await refused.json()).toMatchObject({ success: false });
-    expect(warn).toHaveBeenCalledWith(
-      "[contactform] rejected: too many posts at once",
+    expect((await first).status).toBe(200);
+    const next = await sendContactForm(
+      post(await withToken(validForm())),
+      deps,
     );
-    const answered = await Promise.all(responses.slice(0, 11));
-    expect(answered.map((response) => response.status)).toEqual(
-      Array(11).fill(200),
-    );
-    expect(send).toHaveBeenCalledTimes(11);
+    expect(next.status).toBe(200);
     vi.restoreAllMocks();
   });
 

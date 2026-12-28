@@ -17,7 +17,10 @@ import {
   ALLOWED_ATTACHMENT_EXTENSIONS,
   findAttachmentProblem,
 } from "@services/ContactForm/attachmentRules";
-import { MAX_MESSAGE_LENGTH } from "@services/ContactForm/contactFormSubmission";
+import {
+  MAX_FIELD_LENGTH,
+  MAX_MESSAGE_LENGTH,
+} from "@services/ContactForm/contactFormSubmission";
 import { isEmailAddress } from "@services/ContactForm/emailAddress";
 import type React from "react";
 import { useRef, useState } from "react";
@@ -268,6 +271,7 @@ const ContactPageForm = ({
       </Label>
       <Input
         id={fieldIds.subject}
+        maxLength={MAX_FIELD_LENGTH}
         value={values.subject}
         onChange={(e) => updateValue("subject", e.target.value)}
       />
@@ -285,6 +289,7 @@ const ContactPageForm = ({
         <Input
           id={fieldIds.name}
           autoComplete="name"
+          maxLength={MAX_FIELD_LENGTH}
           value={values.name}
           onChange={(e) => updateValue("name", e.target.value)}
         />
@@ -316,6 +321,7 @@ const ContactPageForm = ({
           id={fieldIds.email}
           type="email"
           autoComplete="email"
+          maxLength={MAX_FIELD_LENGTH}
           value={values.email}
           onChange={(e) => updateValue("email", e.target.value)}
         />

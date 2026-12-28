@@ -130,9 +130,10 @@ everyone until the next hour: that is the cost of a limit for the whole environm
 
 A post counts once it has passed the checks of the fields, the attachment and the token, also when Email Service then
 fails to send it, so retries against a support address that is not verified yet use up the hour too. When the limit is
-reached, or the count can't be read, the form shows its error message until the next hour, and the Worker logs
-`hourly email limit reached`. To stop email from Cloudflare at once, set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to
-`"false"` and deploy: the form then goes to Umbraco again.
+reached, the form shows its error message until the next hour, and the Worker logs `hourly email limit reached`. While
+the count can't be read, the form shows its error message too, and the Worker logs `failed to check the hourly email
+limit`. To stop email from Cloudflare at once, set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"false"` and deploy: the form
+then goes to Umbraco again.
 
 The Durable Object is why `wrangler.jsonc` sets `main` to `src/worker.ts`: the Worker's entry must export the class.
 Wrangler creates it on deploy, from `migrations`. Each env gets `migrations` from the top level, but the
@@ -181,8 +182,9 @@ This deletes the hour's count, which is all the class stores. Adding the class a
 5. Set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"true"` for the environment in `wrangler.jsonc`, deploy, and send a test
    message from each form. Send one with an attachment of close to 15 MB too, and check that it arrives and that the
    Worker's logs show no memory error: an isolate has 128 MB, and the attachment is in memory more than once while the
-   email is sent. That is also why an isolate handles one post at a time: up to 10 more wait without reading their
-   bodies, and the rest get the form's error message at once (503, `too many posts at once` in the logs).
+   email is sent. That is also why an isolate handles one post at a time: a post that comes while another is being
+   sent gets the form's error message at once (503, `another post is being sent` in the logs), and the visitor sends
+   it again. A post that has run for a minute no longer blocks the next, in case Cloudflare cancelled it.
 
 To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
 until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.

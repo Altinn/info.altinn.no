@@ -10,53 +10,57 @@ function deferred() {
 }
 
 describe("oneAtATime", () => {
-  it("starts a task only when the one before it has finished", async () => {
-    const run = oneAtATime(5);
+  it("refuses a task while another runs, and runs the next once it has finished", async () => {
+    const run = oneAtATime(60_000);
     const first = deferred();
-    const started: string[] = [];
-
-    const a = run(async () => {
-      started.push("a");
+    const running = run(async () => {
       await first.promise;
-      return "a";
+      return "first";
     });
-    const b = run(async () => {
-      started.push("b");
-      return "b";
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(started).toEqual(["a"]);
-
-    first.resolve();
-
-    expect(await Promise.all([a, b])).toEqual(["a", "b"]);
-    expect(started).toEqual(["a", "b"]);
-  });
-
-  it("does not run a task when the queue is full, and takes new ones once it drains", async () => {
-    const run = oneAtATime(1);
-    const first = deferred();
-    const running = run(() => first.promise);
-    const waiting = run(async () => "waited");
 
     expect(await run(async () => "refused")).toBeUndefined();
 
     first.resolve();
-    await running;
-    expect(await waiting).toBe("waited");
-    expect(await run(async () => "later")).toBe("later");
+    expect(await running).toBe("first");
+    expect(await run(async () => "next")).toBe("next");
   });
 
-  it("goes on with the next task when one fails", async () => {
-    const run = oneAtATime(5);
+  it("frees the slot of a task that never finishes once it has run for maxMs", async () => {
+    let time = 0;
+    const run = oneAtATime(60_000, () => time);
+    void run(() => new Promise<never>(() => {}));
 
-    const failed = run(async () => {
-      throw new Error("failed");
-    });
-    const next = run(async () => "next");
+    time = 59_999;
+    expect(await run(async () => "too early")).toBeUndefined();
+    time = 60_000;
+    expect(await run(async () => "after")).toBe("after");
+  });
 
-    await expect(failed).rejects.toThrow("failed");
-    expect(await next).toBe("next");
+  it("does not let a task that ran too long free the slot of the one that took it over", async () => {
+    let time = 0;
+    const run = oneAtATime(60_000, () => time);
+    const slow = deferred();
+    const slowTask = run(() => slow.promise);
+    time = 60_000;
+    const next = deferred();
+    const nextTask = run(() => next.promise);
+
+    slow.resolve();
+    await slowTask;
+
+    expect(await run(async () => "refused")).toBeUndefined();
+    next.resolve();
+    await nextTask;
+  });
+
+  it("frees the slot when a task fails", async () => {
+    const run = oneAtATime(60_000);
+
+    await expect(
+      run(async () => {
+        throw new Error("failed");
+      }),
+    ).rejects.toThrow("failed");
+    expect(await run(async () => "next")).toBe("next");
   });
 });
