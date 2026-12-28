@@ -83,12 +83,29 @@ describe("recipient token", () => {
     error.mockRestore();
   });
 
-  it("can not be made when the first key is mistyped", async () => {
+  it("is made with the next key, and logs, when the first key is mistyped", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const made = await createRecipientToken(
+      "support@example.com",
+      `not-a-key,${oldKey}`,
+    );
+
+    expect((await readRecipientToken(made, oldKey))?.recipient).toBe(
+      "support@example.com",
+    );
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("is not a base64 AES key"),
+    );
+    error.mockRestore();
+  });
+
+  it("can not be made when no key can be used", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(
-      createRecipientToken("support@example.com", `not-a-key,${oldKey}`),
-    ).rejects.toThrow();
+      createRecipientToken("support@example.com", "not-a-key,AAAA"),
+    ).rejects.toThrow("No contact form token key");
     error.mockRestore();
   });
 

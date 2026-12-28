@@ -25,13 +25,19 @@ async function fetchReferencedContent(reference: any, locale: Locale) {
 // on every render, so a render after a purge sees a changed support address.
 const lastReadBlocks = new Map<Locale, ContactFormBlockData[]>();
 
+export interface ContactFormBlocks {
+  blocks: ContactFormBlockData[];
+  /** Read earlier, because Umbraco can't be reached: a page made from them must not be cached. */
+  fromLastRead: boolean;
+}
+
 export async function getContactFormBlocks(
   locale: Locale,
-): Promise<ContactFormBlockData[]> {
+): Promise<ContactFormBlocks> {
   try {
     const blocks = await readContactFormBlocks(locale);
     lastReadBlocks.set(locale, blocks);
-    return blocks;
+    return { blocks, fromLastRead: false };
   } catch (error) {
     const lastRead = lastReadBlocks.get(locale);
     if (!lastRead) {
@@ -40,7 +46,7 @@ export async function getContactFormBlocks(
     console.warn(
       `[contactform] Umbraco can't be reached, so the page uses the contact forms it last read: ${error}`,
     );
-    return lastRead;
+    return { blocks: lastRead, fromLastRead: true };
   }
 }
 

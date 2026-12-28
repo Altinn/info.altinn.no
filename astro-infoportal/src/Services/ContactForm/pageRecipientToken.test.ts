@@ -72,7 +72,7 @@ describe("pageRecipientToken", () => {
 
   it.each([
     ["no keys", undefined],
-    ["a first key that can't be used", "not-a-key"],
+    ["only a key that can't be used", "not-a-key"],
   ])(
     "fails the page, so it is not cached, with %s while the form goes through Cloudflare",
     async (_, configuredKeys) => {

@@ -17,8 +17,9 @@ interface TokenPayload {
 }
 
 /**
- * Encrypts the recipient with the first of the comma-separated base64 keys. The rest are older keys that
- * {@link readRecipientToken} still accepts, so pages cached or snapshotted before a key change keep working.
+ * Encrypts the recipient with the first usable one of the comma-separated base64 keys, so a mistyped new key, which
+ * the import logs, leaves the old key making tokens. The rest are older keys that {@link readRecipientToken} still
+ * accepts, so pages cached or snapshotted before a key change keep working.
  */
 export async function createRecipientToken(
   recipient: string,
@@ -28,9 +29,9 @@ export async function createRecipientToken(
   if (!isEmailAddress(recipient)) {
     throw new Error("The recipient is not one email address.");
   }
-  const [key] = await importKeys(keys);
+  const key = (await importKeys(keys)).find(Boolean);
   if (!key) {
-    throw new Error("The first contact form token key is missing or unusable.");
+    throw new Error("No contact form token key can be used.");
   }
 
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));

@@ -39,7 +39,7 @@ describe("getContactFormBlocks", () => {
           },
     );
 
-    expect(await getContactFormBlocks("nb")).toEqual([
+    expect((await getContactFormBlocks("nb")).blocks).toEqual([
       {
         schemaId: "block-id",
         supportEmail: "business@example.com",
@@ -63,7 +63,7 @@ describe("getContactFormBlocks", () => {
       }),
     );
 
-    expect(await getContactFormBlocks("en")).toEqual([
+    expect((await getContactFormBlocks("en")).blocks).toEqual([
       {
         schemaId: "inline-id",
         supportEmail: "altinn@example.com",
@@ -94,7 +94,7 @@ describe("getContactFormBlocks", () => {
       ]),
     );
 
-    expect(await getContactFormBlocks("nb")).toEqual([
+    expect((await getContactFormBlocks("nb")).blocks).toEqual([
       {
         schemaId: "altinn-id",
         supportEmail: "altinn@example.com",
@@ -113,7 +113,7 @@ describe("getContactFormBlocks", () => {
       contactFormPage([{ content: { id: "no-email", properties: {} } }]),
     );
 
-    expect(await getContactFormBlocks("nb")).toEqual([
+    expect((await getContactFormBlocks("nb")).blocks).toEqual([
       { schemaId: "no-email", supportEmail: "", startCompanyFormat: false },
     ]);
   });
@@ -128,15 +128,17 @@ describe("getContactFormBlocks", () => {
     await getContactFormBlocks("nn");
 
     fetchUmbracoContentList.mockRejectedValueOnce(new Error("503"));
-    expect((await getContactFormBlocks("nn"))[0].supportEmail).toBe(
-      "old@example.com",
-    );
+    expect(await getContactFormBlocks("nn")).toMatchObject({
+      blocks: [{ supportEmail: "old@example.com" }],
+      fromLastRead: true,
+    });
     expect(warn).toHaveBeenCalledOnce();
 
     fetchUmbracoContent.mockResolvedValue(block("new@example.com"));
-    expect((await getContactFormBlocks("nn"))[0].supportEmail).toBe(
-      "new@example.com",
-    );
+    expect(await getContactFormBlocks("nn")).toMatchObject({
+      blocks: [{ supportEmail: "new@example.com" }],
+      fromLastRead: false,
+    });
     warn.mockRestore();
   });
 

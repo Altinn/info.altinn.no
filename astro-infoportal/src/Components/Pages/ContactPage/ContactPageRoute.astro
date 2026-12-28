@@ -2,7 +2,7 @@
 import { env } from "cloudflare:workers";
 import AstroSiteLayout from "@layouts/AstroSiteLayout.astro";
 import { JSONTransformer } from "@transformers/JSONTransformer";
-import { getContactFormBlocks } from "@transformers/contactFormData";
+import type { ContactFormBlockData } from "@transformers/contactFormData";
 import { getGlobalData } from "@constants/globalData";
 import { contactPagePaths } from "@constants/contactPages";
 import { getSiteLinks } from "@constants/siteLinks";
@@ -15,12 +15,13 @@ import type { ContactPageVariant } from "./ContactPage.types";
 interface Props {
   language: Locale;
   variant: ContactPageVariant;
+  blocks: ContactFormBlockData[];
 }
 
-const { language: locale, variant } = Astro.props;
+const { language: locale, variant, blocks } = Astro.props;
 
 const isBusiness = variant === "business";
-const contactFormBlock = (await getContactFormBlocks(locale)).find(
+const contactFormBlock = blocks.find(
   (block) => block.startCompanyFormat === isBusiness,
 );
 

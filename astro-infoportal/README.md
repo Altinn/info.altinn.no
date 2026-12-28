@@ -192,6 +192,8 @@ This deletes the hour's count, which is all the class stores. Adding the class a
 
 To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
 until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.
+A new key that is not a base64 AES key is skipped, and the Worker logs `token key 1 is not a base64 AES key`, so check
+the logs before you remove the old key.
 
 Locally, put both `CONTACT_FORM_TOKEN_KEYS` and `SEND_CONTACT_FORM_VIA_CLOUDFLARE="true"` in `.dev.vars`. Then
 `astro dev` delivers no email: Wrangler's local simulator logs it instead. Without the flag, the form posts to the
