@@ -75,8 +75,10 @@ public class AffectedUrlResolverRulesTests
     [Fact]
     public void Blocks_have_no_rules()
     {
-        Assert.Contains("urlBlock", ContentTypes.Value.Keys);
-        Assert.DoesNotContain(AffectedUrlResolver.Rules.Keys, alias => alias.EndsWith("Block", StringComparison.OrdinalIgnoreCase));
+        string[] blocks = ContentTypes.Value.Where(type => type.Value.Folder == "Blokktyper").Select(type => type.Key).ToArray();
+
+        Assert.Contains("urlBlock", blocks);
+        Assert.Empty(blocks.Where(AffectedUrlResolver.Rules.ContainsKey));
     }
 
     private static HashSet<string> PropertiesOf(string alias)
@@ -112,7 +114,8 @@ public class AffectedUrlResolverRulesTests
             string alias = (string)root.Attribute("Alias")!;
             string[] compositions = root.Descendants("Composition").Select(c => c.Value).ToArray();
             string[] properties = root.Descendants("GenericProperty").Select(p => (string)p.Element("Alias")!).ToArray();
-            types[alias] = new ContentTypeDefinition(compositions, properties);
+            string folder = (string?)root.Element("Info")?.Element("Folder") ?? "";
+            types[alias] = new ContentTypeDefinition(compositions, properties, folder);
         }
 
         return types;
@@ -132,5 +135,5 @@ public class AffectedUrlResolverRulesTests
         throw new DirectoryNotFoundException("umbraco-infoportal/uSync/v18/ContentTypes not found above " + AppContext.BaseDirectory);
     }
 
-    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties);
+    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties, string Folder);
 }

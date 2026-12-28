@@ -253,7 +253,7 @@ public class AffectedUrlResolver
         return new AffectedUrlSet(urls, ForcePurgeEverything: exceedsThreshold);
     }
 
-    // Without a site address, as in local development, no content has a URL, so nearly every change ends up here.
+    // Without a site address, as in local development, no content has a URL, so all content without a rule ends up here.
     private void LogFallback(IContent content)
     {
         if (string.IsNullOrWhiteSpace(_urlResolver.GetSiteBaseUrl()))

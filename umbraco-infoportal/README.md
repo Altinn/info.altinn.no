@@ -145,17 +145,28 @@ the table of contents' links itself.
 ## Shared blocks and the cache
 
 Pages show the content of the blocks under "Delte blokker" that are picked on them. When editors change such a block,
-they also publish the pages that use it, which purges those pages from the Cloudflare cache. This is a deliberate
-choice, so `CachePurge/` has no rules for blocks: publishing a block purges only the block's own address, such as
-`/eksterne-linker/...`. Pages that are not published show the old block until they expire from the cache, within
-24 hours. Publishing a page purges it also when the page itself has no changes. Unpublishing or deleting a block is
-different: the block has no address any more, so that purges the whole site.
+they also publish the pages that use it, which purges those pages from the Cloudflare cache, also when the page itself
+has no changes. This is a deliberate choice, so `CachePurge/` has no rules for blocks, and a change to one does not look
+for the pages that use it. Pages that are not published can show the old block until they expire from the cache, within
+24 hours.
 
-Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing
-content without a rule falls back to `purge_everything`, where an environment with a site address purges one URL. Set
-these to make local content have URLs too. Nothing is sent to Cloudflare without `ZoneId` and `ApiToken`:
+What a change to a shared block purges depends on whether the block has an address of its own, such as
+`/eksterne-linker/...`. Only a block published in bokmål has one, since "Delte blokker" is outside the start page,
+which has the addresses for the other languages:
+
+| Change                                                              | Purges                  |
+|---------------------------------------------------------------------|-------------------------|
+| Publish a block that is published in bokmål                         | The block's own address |
+| Unpublish another language of a block that is published in bokmål   | The block's own address |
+| Publish a block that is not published in bokmål                     | The whole site          |
+| Unpublish the bokmål version, or all of the block, or delete it     | The whole site          |
+
+Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing any
+content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice
+at `http://cms.local.altinn.localhost:43450/umbraco`. Nothing is sent to Cloudflare without `ZoneId` and `ApiToken`:
 
 ```
-Umbraco__CMS__Security__BackOfficeHost=http://cms.local.altinn.info:43450
+Umbraco__CMS__Global__UseHttps=false
+Umbraco__CMS__Security__BackOfficeHost=http://cms.local.altinn.localhost:43450
 Cloudflare__SiteBaseUrls__local=https://local.example
 ```
