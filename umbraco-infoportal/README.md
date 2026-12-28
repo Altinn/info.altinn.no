@@ -148,9 +148,10 @@ Pages show the content of the blocks under "Delte blokker" that are picked on th
 they also publish the pages that use it, which purges those pages from the Cloudflare cache, also when the page itself
 has no changes. This is a deliberate choice, so `CachePurge/` has no rules for blocks, and a change to one does not look
 for the pages that use it. Pages that are not published can show the old block until they expire from the cache, within
-24 hours.
+24 hours. So can the `/nn/` and `/en/` addresses of a page that is not published in those languages: the site shows the
+bokmål version there, but publishing the page purges only the addresses of the languages it is published in.
 
-What a change to a shared block purges depends on whether the block has an address of its own, such as
+What publishing, unpublishing or deleting a shared block purges depends on whether the block has an address of its own, such as
 `/eksterne-linker/...`. Only a block published in bokmål has one, since "Delte blokker" is outside the start page,
 which has the addresses for the other languages:
 
@@ -160,6 +161,7 @@ which has the addresses for the other languages:
 | Unpublish another language of a block that is published in bokmål   | The block's own address |
 | Publish a block that is not published in bokmål                     | The whole site          |
 | Unpublish the bokmål version, or all of the block, or delete it     | The whole site          |
+| Move a block, or restore it from the recycle bin                    | The whole site          |
 
 Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing any
 content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice
