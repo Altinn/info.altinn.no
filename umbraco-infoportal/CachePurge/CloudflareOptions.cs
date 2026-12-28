@@ -16,5 +16,6 @@ public class CloudflareOptions
 
     public int MaxUrlsPerRequest { get; set; } = 30;
     public int TimeoutSeconds { get; set; } = 5;
-    public int AffectedUrlThreshold { get; set; } = 50;
+    // A page has up to three addresses, one per language, so this is about 50 pages.
+    public int AffectedUrlThreshold { get; set; } = 150;
 }

@@ -36,7 +36,7 @@ public class ContentUrlResolver
     public string GetSiteBaseUrl() =>
         _envResolver.ResolveForCurrentEnvironment(_options.CurrentValue.SiteBaseUrls);
 
-    public string? GetContentUrl(IContent content, string culture)
+    public virtual string? GetContentUrl(IContent content, string culture)
     {
         string siteBaseUrl = GetSiteBaseUrl();
         if (string.IsNullOrWhiteSpace(siteBaseUrl)) return null;
@@ -79,7 +79,7 @@ public class ContentUrlResolver
         }
     }
 
-    public static IEnumerable<string> FallbackUrls(string bokmalUrl, string siteBaseUrl, IReadOnlyCollection<string> publishedCultures)
+    private static IEnumerable<string> FallbackUrls(string bokmalUrl, string siteBaseUrl, IReadOnlyCollection<string> publishedCultures)
     {
         string baseUrl = siteBaseUrl.TrimEnd('/');
         return CulturesWithFallback
