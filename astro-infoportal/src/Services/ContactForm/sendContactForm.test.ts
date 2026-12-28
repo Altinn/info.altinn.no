@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ContactFormEmail } from "./contactFormEmail";
+import { GENERIC_ERROR_MESSAGE } from "./contactFormSubmission";
 import { createRecipientToken } from "./recipientToken";
 import {
   type ContactFormDependencies,
@@ -37,11 +38,10 @@ async function withToken(
   return form;
 }
 
-function post(form: FormData, ip = "192.0.2.1"): Request {
+function post(form: FormData): Request {
   return new Request("https://info.altinn.no/api/contactform/send", {
     method: "POST",
     body: form,
-    headers: { "cf-connecting-ip": ip },
   });
 }
 
@@ -323,7 +323,6 @@ describe("sendContactForm", () => {
     ["the message is empty", { message: "   " }],
     ["the message is too long", { message: "x".repeat(50_001) }],
     ["the subject is too long", { subject: "x".repeat(501) }],
-    ["the token is too long", { recipientToken: "A".repeat(501) }],
     [
       "the file type is not allowed",
       { attachment: new File(["x"], "program.exe") },
@@ -378,39 +377,59 @@ describe("sendContactForm", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("still sends, and logs, when the rate limiter fails", async () => {
-    const limit = vi.fn(async () => {
-      throw new Error("binding unavailable");
-    });
-    const { deps, sent } = dependencies({ rateLimiter: { limit } });
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("refuses a token that is too long before it tries to decrypt it", async () => {
+    const { deps, sent } = dependencies();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const form = validForm();
+    form.append("recipientToken", "A".repeat(501));
 
-    const response = await sendContactForm(
-      post(await withToken(validForm())),
-      deps,
-    );
+    const response = await sendContactForm(post(form), deps);
 
-    expect(response.status).toBe(200);
-    expect(sent).toHaveLength(1);
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining("failed to check the rate limit"),
+    expect(response.status).toBe(400);
+    expect(sent).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(
+      `[contactform] rejected: ${GENERIC_ERROR_MESSAGE}`,
     );
-    error.mockRestore();
+    warn.mockRestore();
   });
 
-  it("sends nothing when the sender has posted too often, counted per IP address", async () => {
-    const limit = vi.fn(async () => ({ success: false }));
-    const { deps, sent } = dependencies({ rateLimiter: { limit } });
-
-    const response = await sendContactForm(
-      post(await withToken(validForm()), "198.51.100.7"),
-      deps,
+  it("handles one post at a time, and refuses posts when 10 already wait", async () => {
+    let finishSending = () => {};
+    const sending = new Promise<void>((resolve) => {
+      finishSending = resolve;
+    });
+    const send = vi.fn(async () => {
+      await sending;
+      return { messageId: "id-1" };
+    });
+    const { deps } = dependencies({ email: { send } });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const forms = await Promise.all(
+      Array.from({ length: 12 }, () => withToken(validForm())),
     );
 
-    expect(response.status).toBe(429);
-    expect(await response.json()).toMatchObject({ success: false });
-    expect(limit).toHaveBeenCalledWith({ key: "198.51.100.7" });
-    expect(sent).toHaveLength(0);
+    const responses = forms.map((form) => sendContactForm(post(form), deps));
+    const refused = await responses[11];
+    try {
+      await vi.waitFor(() => expect(send).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(send).toHaveBeenCalledOnce();
+    } finally {
+      finishSending();
+    }
+
+    expect(refused.status).toBe(503);
+    expect(await refused.json()).toMatchObject({ success: false });
+    expect(warn).toHaveBeenCalledWith(
+      "[contactform] rejected: too many posts at once",
+    );
+    const answered = await Promise.all(responses.slice(0, 11));
+    expect(answered.map((response) => response.status)).toEqual(
+      Array(11).fill(200),
+    );
+    expect(send).toHaveBeenCalledTimes(11);
+    vi.restoreAllMocks();
   });
 
   it("sends nothing when the environment has sent its emails for the hour", async () => {

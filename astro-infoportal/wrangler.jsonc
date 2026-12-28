@@ -26,14 +26,9 @@
 		"ROUTE_CHANGE_REPORTEE_VIA_ALTINN2": "false",
 		"USE_FORM_OR_SERVICE": "true",
 		"HIDE_ALTINN_ROLES": "true",
-		"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
-		"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-		"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
+		"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 	},
 	"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-	"ratelimits": [
-		{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
-	],
 	"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] },
 	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] }],
 	"env": {
@@ -47,16 +42,10 @@
 				"ROUTE_CHANGE_REPORTEE_VIA_ALTINN2": "false",
 				"USE_FORM_OR_SERVICE": "true",
 				"HIDE_ALTINN_ROLES": "false",
-				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
-				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
+				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
-			],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] },
-			"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] }]
+			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
 		},
 		"at22": {
 			"name": "astro-infoportal-at22",
@@ -68,16 +57,10 @@
 				"ROUTE_CHANGE_REPORTEE_VIA_ALTINN2": "false",
 				"USE_FORM_OR_SERVICE": "true",
 				"HIDE_ALTINN_ROLES": "true",
-				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
-				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
+				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } }
-			],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] },
-			"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] }]
+			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
 		},
 		"at23": {
 			"name": "astro-infoportal-at23",
@@ -89,16 +72,10 @@
 				"ROUTE_CHANGE_REPORTEE_VIA_ALTINN2": "false",
 				"USE_FORM_OR_SERVICE": "true",
 				"HIDE_ALTINN_ROLES": "true",
-				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
-				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
+				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1004", "simple": { "limit": 5, "period": 60 } }
-			],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] },
-			"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] }]
+			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
 		},
 		"tt02": {
 			"name": "astro-infoportal-tt02",
@@ -110,16 +87,10 @@
 				"ROUTE_CHANGE_REPORTEE_VIA_ALTINN2": "false",
 				"USE_FORM_OR_SERVICE": "true",
 				"HIDE_ALTINN_ROLES": "true",
-				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false",
-				"CONTACT_FORM_FROM_ADDRESS": "noreply@altinn.no",
-				"CONTACT_FORM_TOKEN_MAX_AGE_HOURS": "168"
+				"SEND_CONTACT_FORM_VIA_CLOUDFLARE": "false"
 			},
 			"send_email": [{ "name": "CONTACT_FORM_EMAIL", "allowed_sender_addresses": ["noreply@altinn.no"] }],
-			"ratelimits": [
-				{ "name": "CONTACT_FORM_RATE_LIMITER", "namespace_id": "1005", "simple": { "limit": 5, "period": 60 } }
-			],
-			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] },
-			"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContactFormQuota"] }]
+			"durable_objects": { "bindings": [{ "name": "CONTACT_FORM_QUOTA", "class_name": "ContactFormQuota" }] }
 		}
 	}
 }

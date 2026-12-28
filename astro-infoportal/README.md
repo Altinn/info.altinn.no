@@ -114,30 +114,29 @@ sends only to the address in a valid token. So no one can use the endpoint to se
 the address is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock`
 is published, so a changed address reaches the page.
 
-A token also carries when it was made, and the endpoint sends only within `CONTACT_FORM_TOKEN_MAX_AGE_HOURS` (168, a
-week) of that. So after an editor changes a support address, a page saved or cached with the old address stops
-sending to it within a week. The age has to cover a page that is a day old in the edge cache, and in fallback mode a
-snapshot that is as old as the outage: with a week, the form keeps working from the snapshot through an outage of
-about six days. A visitor whose token has expired gets the form's error message, and reloading the page fixes it. To
-stop an old address at once, change the key and drop the old one (see below), then purge the contact pages and take
-a new snapshot, since the forms in the old snapshot stop working too.
+A token also carries when it was made, and the endpoint sends only within a week of that (`TOKEN_MAX_AGE_HOURS` in
+`src/pages/api/contactform/send.ts`). So after an editor changes a support address, a page saved or cached with the old
+address stops sending to it within a week. The age has to cover a page that is a day old in the edge cache, and in
+fallback mode a snapshot that is as old as the outage: with a week, the form keeps working from the snapshot through an
+outage of about six days. A visitor whose token has expired gets the form's error message, and reloading the page fixes
+it. To stop an old address at once, change the key and drop the old one (see below), then purge the contact pages and
+take a new snapshot, since the forms in the old snapshot stop working too.
 
-The endpoint checks the fields and the attachment with the same rules as the form. Two limits keep an attack from
-sending a flood of email:
+The endpoint checks the fields and the attachment with the same rules as the form. To keep an attack from sending a
+flood of email, the whole environment sends at most 100 emails per clock hour (`MAX_EMAILS_PER_HOUR` in
+`src/pages/api/contactform/send.ts`), as Umbraco did. They are counted in the `ContactFormQuota` Durable Object, so
+changing IP addresses does not get past the limit. One sender can still use up the hour, and the form then stops for
+everyone until the next hour: that is the cost of a limit for the whole environment.
 
-- **100 emails per clock hour for the whole environment** (`MAX_EMAILS_PER_HOUR` in
-  `src/pages/api/contactform/send.ts`), counted in the `ContactFormQuota` Durable Object, so changing IP addresses does
-  not get past it. A post counts once it has passed the checks of the fields, the attachment and the token, also when
-  Email Service then fails to send it, so retries against a support address that is not verified yet use up the hour
-  too. When the limit is reached, or the count can't be read, the form shows its error message until the next hour, and
-  the Worker logs `hourly email limit reached`. To stop email from Cloudflare at once, set
-  `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"false"` and deploy: the form then goes to Umbraco again.
-- **5 posts a minute from one IP address** (`CONTACT_FORM_RATE_LIMITER`), so a single sender needs about 20 minutes to
-  use up the hour's emails, rather than seconds. It can still do so, and the form then stops for everyone until the
-  next hour: that is the cost of a limit for the whole environment.
+A post counts once it has passed the checks of the fields, the attachment and the token, also when Email Service then
+fails to send it, so retries against a support address that is not verified yet use up the hour too. When the limit is
+reached, or the count can't be read, the form shows its error message until the next hour, and the Worker logs
+`hourly email limit reached`. To stop email from Cloudflare at once, set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to
+`"false"` and deploy: the form then goes to Umbraco again.
 
 The Durable Object is why `wrangler.jsonc` sets `main` to `src/worker.ts`: the Worker's entry must export the class.
-Wrangler creates it on deploy, from `migrations`.
+Wrangler creates it on deploy, from `migrations`. Each env gets `migrations` from the top level, but the
+`durable_objects` binding must be repeated in each env, since Wrangler does not pass bindings on.
 
 ### Rolling back past the Durable Object
 
@@ -150,7 +149,7 @@ So when something else in a later change breaks, revert that change and keep `sr
 their configuration. To go back to code without the Durable Object, deploy that code with a `wrangler.jsonc` that:
 
 1. has no `durable_objects` binding, and
-2. keeps the `v1` migration and adds one that deletes the class, at the top level and in each env:
+2. keeps the `v1` migration and adds one that deletes the class, at the top level:
 
    ```jsonc
    "migrations": [
@@ -164,8 +163,9 @@ This deletes the hour's count, which is all the class stores. Adding the class a
 
 ### Turn it on in an environment
 
-1. Onboard the sender domain of `CONTACT_FORM_FROM_ADDRESS` to Email Service in the Cloudflare account. If it changes,
-   change `allowed_sender_addresses` of `CONTACT_FORM_EMAIL` in `wrangler.jsonc` too.
+1. Onboard the sender domain of `noreply@altinn.no` (`FROM_ADDRESS` in `src/pages/api/contactform/send.ts`) to Email
+   Service in the Cloudflare account. If it changes, change `allowed_sender_addresses` of `CONTACT_FORM_EMAIL` in
+   `wrangler.jsonc` too.
 2. Add each support address as a
    [verified destination address](https://developers.cloudflare.com/email-service/configuration/destination-addresses/).
    Mail to verified addresses may be up to 25 MiB, which an attachment of 15 MB needs once it is base64 encoded, and
@@ -181,10 +181,12 @@ This deletes the hour's count, which is all the class stores. Adding the class a
 5. Set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"true"` for the environment in `wrangler.jsonc`, deploy, and send a test
    message from each form. Send one with an attachment of close to 15 MB too, and check that it arrives and that the
    Worker's logs show no memory error: an isolate has 128 MB, and the attachment is in memory more than once while the
-   email is sent.
+   email is sent. That is also why an isolate handles one post at a time: up to 10 more wait without reading their
+   bodies, and the rest get the form's error message at once (503, `too many posts at once` in the logs).
 
 To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
 until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.
 
-Locally, put `CONTACT_FORM_TOKEN_KEYS` in `.dev.vars`. `astro dev` does not deliver email: Wrangler's local simulator
-logs it instead.
+Locally, put both `CONTACT_FORM_TOKEN_KEYS` and `SEND_CONTACT_FORM_VIA_CLOUDFLARE="true"` in `.dev.vars`. Then
+`astro dev` delivers no email: Wrangler's local simulator logs it instead. Without the flag, the form posts to the
+Umbraco in `UMBRACO_API_URL`, at22 by default, which sends the email for real.

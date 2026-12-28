@@ -129,19 +129,8 @@ public class AffectedUrlResolverRulesTests
         return types;
     }
 
-    private static string ContentTypesDirectory()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            string path = Path.Combine(directory.FullName, "umbraco-infoportal", "uSync", "v18", "ContentTypes");
-            if (Directory.Exists(path))
-            {
-                return path;
-            }
-        }
-
-        throw new DirectoryNotFoundException("umbraco-infoportal/uSync/v18/ContentTypes not found above " + AppContext.BaseDirectory);
-    }
+    private static string ContentTypesDirectory() =>
+        FindAbove(Path.Combine("umbraco-infoportal", "uSync", "v18", "ContentTypes"));
 
     // The string values of contactPagePaths in astro-infoportal/src/Constants/contactPages.ts.
     private static string[] AstroContactPagePaths()
@@ -157,7 +146,7 @@ public class AffectedUrlResolverRulesTests
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             string path = Path.Combine(directory.FullName, relativePath);
-            if (File.Exists(path))
+            if (Path.Exists(path))
             {
                 return path;
             }

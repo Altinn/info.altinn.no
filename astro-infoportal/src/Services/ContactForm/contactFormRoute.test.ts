@@ -39,7 +39,6 @@ function useCloudflareBindings() {
   Object.assign(bindings, {
     SEND_CONTACT_FORM_VIA_CLOUDFLARE: "true",
     CONTACT_FORM_TOKEN_KEYS: tokenKeys,
-    CONTACT_FORM_TOKEN_MAX_AGE_HOURS: "2",
     CONTACT_FORM_QUOTA: { idFromName, get: () => ({ take }) },
     CONTACT_FORM_EMAIL: { send },
   });
@@ -75,11 +74,11 @@ describe("POST /api/contactform/send", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
-  it("reads the token's maximum age in hours", async () => {
+  it("refuses a token older than a week", async () => {
     const { send } = useCloudflareBindings();
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    const response = await postValidForm(3 * HOUR_MS);
+    const response = await postValidForm(169 * HOUR_MS);
 
     expect(response.status).toBe(400);
     expect(send).not.toHaveBeenCalled();

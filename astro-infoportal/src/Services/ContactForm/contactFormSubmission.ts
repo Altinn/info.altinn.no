@@ -66,6 +66,19 @@ function validateFields(form: FormData): string | null {
   const { name, email, phone, organizationNumber, subject, message } =
     readFields(form);
 
+  // Checked first, so the patterns below never see a long value.
+  if (
+    [
+      name,
+      email,
+      phone,
+      organizationNumber,
+      subject,
+      text(form, "recipientToken"),
+    ].some((value) => value.length > MAX_FIELD_LENGTH)
+  ) {
+    return GENERIC_ERROR_MESSAGE;
+  }
   if (name.length < 2 || hasLineBreak(name)) {
     return "Name is required.";
   }
@@ -87,18 +100,6 @@ function validateFields(form: FormData): string | null {
   // The browser counts a line break as one character but sends it as \r\n.
   if (message.replace(/\r\n/g, "\n").length > MAX_MESSAGE_LENGTH) {
     return "Message is too long.";
-  }
-  if (
-    [
-      name,
-      email,
-      phone,
-      organizationNumber,
-      subject,
-      text(form, "recipientToken"),
-    ].some((value) => value.length > MAX_FIELD_LENGTH)
-  ) {
-    return GENERIC_ERROR_MESSAGE;
   }
   return null;
 }

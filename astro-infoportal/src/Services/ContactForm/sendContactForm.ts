@@ -8,15 +8,12 @@ import {
   GENERIC_ERROR_MESSAGE,
   parseContactForm,
 } from "./contactFormSubmission";
+import { oneAtATime } from "./oneAtATime";
 import { readPostedForm } from "./postedForm";
 import { type RecipientToken, readRecipientToken } from "./recipientToken";
 
 export interface EmailSender {
   send(message: ContactFormEmail): Promise<{ messageId: string }>;
-}
-
-export interface RateLimiter {
-  limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
 /** The emails left for the whole environment this hour. */
@@ -27,7 +24,6 @@ export interface EmailQuota {
 export interface ContactFormDependencies {
   email: EmailSender;
   emailQuota: EmailQuota;
-  rateLimiter?: RateLimiter;
   tokenKeys: string;
   /** How long after the page made it a token still sends. */
   tokenMaxAgeMs: number;
@@ -37,6 +33,11 @@ export interface ContactFormDependencies {
 // Allows for a server clock that is a little behind the one that made the token.
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
+// A post can hold its attachment in memory a few times over while it is read and sent, and an isolate has 128 MB, so an
+// isolate handles one post at a time. The posts that wait have not read their bodies yet.
+const MAX_WAITING_POSTS = 10;
+const onePostAtATime = oneAtATime(MAX_WAITING_POSTS);
+
 /**
  * Sends a posted contact form to the support address its page names, without Umbraco. Answers with the
  * `{ success, errorMessage }` JSON the form reads.
@@ -45,11 +46,20 @@ export async function sendContactForm(
   request: Request,
   dependencies: ContactFormDependencies,
 ): Promise<Response> {
-  if (!(await isWithinRateLimit(request, dependencies.rateLimiter))) {
-    console.warn("[contactform] rejected: rate limit exceeded");
-    return failure(429, GENERIC_ERROR_MESSAGE);
+  const response = await onePostAtATime(() =>
+    handlePost(request, dependencies),
+  );
+  if (!response) {
+    console.warn("[contactform] rejected: too many posts at once");
+    return failure(503, GENERIC_ERROR_MESSAGE);
   }
+  return response;
+}
 
+async function handlePost(
+  request: Request,
+  dependencies: ContactFormDependencies,
+): Promise<Response> {
   const posted = await readPostedForm(request);
   if (!posted.ok) {
     console.warn(`[contactform] rejected: ${posted.reason}`);
@@ -107,24 +117,6 @@ async function deliver(
       `[contactform] failed to send: ${code} ${error instanceof Error ? error.message : error}`,
     );
     return failure(502, GENERIC_ERROR_MESSAGE);
-  }
-}
-
-async function isWithinRateLimit(
-  request: Request,
-  rateLimiter: RateLimiter | undefined,
-): Promise<boolean> {
-  if (!rateLimiter) {
-    return true;
-  }
-  const key = request.headers.get("cf-connecting-ip") ?? "unknown";
-  try {
-    const { success } = await rateLimiter.limit({ key });
-    return success;
-  } catch (error) {
-    // The hourly limit still caps what is sent, so a failing rate limiter doesn't stop the form.
-    console.error(`[contactform] failed to check the rate limit: ${error}`);
-    return true;
   }
 }
 

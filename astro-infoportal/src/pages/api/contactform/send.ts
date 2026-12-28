@@ -1,21 +1,21 @@
 import { env } from "cloudflare:workers";
 import { UMBRACO_API_URL } from "@api/umbraco/client";
 import { HOUR_MS } from "@services/ContactForm/hourlyQuota";
-import { numberSetting } from "@services/ContactForm/numberSetting";
 import {
   type EmailQuota,
   type EmailSender,
-  type RateLimiter,
   sendContactForm,
 } from "@services/ContactForm/sendContactForm";
 import type { APIRoute } from "astro";
 
 export const prerender = false;
 
-const DEFAULT_FROM_ADDRESS = "noreply@altinn.no";
+// Must be in allowed_sender_addresses of CONTACT_FORM_EMAIL in wrangler.jsonc.
+const FROM_ADDRESS = "noreply@altinn.no";
 // Like Umbraco's limit for the contact form.
 const MAX_EMAILS_PER_HOUR = 100;
-const DEFAULT_TOKEN_MAX_AGE_HOURS = 168;
+// Covers a page a day old in the edge cache and a snapshot as old as an outage of up to six days.
+const TOKEN_MAX_AGE_HOURS = 168;
 
 // The calls the route makes on the ContactFormQuota Durable Object binding.
 interface QuotaNamespace {
@@ -34,15 +34,9 @@ export const POST: APIRoute = async ({ request, url }) => {
   return sendContactForm(request, {
     email: env.CONTACT_FORM_EMAIL as unknown as EmailSender,
     emailQuota: environmentQuota(),
-    rateLimiter: env.CONTACT_FORM_RATE_LIMITER as unknown as RateLimiter,
     tokenKeys: env.CONTACT_FORM_TOKEN_KEYS ?? "",
-    tokenMaxAgeMs:
-      numberSetting(
-        "CONTACT_FORM_TOKEN_MAX_AGE_HOURS",
-        env.CONTACT_FORM_TOKEN_MAX_AGE_HOURS,
-        DEFAULT_TOKEN_MAX_AGE_HOURS,
-      ) * HOUR_MS,
-    fromAddress: env.CONTACT_FORM_FROM_ADDRESS || DEFAULT_FROM_ADDRESS,
+    tokenMaxAgeMs: TOKEN_MAX_AGE_HOURS * HOUR_MS,
+    fromAddress: FROM_ADDRESS,
   });
 };
 

@@ -27,4 +27,9 @@ describe("isEmailAddress", () => {
   ])("rejects %j", (value) => {
     expect(isEmailAddress(value)).toBe(false);
   });
+
+  it("answers at once for a long value that is not an address", () => {
+    // A pattern that backtracks takes longer than the test's timeout on this.
+    expect(isEmailAddress(`a@${".".repeat(200_000)}<`)).toBe(false);
+  });
 });
