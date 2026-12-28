@@ -148,8 +148,8 @@ Pages show the content of the blocks under "Delte blokker" that are picked on th
 they also publish the pages that use it, which purges those pages from the Cloudflare cache, also when the page itself
 has no changes. This is a deliberate choice, so `CachePurge/` has no rules for blocks, and a change to one does not look
 for the pages that use it. Pages that are not published can show the old block until they expire from the cache, within
-24 hours. Publishing a page also purges its `/nn/` and `/en/` addresses when it is not published in those languages,
-since the site shows the bokmål version there.
+24 hours. Publishing a page also purges its `/nn/` and `/en/` addresses when it has no version of its own there,
+since the site shows the bokmål version at them.
 
 What publishing, unpublishing or deleting a shared block purges depends on whether the block has addresses of its own,
 such as `/eksterne-linker/...`. Only a block published in bokmål has them, since "Delte blokker" is outside the start

@@ -37,6 +37,12 @@ public class ContentUrlResolverTests
     }
 
     [Fact]
+    public void A_page_published_in_a_language_without_an_address_there_falls_back()
+    {
+        AssertUrls("/a/ /nn/a/ /en/a/", Site, "nb,en", new() { ["nb"] = "/a/" });
+    }
+
+    [Fact]
     public void A_page_without_a_bokmal_address_has_no_fallback()
     {
         AssertUrls("", Site, "nb", []);

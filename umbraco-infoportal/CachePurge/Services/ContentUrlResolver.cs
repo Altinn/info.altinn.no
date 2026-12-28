@@ -13,7 +13,7 @@ public class ContentUrlResolver
 {
     private const string BokmalCulture = "nb";
 
-    // The site shows the bokmål version of a page under these prefixes when the page is not published in the language.
+    // The site shows the bokmål version of a page under these prefixes when the page has no address in the language.
     private static readonly string[] CulturesWithFallback = ["nn", "en"];
 
     private readonly IUmbracoContextFactory _umbracoContextFactory;
@@ -63,27 +63,28 @@ public class ContentUrlResolver
     public IEnumerable<string> GetUrlsForAllCultures(IContent content)
     {
         // Invariant content has no PublishedCultures — single null-culture pass.
-        string[] cultures = content.PublishedCultures.Any()
-            ? content.PublishedCultures.ToArray()
+        IEnumerable<string> cultures = content.PublishedCultures.Any()
+            ? content.PublishedCultures
             : [string.Empty];
 
+        Dictionary<string, string> urls = new(StringComparer.OrdinalIgnoreCase);
         foreach (string culture in cultures)
         {
             string? url = GetContentUrl(content, culture);
-            if (string.IsNullOrEmpty(url)) continue;
-
-            yield return url;
-            if (!culture.Equals(BokmalCulture, StringComparison.OrdinalIgnoreCase)) continue;
-
-            foreach (string fallbackUrl in FallbackUrls(url, GetSiteBaseUrl(), cultures)) yield return fallbackUrl;
+            if (!string.IsNullOrEmpty(url)) urls[culture] = url;
         }
+
+        return urls.Values.Concat(FallbackUrls(urls));
     }
 
-    private static IEnumerable<string> FallbackUrls(string bokmalUrl, string siteBaseUrl, IReadOnlyCollection<string> publishedCultures)
+    // A page published in a language has no address there when a page above it lacks the language, so it falls back too.
+    private IEnumerable<string> FallbackUrls(Dictionary<string, string> urls)
     {
-        string baseUrl = siteBaseUrl.TrimEnd('/');
+        if (!urls.TryGetValue(BokmalCulture, out string? bokmalUrl)) return [];
+
+        string baseUrl = GetSiteBaseUrl().TrimEnd('/');
         return CulturesWithFallback
-            .Except(publishedCultures, StringComparer.OrdinalIgnoreCase)
+            .Where(culture => !urls.ContainsKey(culture))
             .Select(culture => $"{baseUrl}/{culture}{bokmalUrl[baseUrl.Length..]}");
     }
 
