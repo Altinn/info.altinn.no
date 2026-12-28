@@ -451,15 +451,21 @@ describe("sendContactForm", () => {
     const { deps, sent } = dependencies({
       emailLimit: { take: vi.fn().mockRejectedValue(new Error("unavailable")) },
     });
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await sendContactForm(
       post(await withToken(validForm())),
       deps,
     );
 
-    expect(response.status).toBe(429);
+    expect(response.status).toBe(503);
     expect(sent).toHaveLength(0);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("failed to check the email limit"),
+    );
+    expect(error).not.toHaveBeenCalledWith(
+      "[contactform] rejected: email limit reached",
+    );
   });
 
   it("does not count posts that send nothing against the email limit", async () => {

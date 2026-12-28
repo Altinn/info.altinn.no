@@ -87,9 +87,13 @@ async function handlePost(
   }
 
   // Counted last, so posts that would send nothing do not use up the limit.
-  if (!(await takeFromLimit(dependencies.emailLimit))) {
+  const limit = await takeFromLimit(dependencies.emailLimit);
+  if (limit === "reached") {
     console.error("[contactform] rejected: email limit reached");
     return failure(429, GENERIC_ERROR_MESSAGE);
+  }
+  if (limit === "unavailable") {
+    return failure(503, GENERIC_ERROR_MESSAGE);
   }
 
   return deliver(parsed.submission, token.recipient, dependencies);
@@ -119,12 +123,14 @@ async function deliver(
   }
 }
 
-async function takeFromLimit(limit: EmailLimit): Promise<boolean> {
+async function takeFromLimit(
+  limit: EmailLimit,
+): Promise<"taken" | "reached" | "unavailable"> {
   try {
-    return await limit.take();
+    return (await limit.take()) ? "taken" : "reached";
   } catch (error) {
     console.error(`[contactform] failed to check the email limit: ${error}`);
-    return false;
+    return "unavailable";
   }
 }
 

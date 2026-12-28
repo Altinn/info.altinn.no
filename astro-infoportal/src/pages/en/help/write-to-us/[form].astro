@@ -1,6 +1,6 @@
 ---
 import ContactPageRoute from "@components/Pages/ContactPage/ContactPageRoute.astro";
-import { getContactFormBlocks } from "@transformers/contactFormData";
+import { readContactPageForm } from "@services/ContactForm/contactPageForm";
 
 const variants = { altinn: "altinn", business: "business" } as const;
 const variant = variants[Astro.params.form as keyof typeof variants];
@@ -9,11 +9,11 @@ if (!variant) {
   return new Response(null, { status: 404 });
 }
 
-// Only a page can set headers: they are sent before its components render.
-const { blocks, fromLastRead } = await getContactFormBlocks("en");
-if (fromLastRead) {
-  Astro.response.headers.set("Cache-Control", "no-store");
-}
+const form = await readContactPageForm(
+  "en",
+  variant === "business",
+  Astro.response.headers,
+);
 ---
 
-<ContactPageRoute language="en" variant={variant} blocks={blocks} />
+<ContactPageRoute language="en" variant={variant} {...form} />

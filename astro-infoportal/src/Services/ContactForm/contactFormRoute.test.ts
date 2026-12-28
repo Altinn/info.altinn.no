@@ -72,6 +72,26 @@ describe("POST /api/contactform/send", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["refuses", async () => ({ success: false }), 429],
+    [
+      "fails",
+      async () => {
+        throw new Error("binding unavailable");
+      },
+      503,
+    ],
+  ])("sends nothing when the rate limiter %s", async (_, answer, status) => {
+    const { limit, send } = useCloudflareBindings();
+    limit.mockImplementation(answer as never);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await postValidForm(HOUR_MS);
+
+    expect(response.status).toBe(status);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("refuses a token older than a week", async () => {
     const { send } = useCloudflareBindings();
     vi.spyOn(console, "warn").mockImplementation(() => {});
