@@ -12,16 +12,24 @@ public class CachePurgeOnUnpublishHandler :
     INotificationHandler<ContentTreeChangeNotification>
 {
     private readonly CachePurgeDispatcher _dispatcher;
+    private readonly RemovedUrls _removedUrls;
     private readonly PendingUnpublishes _pending;
 
-    public CachePurgeOnUnpublishHandler(CachePurgeDispatcher dispatcher, PendingUnpublishes pending)
+    public CachePurgeOnUnpublishHandler(CachePurgeDispatcher dispatcher, RemovedUrls removedUrls, PendingUnpublishes pending)
     {
         _dispatcher = dispatcher;
+        _removedUrls = removedUrls;
         _pending = pending;
     }
 
     public void Handle(ContentUnpublishedNotification notification)
     {
+        // Content that is deleted for good, such as with its document type, is not announced before this.
+        if (!RemovedUrls.From(notification).Any())
+        {
+            _removedUrls.Remember(notification, notification.UnpublishedEntities, CachePurgeReason.Unpublish);
+        }
+
         string[] removedUrls = RemovedUrls.From(notification).ToArray();
         foreach (IContent content in notification.UnpublishedEntities) _pending.Add(content.Id, removedUrls);
     }

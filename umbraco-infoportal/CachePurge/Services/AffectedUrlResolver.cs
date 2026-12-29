@@ -215,7 +215,11 @@ public class AffectedUrlResolver
         _logger = logger;
     }
 
-    public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason)
+    /// <param name="addressesKnown">
+    /// Whether the addresses that the change takes away are looked up elsewhere, so having none here is no reason to purge
+    /// everything.
+    /// </param>
+    public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason, bool addressesKnown = false)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);
 
@@ -243,7 +247,7 @@ public class AffectedUrlResolver
 
         bool ruleApplied = ApplyRules(content, urls, reason);
 
-        if (urls.Count == 0 && !ruleApplied)
+        if (urls.Count == 0 && !ruleApplied && !addressesKnown)
         {
             LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);

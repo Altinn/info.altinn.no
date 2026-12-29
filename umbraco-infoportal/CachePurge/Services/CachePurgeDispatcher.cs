@@ -46,6 +46,7 @@ public class CachePurgeDispatcher
     public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason, IEnumerable<string>? removedUrls = null)
     {
         HashSet<string> urls = new(removedUrls ?? [], StringComparer.Ordinal);
+        bool addressesKnown = urls.Count > 0;
         bool forcePurgeEverything = false;
         bool anyIndexable = false;
         List<int> contentIds = [];
@@ -56,7 +57,7 @@ public class CachePurgeDispatcher
             if (ContentTextExtractor.IsIndexable(content.ContentType.Alias)) anyIndexable = true;
             try
             {
-                AffectedUrlSet result = _resolver.Resolve(content, reason);
+                AffectedUrlSet result = _resolver.Resolve(content, reason, addressesKnown);
                 foreach (string url in result.Urls) urls.Add(url);
                 if (result.ForcePurgeEverything) forcePurgeEverything = true;
             }

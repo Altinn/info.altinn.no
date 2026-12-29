@@ -37,6 +37,7 @@ public class RemovedPagesPurgeTests
     private readonly Tree _tree;
     private readonly CachePurgeDispatcher _dispatcher;
     private readonly SharedBlocks _sharedBlocks = SharedBlocksTests.Create("-1,1158");
+    private readonly RemovedUrls _removedUrls;
     private readonly CachePurgeBeforeRemovalHandler _before;
     private readonly Content _page = Page(1, "-1,1100,1", "nb", "nn");
 
@@ -66,8 +67,9 @@ public class RemovedPagesPurgeTests
         _dispatcher = new CachePurgeDispatcher(
             resolver, _sharedBlocks, environment, options,
             services.GetRequiredService<IServiceScopeFactory>(), NullLogger<CachePurgeDispatcher>.Instance);
-        _before = new CachePurgeBeforeRemovalHandler(
-            new RemovedUrls(_site, resolver, contentService, _sharedBlocks, options, NullLogger<RemovedUrls>.Instance));
+        _removedUrls = new RemovedUrls(
+            _site, resolver, contentService, _sharedBlocks, options, NullLogger<RemovedUrls>.Instance);
+        _before = new CachePurgeBeforeRemovalHandler(_removedUrls);
     }
 
     [Fact]
@@ -92,7 +94,7 @@ public class RemovedPagesPurgeTests
         _page.PublishCultureInfos = new ContentCultureInfosCollection();
         var before = new ContentUnpublishingNotification(_page, new EventMessages());
         _before.Handle(before);
-        var handler = new CachePurgeOnUnpublishHandler(_dispatcher, new PendingUnpublishes());
+        var handler = new CachePurgeOnUnpublishHandler(_dispatcher, _removedUrls, new PendingUnpublishes());
         handler.Handle(new ContentUnpublishedNotification(_page, new EventMessages()) { State = before.State });
         await Task.Delay(TimeSpan.FromMilliseconds(200));
         Assert.False(_cloudflare.PurgedUrls.IsCompleted, "Umbraco still serves the page");
@@ -140,6 +142,32 @@ public class RemovedPagesPurgeTests
         _before.Handle(before);
 
         Assert.Contains(Site + "/5000/", RemovedUrls.From(before));
+    }
+
+    [Fact]
+    public async Task Deleting_a_page_for_good_purges_it_although_Umbraco_does_not_announce_it()
+    {
+        var handler = new CachePurgeOnUnpublishHandler(_dispatcher, _removedUrls, new PendingUnpublishes());
+
+        handler.Handle(new ContentUnpublishedNotification(_page, new EventMessages()));
+        _site.Remove("nb", "nn");
+        handler.Handle(new ContentTreeChangeNotification(_page, TreeChangeTypes.Remove, new EventMessages()));
+
+        await AssertPurged(AllAffected);
+    }
+
+    [Fact]
+    public async Task Removing_a_page_without_a_rule_purges_only_its_addresses()
+    {
+        Content page = Page(1, "-1,1100,1", "sectionPage", ["nb"]);
+        var handler = new CachePurgeOnUnpublishHandler(_dispatcher, _removedUrls, new PendingUnpublishes());
+
+        handler.Handle(new ContentUnpublishedNotification(page, new EventMessages()));
+        _site.Remove("nb", "nn");
+        handler.Handle(new ContentTreeChangeNotification(page, TreeChangeTypes.RefreshBranch, new EventMessages()));
+
+        Assert.False(AffectedUrlResolver.Rules.ContainsKey("sectionPage"));
+        Assert.Contains(Site + "/a/", await _cloudflare.PurgedUrls.WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
