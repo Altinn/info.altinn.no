@@ -12,7 +12,8 @@ export async function pageRecipientToken(
     throw new Error("Umbraco gave no contact form for the page.");
   }
   if (!supportEmail || !isEmailAddress(supportEmail)) {
-    // An editor fixes this by publishing the block, which purges the page, so the page can be cached without a token.
+    // An editor fixes the block and publishes the contactFormPage, which purges the page, so it can be cached without
+    // a token.
     if (required) {
       console.error(
         "[contactform] the support address is not one email address, so the form can't send",
