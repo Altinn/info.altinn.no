@@ -215,11 +215,7 @@ public class AffectedUrlResolver
         _logger = logger;
     }
 
-    /// <param name="addressesKnown">
-    /// Whether the addresses that the change takes away are looked up elsewhere, so having none here is no reason to purge
-    /// everything.
-    /// </param>
-    public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason, bool addressesKnown = false)
+    public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);
 
@@ -247,7 +243,9 @@ public class AffectedUrlResolver
 
         bool ruleApplied = ApplyRules(content, urls, reason);
 
-        if (urls.Count == 0 && !ruleApplied && !addressesKnown)
+        // Removed content has no URL any more. What RemovedUrls did not find is left to expire, rather than purging everything.
+        bool isRemoval = reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
+        if (urls.Count == 0 && !ruleApplied && !isRemoval)
         {
             LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);

@@ -109,7 +109,7 @@ public class RemovedUrls
     private void AddAffected(IContent content, CachePurgeReason reason, HashSet<string> urls)
     {
         urls.UnionWith(_urlResolver.GetLiveUrls(content));
-        urls.UnionWith(_affectedUrlResolver.Resolve(content, reason, addressesKnown: true).Urls);
+        urls.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
     }
 
     // Below an invariant page, which has no culture to remove, every address goes away.

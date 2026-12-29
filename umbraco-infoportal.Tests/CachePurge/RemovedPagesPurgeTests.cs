@@ -145,15 +145,16 @@ public class RemovedPagesPurgeTests
     }
 
     [Fact]
-    public async Task Deleting_a_page_for_good_purges_it_although_Umbraco_does_not_announce_it()
+    public async Task Deleting_a_page_for_good_purges_what_Umbraco_still_has_in_memory()
     {
         var handler = new CachePurgeOnUnpublishHandler(_dispatcher, _removedUrls, new PendingUnpublishes());
 
+        _tree.Below.Clear();
         handler.Handle(new ContentUnpublishedNotification(_page, new EventMessages()));
         _site.Remove("nb", "nn");
         handler.Handle(new ContentTreeChangeNotification(_page, TreeChangeTypes.Remove, new EventMessages()));
 
-        await AssertPurged(AllAffected);
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/", "/", "/nn/", "/en/"]);
     }
 
     [Fact]
@@ -168,6 +169,19 @@ public class RemovedPagesPurgeTests
 
         Assert.False(AffectedUrlResolver.Rules.ContainsKey("sectionPage"));
         Assert.Contains(Site + "/a/", await _cloudflare.PurgedUrls.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Theory]
+    [InlineData(CachePurgeReason.Unpublish)]
+    [InlineData(CachePurgeReason.Trash)]
+    public async Task Removing_a_page_with_no_known_address_purges_nothing(CachePurgeReason reason)
+    {
+        _site.Remove("nb", "nn");
+
+        _dispatcher.Dispatch([Page(1, "-1,1100,1", "sectionPage", ["nb"])], reason);
+
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        Assert.False(_cloudflare.PurgedEverything.IsCompleted || _cloudflare.PurgedUrls.IsCompleted);
     }
 
     [Fact]

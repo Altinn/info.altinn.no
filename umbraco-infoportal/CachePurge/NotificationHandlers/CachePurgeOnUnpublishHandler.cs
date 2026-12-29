@@ -24,7 +24,8 @@ public class CachePurgeOnUnpublishHandler :
 
     public void Handle(ContentUnpublishedNotification notification)
     {
-        // Content that is deleted for good, such as with its document type, is not announced before this.
+        // Content that is deleted for good, such as with its document type, gets here without an Unpublishing notification.
+        // It is gone from the database, so only what Umbraco has in memory is found, and not the pages below.
         if (!RemovedUrls.From(notification).Any())
         {
             _removedUrls.Remember(notification, notification.UnpublishedEntities, CachePurgeReason.Unpublish);
