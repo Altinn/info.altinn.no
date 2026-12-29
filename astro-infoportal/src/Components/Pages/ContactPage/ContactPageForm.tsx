@@ -13,6 +13,15 @@ import {
   ValidationMessage,
 } from "@digdir/designsystemet-react";
 import { UploadIcon, XMarkIcon } from "@navikt/aksel-icons";
+import {
+  ALLOWED_ATTACHMENT_EXTENSIONS,
+  findAttachmentProblem,
+} from "@services/ContactForm/attachmentRules";
+import {
+  MAX_FIELD_LENGTH,
+  MAX_MESSAGE_LENGTH,
+} from "@services/ContactForm/contactFormSubmission";
+import { isEmailAddress } from "@services/ContactForm/emailAddress";
 import type React from "react";
 import { useRef, useState } from "react";
 import type { ContactPageTexts, ContactPageVariant } from "./ContactPage.types";
@@ -32,44 +41,11 @@ type Errors = Partial<Record<FieldName, string>>;
 interface ContactPageFormProps {
   variant: ContactPageVariant;
   schemaId: string;
+  recipientToken: string;
   showAttachment: boolean;
   texts: ContactPageTexts;
   onSent: () => void;
 }
-
-const MAX_FILE_SIZE = 15 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = [
-  "bmp",
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "txt",
-  "log",
-  "csv",
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "ppt",
-  "pptx",
-  "pdf",
-  "odt",
-  "ods",
-  "odp",
-  "rtf",
-  "rar",
-  "zip",
-  "7z",
-  "gdoc",
-  "gsheet",
-  "gslide",
-  "htm",
-  "html",
-  "eml",
-  "msg",
-];
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const normalizePhone = (phone: string) =>
   phone.replace(/[\s-]/g, "").replace(/^(\+47|0047)/, "");
@@ -95,6 +71,7 @@ const formatFileSize = (bytes: number) => {
 const ContactPageForm = ({
   variant,
   schemaId,
+  recipientToken,
   showAttachment,
   texts,
   onSent,
@@ -143,7 +120,7 @@ const ContactPageForm = ({
     if (next.subject.trim().length < 3) result.subject = texts.subjectRequired;
     if (next.name.trim().length < 2) result.name = texts.nameRequired;
     if (!next.email.trim()) result.email = texts.emailRequired;
-    else if (!EMAIL_REGEX.test(next.email.trim()))
+    else if (!isEmailAddress(next.email.trim()))
       result.email = texts.emailInvalid;
     if (next.phone.trim() && !/^[0-9]{8}$/.test(normalizePhone(next.phone))) {
       result.phone = texts.phoneInvalid;
@@ -155,6 +132,8 @@ const ContactPageForm = ({
       result.orgNumber = texts.orgNumberInvalid;
     }
     if (!next.message.trim()) result.message = texts.messageRequired;
+    else if (next.message.trim().length > MAX_MESSAGE_LENGTH)
+      result.message = texts.messageTooLong;
     return result;
   };
 
@@ -167,9 +146,9 @@ const ContactPageForm = ({
   };
 
   const validateFile = (file: File) => {
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (file.size > MAX_FILE_SIZE) return texts.attachmentSizeError;
-    if (!ALLOWED_EXTENSIONS.includes(extension))
+    const problem = findAttachmentProblem(file);
+    if (problem === "tooLarge") return texts.attachmentSizeError;
+    if (problem === "extensionNotAllowed")
       return texts.attachmentExtensionError;
     return undefined;
   };
@@ -227,6 +206,7 @@ const ContactPageForm = ({
       formData.append("message", values.message);
       formData.append("location", location);
       formData.append("schemaId", schemaId);
+      formData.append("recipientToken", recipientToken);
       formData.append("language", document.documentElement.lang || "nb");
       if (attachment) formData.append("attachment", attachment);
 
@@ -291,6 +271,7 @@ const ContactPageForm = ({
       </Label>
       <Input
         id={fieldIds.subject}
+        maxLength={MAX_FIELD_LENGTH}
         value={values.subject}
         onChange={(e) => updateValue("subject", e.target.value)}
       />
@@ -308,6 +289,7 @@ const ContactPageForm = ({
         <Input
           id={fieldIds.name}
           autoComplete="name"
+          maxLength={MAX_FIELD_LENGTH}
           value={values.name}
           onChange={(e) => updateValue("name", e.target.value)}
         />
@@ -339,6 +321,7 @@ const ContactPageForm = ({
           id={fieldIds.email}
           type="email"
           autoComplete="email"
+          maxLength={MAX_FIELD_LENGTH}
           value={values.email}
           onChange={(e) => updateValue("email", e.target.value)}
         />
@@ -394,7 +377,9 @@ const ContactPageForm = ({
             ref={fileInputRef}
             id={fieldIds.attachment}
             type="file"
-            accept={ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
+            accept={ALLOWED_ATTACHMENT_EXTENSIONS.map((ext) => `.${ext}`).join(
+              ",",
+            )}
             onChange={handleAttachmentChange}
           />
         </FileUpload>

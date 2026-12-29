@@ -37,6 +37,14 @@ public class AffectedUrlResolver
     private static readonly string[] SubsidyOverviewUrls =
         ["/starte-og-drive/stotteordninger/", "/nn/starte-og-drive/stotteordningar/", "/en/start-and-run-business/support-schemes/"];
 
+    // Astro routes that render the contact forms, with the support address each one sends to.
+    public static readonly string[] ContactFormUrls =
+    [
+        "/hjelp/skriv-til-oss/altinn/", "/hjelp/skriv-til-oss/bedrift/",
+        "/nn/hjelp/skriv-til-oss/altinn/", "/nn/hjelp/skriv-til-oss/bedrift/",
+        "/en/help/write-to-us/altinn/", "/en/help/write-to-us/business/",
+    ];
+
     // Blocks have no rules on purpose: editors publish the pages that use a shared block when they change it.
     //
     // CrossPagePurgeOnDirtyProperties lists the properties OTHER pages render about this type
@@ -184,6 +192,13 @@ public class AffectedUrlResolver
             StaticUrls = ["/", "/nn/", "/en/"],
             IncludeNearestAncestorOfType = "sectionPage",
             CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro", "lastChanged"],
+        },
+
+        // The contact form pages carry the support address of the contactFormBlock nodes that the contactFormPage
+        // picks in formTypeArea. Like other blocks, a changed contactFormBlock purges nothing until the page is published.
+        ["contactFormPage"] = new ContentTypeRule
+        {
+            StaticUrls = ContactFormUrls,
         },
 
         // No gate — nearly every property feeds the archive + home renders.

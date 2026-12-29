@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Infoportal.Cms.CachePurge.Services;
 
@@ -70,6 +71,23 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
     }
 
+    [Fact]
+    public void Publishing_the_contact_form_page_purges_the_contact_form_pages()
+    {
+        ContentTypeRule rule = AffectedUrlResolver.Rules["contactFormPage"];
+
+        Assert.Equal(AffectedUrlResolver.ContactFormUrls, rule.StaticUrls);
+        Assert.Empty(rule.CrossPagePurgeOnDirtyProperties);
+    }
+
+    [Fact]
+    public void The_contact_form_urls_are_the_paths_Astro_serves_the_contact_pages_on()
+    {
+        Assert.Equal(
+            AstroContactPagePaths().Order(StringComparer.Ordinal),
+            AffectedUrlResolver.ContactFormUrls.Order(StringComparer.Ordinal));
+    }
+
     // Editors publish the pages that use a shared block when they change it. The README says more, under "Shared blocks
     // and the cache".
     [Fact]
@@ -121,18 +139,30 @@ public class AffectedUrlResolverRulesTests
         return types;
     }
 
-    private static string ContentTypesDirectory()
+    private static string ContentTypesDirectory() =>
+        FindAbove(Path.Combine("umbraco-infoportal", "uSync", "v18", "ContentTypes"));
+
+    // The string values of contactPagePaths in astro-infoportal/src/Constants/contactPages.ts.
+    private static string[] AstroContactPagePaths()
+    {
+        string source = File.ReadAllText(FindAbove(Path.Combine("astro-infoportal", "src", "Constants", "contactPages.ts")));
+        int start = source.IndexOf("contactPagePaths", StringComparison.Ordinal);
+        string declaration = source[start..source.IndexOf("};", start, StringComparison.Ordinal)];
+        return Regex.Matches(declaration, @":\s*""(/[^""]*)""").Select(match => match.Groups[1].Value).ToArray();
+    }
+
+    private static string FindAbove(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            string path = Path.Combine(directory.FullName, "umbraco-infoportal", "uSync", "v18", "ContentTypes");
-            if (Directory.Exists(path))
+            string path = Path.Combine(directory.FullName, relativePath);
+            if (Path.Exists(path))
             {
                 return path;
             }
         }
 
-        throw new DirectoryNotFoundException("umbraco-infoportal/uSync/v18/ContentTypes not found above " + AppContext.BaseDirectory);
+        throw new FileNotFoundException(relativePath + " not found above " + AppContext.BaseDirectory);
     }
 
     private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties, string Folder);

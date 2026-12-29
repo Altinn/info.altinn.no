@@ -7,13 +7,9 @@ import type { Locale } from "@i18n/index";
 
 export interface ContactFormBlockData {
   schemaId: string;
+  supportEmail: string;
   startCompanyFormat: boolean;
 }
-
-const contactFormBlocksCache = new Map<
-  Locale,
-  Promise<ContactFormBlockData[]>
->();
 
 async function fetchReferencedContent(reference: any, locale: Locale) {
   const target = reference?.route?.path || reference?.id;
@@ -25,7 +21,65 @@ async function fetchReferencedContent(reference: any, locale: Locale) {
   return fetchUmbracoContent(target, locale);
 }
 
-async function loadContactFormBlocks(locale: Locale) {
+// Used only when Umbraco can't be reached, so the contact page and its form keep working. Otherwise Umbraco is asked
+// on every render, so a render after a purge sees a changed support address.
+const lastReadBlocks = new Map<Locale, ContactFormBlockData[]>();
+
+// How long a render waits for Umbraco when it has contact forms to fall back on.
+const READ_TIMEOUT_MS = 3000;
+
+export interface ContactFormBlocks {
+  blocks: ContactFormBlockData[];
+  /** Read earlier, because Umbraco can't be reached: a page made from them must not be cached. */
+  fromLastRead: boolean;
+}
+
+export async function getContactFormBlocks(
+  locale: Locale,
+): Promise<ContactFormBlocks> {
+  const lastRead = lastReadBlocks.get(locale);
+  try {
+    const blocks = await (lastRead
+      ? withTimeout(readContactFormBlocks(locale), READ_TIMEOUT_MS)
+      : readContactFormBlocks(locale));
+    // Umbraco's client gives an empty list for some failures, such as a failed bokmål retry, so it is never kept.
+    if (blocks.length === 0) {
+      if (lastRead) {
+        throw new Error("Umbraco gave no contact forms");
+      }
+      return { blocks, fromLastRead: false };
+    }
+    lastReadBlocks.set(locale, blocks);
+    return { blocks, fromLastRead: false };
+  } catch (error) {
+    if (!lastRead) {
+      throw error;
+    }
+    console.warn(
+      `[contactform] Umbraco can't be reached, so the page uses the contact forms it last read: ${error}`,
+    );
+    return { blocks: lastRead, fromLastRead: true };
+  }
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`no answer within ${ms} ms`)),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readContactFormBlocks(
+  locale: Locale,
+): Promise<ContactFormBlockData[]> {
   const pages = await fetchUmbracoContentList(
     ["contentType:contactFormPage"],
     1,
@@ -47,21 +101,11 @@ async function loadContactFormBlocks(locale: Locale) {
       return {
         // Umbraco GUID of the contactFormBlock — backend looks up supportEmail from this.
         schemaId: blockData?.id ?? rawBlock?.id ?? "",
+        supportEmail: String(props.supportEmail ?? "").trim(),
         startCompanyFormat: !!props.startCompanyFormat,
       };
     }),
   );
-}
-
-export function getContactFormBlocks(locale: Locale) {
-  const cached = contactFormBlocksCache.get(locale);
-  if (cached) {
-    return cached;
-  }
-
-  const loadPromise = loadContactFormBlocks(locale);
-  contactFormBlocksCache.set(locale, loadPromise);
-  return loadPromise;
 }
 
 export function addContactPageUrls(value: any, locale: Locale): any {

@@ -102,3 +102,83 @@ To check that the new version is running, request a page with a cache buster and
 ```bash
 curl -s "https://info.altinn.no/?cb=$RANDOM" | grep -o "something-you-know-is-new"
 ```
+
+## Contact form
+
+The contact forms (`/hjelp/skriv-til-oss/altinn/` and `/hjelp/skriv-til-oss/bedrift/`, also in nn and en) post to
+`/api/contactform/send`. Where `SEND_CONTACT_FORM_VIA_CLOUDFLARE` is `"true"`, Astro sends the email itself with
+[Cloudflare Email Service](https://developers.cloudflare.com/email-service/), so the form works when Umbraco is down,
+also from the snapshot in fallback mode. Otherwise Astro passes the post on to Umbraco's `ContactForm`, as before.
+
+The support address comes from the `supportEmail` of the `contactFormBlock` in Umbraco. When Astro renders the page, it
+encrypts the address into a token in the page (`src/Services/ContactForm/recipientToken.ts`), and the endpoint sends
+only to the address in a valid token. So no one can use the endpoint to send to an address of their own, and the address
+is not shown in the page. Umbraco purges the contact pages when the `contactFormPage` is published. As with other shared
+blocks, editors who change a `contactFormBlock` also publish that page, so the changed address reaches the contact
+pages; otherwise it does within the 24 hours a page can stay in the edge cache. While Umbraco can't be reached, a render
+uses the contact forms the isolate last read, so the page still shows the form. With the flag on, a page that gets no
+contact form from Umbraco fails rather than be cached with a form that can't send.
+
+A token also carries when it was made, and the endpoint sends only within a week of that (`TOKEN_MAX_AGE_MS` in
+`src/pages/api/contactform/send.ts`). So after an editor changes a support address, a page saved or cached with the old
+address stops sending to it within a week. The age has to cover a page that is a day old in the edge cache, and in
+fallback mode a snapshot that is as old as the outage: with a week, the form keeps working from the snapshot through an
+outage of about six days. A visitor whose token has expired gets the form's error message, and reloading the page fixes
+it. To stop an old address at once, change the key and drop the old one (see below), then purge the contact pages and
+take a new snapshot, since the forms in the old snapshot stop working too.
+
+The endpoint checks the fields and the attachment with the same rules as the form. To keep an attack from sending a
+flood of email, the environment sends at most 3 emails a minute: `CONTACT_FORM_RATE_LIMITER` in `wrangler.jsonc`, a
+Workers [rate limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) with the
+same key for every post, so changing IP addresses does not get past it. Its `"scope": "global"` counts across all
+Cloudflare locations. Wrangler accepts it, but Cloudflare's docs don't describe it yet, so check after the first deploy
+that the deploy went through; if Cloudflare ignores it, each location counts on its own, and only roughly, so an attack
+spread over many countries can get 3 a minute in each. Since a token only sends to a support address in Umbraco, a flood
+fills a support mailbox; it can't send to anyone else. The binding's period can only be 10 or 60 seconds, so it can't
+count per hour.
+
+A post counts once it has passed the checks of the fields, the attachment and the token, also when Email Service then
+fails to send it. When the limit is reached, the form shows its error message, and the Worker logs `email limit
+reached`; a minute later, the form sends again. When the limit can't be checked, nothing is sent, and the Worker logs
+`failed to check the email limit`. To stop email from Cloudflare at once, set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to
+`"false"` and deploy: the form then goes to Umbraco again.
+
+The `send_email` and `ratelimits` bindings are repeated in each env in `wrangler.jsonc`, since Wrangler does not pass
+bindings on to envs. Each environment has a `namespace_id` of its own, so they don't share a count.
+
+### Turn it on in an environment
+
+1. Onboard the sender domain of `noreply@altinn.no` (`FROM_ADDRESS` in `src/pages/api/contactform/send.ts`) to Email
+   Service in the Cloudflare account. If it changes, change `allowed_sender_addresses` of `CONTACT_FORM_EMAIL` in
+   `wrangler.jsonc` too.
+2. Add each support address as a
+   [verified destination address](https://developers.cloudflare.com/email-service/configuration/destination-addresses/).
+   Mail to verified addresses may be up to 25 MiB, which an attachment of 15 MB needs once it is base64 encoded, and
+   does not count toward the daily sending limit.
+3. Make a key and store it as a secret:
+
+   ```bash
+   openssl rand -base64 32 | pnpm wrangler secret put CONTACT_FORM_TOKEN_KEYS --env at22
+   ```
+
+4. Check that the environment runs an Umbraco image built from this change or later: only its cache purge rules purge
+   the contact pages when a support address changes, and a cached page sends to the address in its token.
+5. Deploy, and wait until the contact pages carry a token. Pages cached before the secret existed have none, so purge
+   the six contact page URLs. Where fallback mode can be turned on, take a new snapshot too: the contact pages of an
+   older one have no token.
+6. Set `SEND_CONTACT_FORM_VIA_CLOUDFLARE` to `"true"` for the environment in `wrangler.jsonc`, deploy, and send a test
+   message from each form. Send one with an attachment of close to 15 MB too, and check that it arrives and that the
+   Worker's logs show no memory error: an isolate has 128 MB, and the attachment is in memory more than once while the
+   email is sent. That is also why an isolate handles one post at a time: a post that comes while another is being
+   sent gets the form's error message at once (503, `another post is being sent` in the logs), and the visitor sends
+   it again. A post that has run for a minute no longer blocks the next, in case Cloudflare cancelled it, and a body
+   that has not arrived after 50 seconds is refused, so it is no longer in memory by then.
+
+To change the key, put the new key first and keep the old one after a comma, `new,old`, for at least 24 hours and
+until a new snapshot is current, so pages cached or snapshotted with the old key keep working. Then remove the old key.
+A new key that is not a base64 AES key is skipped, and the Worker logs `token key 1 is not a base64 AES key`, so check
+the logs before you remove the old key.
+
+Locally, put both `CONTACT_FORM_TOKEN_KEYS` and `SEND_CONTACT_FORM_VIA_CLOUDFLARE="true"` in `.dev.vars`. Then
+`astro dev` delivers no email: Wrangler's local simulator logs it instead. Without the flag, the form posts to the
+Umbraco in `UMBRACO_API_URL`, at22 by default, which sends the email for real.

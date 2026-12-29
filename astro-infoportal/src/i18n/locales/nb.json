@@ -301,6 +301,7 @@
   "contactPage.subjectRequired": "Emnet må fylles ut",
   "contactPage.subjectChoiceRequired": "Emne må velges",
   "contactPage.messageRequired": "Skriv hva du lurer på",
+  "contactPage.messageTooLong": "Spørsmålet kan ha opptil {max} tegn",
   "contactPage.errorSummaryHeading": "For å gå videre må du rette opp følgende feil:",
   "contactPage.successHeading": "Vi har mottatt meldingen din",
   "contactPage.sendError": "Vi kunne ikke sende meldingen din. Prøv igjen senere.",

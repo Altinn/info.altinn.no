@@ -1,5 +1,6 @@
 ---
 import ContactPageRoute from "@components/Pages/ContactPage/ContactPageRoute.astro";
+import { readContactPageForm } from "@services/ContactForm/contactPageForm";
 
 const variants = { altinn: "altinn", bedrift: "business" } as const;
 const variant = variants[Astro.params.form as keyof typeof variants];
@@ -7,6 +8,12 @@ const variant = variants[Astro.params.form as keyof typeof variants];
 if (!variant) {
   return new Response(null, { status: 404 });
 }
+
+const form = await readContactPageForm(
+  "nb",
+  variant === "business",
+  Astro.response.headers,
+);
 ---
 
-<ContactPageRoute language="nb" variant={variant} />
+<ContactPageRoute language="nb" variant={variant} {...form} />
