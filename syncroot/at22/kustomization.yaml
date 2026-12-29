@@ -5,6 +5,7 @@ resources:
   - ../base
   - elasticsearch-secretstore.yaml
   - elasticsearch-secrets.yaml
+  - ../base/backup
 
 images:
   - name: umbraco
@@ -68,3 +69,32 @@ patches:
         value:
           - cms.at22.altinn.no
           - infoportal.at22.dis-core.altinn.cloud
+  - target:
+      kind: CronJob
+      name: infoportal-backup
+    patch: |-
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value:
+          name: ENV_NAME
+          value: at22
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value:
+          name: MEDIA_ACCOUNT
+          value: infoportalmediaat224w17
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value:
+          name: DB_TARGET
+          value: r2:infoportal-backup-at22/db
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value:
+          name: MEDIA_TARGET
+          value: r2:infoportal-backup-at22/media
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value:
+          name: MEDIA_DELETED_TARGET
+          value: r2:infoportal-backup-at22/media-deleted
