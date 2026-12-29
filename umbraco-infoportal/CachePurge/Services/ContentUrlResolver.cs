@@ -75,7 +75,17 @@ public class ContentUrlResolver
         return ctx.UmbracoContext.Content?.GetById(content.Id)?.Cultures.Keys.ToArray() ?? [];
     }
 
+    // Everything the site serves in these languages at or below the content starts with one of these.
+    public IReadOnlyList<string> GetSectionUrls(IContent content, IEnumerable<string> cultures) =>
+        WithFallbackUrls(AddressesByCulture(content, cultures), GetSiteBaseUrl());
+
     private IEnumerable<string> GetUrls(IContent content, IEnumerable<string> cultures)
+    {
+        Dictionary<string, string> urls = AddressesByCulture(content, cultures);
+        return urls.Values.Concat(FallbackUrls(urls));
+    }
+
+    private Dictionary<string, string> AddressesByCulture(IContent content, IEnumerable<string> cultures)
     {
         Dictionary<string, string> urls = new(StringComparer.OrdinalIgnoreCase);
         foreach (string culture in cultures)
@@ -84,7 +94,7 @@ public class ContentUrlResolver
             if (!string.IsNullOrEmpty(url)) urls[culture] = url;
         }
 
-        return urls.Values.Concat(FallbackUrls(urls));
+        return urls;
     }
 
     // A page published in a language has no address there when a page above it lacks the language, so it falls back too.
@@ -92,10 +102,46 @@ public class ContentUrlResolver
     {
         if (!urls.TryGetValue(BokmalCulture, out string? bokmalUrl)) return [];
 
-        string baseUrl = GetSiteBaseUrl().TrimEnd('/');
         return CulturesWithFallback
             .Where(culture => !urls.ContainsKey(culture))
-            .Select(culture => $"{baseUrl}/{culture}{bokmalUrl[baseUrl.Length..]}");
+            .Select(culture => ToFallbackUrl(bokmalUrl, culture, GetSiteBaseUrl()));
+    }
+
+    private static string ToFallbackUrl(string bokmalUrl, string culture, string siteBaseUrl)
+    {
+        string baseUrl = siteBaseUrl.TrimEnd('/');
+        return $"{baseUrl}/{culture}{bokmalUrl[baseUrl.Length..]}";
+    }
+
+    // For many pages at once: the caller holds the Umbraco context, which Url() needs. The caller also purges by prefix,
+    // so the fallback addresses are always included: a page below may lack a language that this page has.
+    public IReadOnlyList<string> GetPublishedUrls(IPublishedContent published, string siteBaseUrl)
+    {
+        // Invariant content has a single culture, the empty string.
+        IEnumerable<string> cultures = published.Cultures.Count > 0 ? published.Cultures.Keys : [string.Empty];
+        try
+        {
+            Dictionary<string, string> urls = cultures
+                .Select(culture => (culture, url: published.Url(culture, UrlMode.Relative)))
+                .Where(address => !string.IsNullOrEmpty(address.url) && address.url != "#")
+                .ToDictionary(
+                    address => address.culture, address => CombineUrl(siteBaseUrl, address.url), StringComparer.OrdinalIgnoreCase);
+            return WithFallbackUrls(urls, siteBaseUrl);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to resolve URLs for content {ContentId}", published.Id);
+            return [];
+        }
+    }
+
+    public static IReadOnlyList<string> WithFallbackUrls(IReadOnlyDictionary<string, string> urls, string siteBaseUrl)
+    {
+        IEnumerable<string> fallbackUrls = urls.TryGetValue(BokmalCulture, out string? bokmalUrl)
+            ? CulturesWithFallback.Select(culture => ToFallbackUrl(bokmalUrl, culture, siteBaseUrl))
+            : [];
+
+        return urls.Values.Concat(fallbackUrls).Distinct(StringComparer.Ordinal).ToList();
     }
 
     public static string CombineUrl(string siteBaseUrl, string relativeUrl)

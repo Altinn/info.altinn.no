@@ -109,6 +109,25 @@ The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while sea
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
 
+## Cache purge
+
+On publish, unpublish, move, sort and trash, `CachePurge/` purges the pages the change affects from the Cloudflare
+cache, under this environment's host only, as the zone is shared between the environments. When a change affects more
+than `Cloudflare:AffectedUrlThreshold` addresses, it purges them a batch at a time.
+
+A move, which can break links on any page, and a published page without an address or a rule purge the whole site section
+by section: a step of at most `Cloudflare:FullPurgeMaxPagesPerStep` pages every `Cloudflare:FullPurgeStepIntervalSeconds`
+seconds, so Umbraco does not have to rebuild every page at once. The pages that changed are purged right away. Admins
+start the same purge from **Settings → Cache Purge** in the backoffice, for instance after a deploy that changes every
+page, such as a new banner. The steps are kept in memory, so a restart drops what is left, and those pages expire from
+the cache within 24 hours instead.
+
+A page whose section is split over several steps, such as the start page, is purged by its exact address. Its copies with
+a query string, such as `/?utm_source=x`, expire within 24 hours.
+
+To see the purge requests locally without Cloudflare, run `tools/MockCloudflare` and set `Cloudflare:ApiHost` to
+`localhost:5099`, with any `ZoneId` and `ApiToken`, and the site address that "Shared blocks and the cache" describes.
+
 ## Editor guides
 
 Guides and routine descriptions for editors are content in Umbraco, under a root node of the document type
@@ -150,8 +169,10 @@ since a removed page has none.
 
 What can't be looked up is left to expire within 24 hours, and never purges the whole site. This is a deliberate choice.
 It applies to pages that link to a page of a type without a rule, to the pages below one that is deleted for good
-without the recycle bin, such as with its document type, and to a lookup that fails, which is logged. Removing more
-pages than `Cloudflare:AffectedUrlThreshold` allows for still purges the whole site.
+without the recycle bin, such as with its document type, and to a lookup that fails, which is logged.
+
+A section with more than `Cloudflare:AffectedUrlThreshold` addresses is purged by the prefixes of its addresses, as
+looking up every page would keep the editor waiting. Pages elsewhere that list a page in it may then expire instead.
 
 ## Shared blocks and the cache
 
@@ -167,9 +188,10 @@ moved within "Delte blokker". The site shows no page at a block's own address, s
 unpublish or delete a block also publish the pages that used it, which can otherwise show it for up to 24 hours. Moving
 a block out of "Delte blokker", or into it from elsewhere, still purges the whole site.
 
-Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing most
-content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice
-at `http://cms.local.altinn.localhost:43450/umbraco`. Nothing is sent to Cloudflare without `ZoneId` and `ApiToken`:
+Don't judge what a change purges from a local run without a site address. No content has a URL then, so nothing is
+purged, where an environment with a site address purges the page or the whole site. Set these to give local content
+URLs, and open the backoffice at `http://cms.local.altinn.localhost:43450/umbraco`. Nothing is sent to Cloudflare
+without `ZoneId` and `ApiToken`:
 
 ```
 Umbraco__CMS__Global__UseHttps=false

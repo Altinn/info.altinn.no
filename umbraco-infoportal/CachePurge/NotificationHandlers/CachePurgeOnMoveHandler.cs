@@ -16,12 +16,12 @@ public class CachePurgeOnMoveHandler : INotificationHandler<ContentMovedNotifica
         _sharedBlocks = sharedBlocks;
     }
 
-    // v1: blanket purge_everything for moves. Reconstructing pre-move URLs across cultures
-    // + descendants is non-trivial in Umbraco 17. Targeted move purging is a v1.1 task.
+    // The whole site, as any page can link to the moved ones. Their old addresses are not in that plan, which is made
+    // from the tree after the move.
     public void Handle(ContentMovedNotification notification)
     {
         if (!notification.MoveInfoCollection.Any(MayAffectSite)) return;
-        _dispatcher.DispatchPurgeEverything(CachePurgeReason.Move);
+        _dispatcher.DispatchMove(notification.MoveInfoCollection.Select(move => move.Entity), RemovedUrls.From(notification));
     }
 
     private bool MayAffectSite(MoveEventInfo<IContent> move) =>

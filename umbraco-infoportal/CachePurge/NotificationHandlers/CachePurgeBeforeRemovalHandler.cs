@@ -7,7 +7,8 @@ namespace Infoportal.Cms.CachePurge.NotificationHandlers;
 public class CachePurgeBeforeRemovalHandler :
     INotificationHandler<ContentPublishingNotification>,
     INotificationHandler<ContentUnpublishingNotification>,
-    INotificationHandler<ContentMovingToRecycleBinNotification>
+    INotificationHandler<ContentMovingToRecycleBinNotification>,
+    INotificationHandler<ContentMovingNotification>
 {
     private readonly RemovedUrls _removedUrls;
 
@@ -25,4 +26,7 @@ public class CachePurgeBeforeRemovalHandler :
 
     public void Handle(ContentMovingToRecycleBinNotification notification) =>
         _removedUrls.Remember(notification, notification.MoveInfoCollection.Select(move => move.Entity), CachePurgeReason.Trash);
+
+    public void Handle(ContentMovingNotification notification) =>
+        _removedUrls.RememberMoved(notification, notification.MoveInfoCollection.Select(move => move.Entity));
 }

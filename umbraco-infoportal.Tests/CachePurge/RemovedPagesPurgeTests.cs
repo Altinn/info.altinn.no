@@ -1,5 +1,6 @@
 using System.Reflection;
 using Infoportal.Cms.CachePurge;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.NotificationHandlers;
 using Infoportal.Cms.CachePurge.Services;
 using Infoportal.Cms.Hosting.Services;
@@ -35,6 +36,7 @@ public class RemovedPagesPurgeTests
     private readonly FakeCloudflare _cloudflare = new();
     private readonly LiveSite _site;
     private readonly Tree _tree;
+    private readonly GradualCachePurge _gradualPurge;
     private readonly CachePurgeDispatcher _dispatcher;
     private readonly SharedBlocks _sharedBlocks = SharedBlocksTests.Create("-1,1158");
     private readonly RemovedUrls _removedUrls;
@@ -63,10 +65,12 @@ public class RemovedPagesPurgeTests
         _tree.Below[_page.Id] = [pageBelow];
         _page.ParentId = ParentId;
         var resolver = new AffectedUrlResolver(
-            _site, contentService, new ContentChangeTracker(), options, NullLogger<AffectedUrlResolver>.Instance);
+            _site, contentService, new ContentChangeTracker(), NullLogger<AffectedUrlResolver>.Instance);
+        var scopes = services.GetRequiredService<IServiceScopeFactory>();
+        _gradualPurge = new GradualCachePurge(scopes, options, TimeProvider.System, NullLogger<GradualCachePurge>.Instance);
         _dispatcher = new CachePurgeDispatcher(
-            resolver, _sharedBlocks, environment, options,
-            services.GetRequiredService<IServiceScopeFactory>(), NullLogger<CachePurgeDispatcher>.Instance);
+            resolver, new OneStepPlanner(), _gradualPurge, _sharedBlocks, environment, options, scopes,
+            NullLogger<CachePurgeDispatcher>.Instance);
         _removedUrls = new RemovedUrls(
             _site, resolver, contentService, _sharedBlocks, options, NullLogger<RemovedUrls>.Instance);
         _before = new CachePurgeBeforeRemovalHandler(_removedUrls);
@@ -127,7 +131,8 @@ public class RemovedPagesPurgeTests
         var before = new ContentPublishingNotification(_page, new EventMessages());
         _before.Handle(before);
 
-        Assert.DoesNotContain(RemovedUrls.From(before), url => url.EndsWith("/b/") || url.EndsWith("/list/"));
+        Assert.DoesNotContain(RemovedUrls.From(before).Urls, url => url.EndsWith("/b/"));
+        Assert.DoesNotContain(RemovedUrls.From(before).Listings, url => url.EndsWith("/list/"));
     }
 
     [Fact]
@@ -141,7 +146,28 @@ public class RemovedPagesPurgeTests
 
         _before.Handle(before);
 
-        Assert.Contains(Site + "/5000/", RemovedUrls.From(before));
+        Assert.Contains(Site + "/5000/", RemovedUrls.From(before).Listings);
+    }
+
+    [Fact]
+    public async Task Deleting_a_help_page_purges_it_at_once_and_the_many_other_help_pages_a_batch_at_a_time()
+    {
+        Content page = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        page.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Below.Clear();
+        _tree.Below[ParentId] = [page, .. Enumerable.Range(5000, 200).Select(id => Page(id, $"-1,1100,{id}", "nb"))];
+        var target = new MoveToRecycleBinEventInfo<IContent>(page, page.Path);
+        var before = new ContentMovingToRecycleBinNotification(target, new EventMessages());
+
+        _before.Handle(before);
+        _site.Remove("nb", "nn");
+        page.ParentId = -20;
+        new CachePurgeOnTrashHandler(_dispatcher)
+            .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+        Assert.Equal(5, _gradualPurge.Status.TotalSteps);
     }
 
     [Fact]
@@ -181,11 +207,11 @@ public class RemovedPagesPurgeTests
         _dispatcher.Dispatch([Page(1, "-1,1100,1", "sectionPage", ["nb"])], reason);
 
         await Task.Delay(TimeSpan.FromMilliseconds(200));
-        Assert.False(_cloudflare.PurgedEverything.IsCompleted || _cloudflare.PurgedUrls.IsCompleted);
+        Assert.False(_gradualPurge.Status.IsRunning || _cloudflare.PurgedUrls.IsCompleted);
     }
 
     [Fact]
-    public async Task Deleting_a_large_section_purges_everything()
+    public async Task Deleting_a_large_section_purges_all_of_it_at_once_by_prefix()
     {
         _tree.Below[_page.Id] = Enumerable.Range(5000, 500).Select(id => Page(id, $"-1,1100,1,{id}", "nb")).ToArray();
         var target = new MoveToRecycleBinEventInfo<IContent>(_page, _page.Path);
@@ -195,8 +221,67 @@ public class RemovedPagesPurgeTests
         new CachePurgeOnTrashHandler(_dispatcher)
             .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
 
-        await _cloudflare.PurgedEverything.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.InRange(RemovedUrls.From(before).Count(), 151, 160);
+        string[] prefixes = await _cloudflare.PurgedPrefixes.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(
+            ["site.example/a/", "site.example/nn/a-nn/", "site.example/nn/a/", "site.example/en/a/"],
+            prefixes.Where(prefix => !prefix.Contains("/sok/") && !prefix.Contains("/search/")));
+        Assert.InRange((await _cloudflare.PurgedUrls).Length, 151, 160);
+        Assert.False(_gradualPurge.Status.IsRunning);
+    }
+
+    [Fact]
+    public void Unpublishing_a_language_in_a_large_section_leaves_the_other_languages()
+    {
+        _tree.Below[_page.Id] = Enumerable.Range(5000, 500).Select(id => Page(id, $"-1,1100,1,{id}", "nb", "nn")).ToArray();
+        _page.PublishCultureInfos = Cultures("nb");
+        var before = new ContentPublishingNotification(_page, new EventMessages());
+
+        _before.Handle(before);
+
+        Assert.Equal(["site.example/nn/a-nn/"], RemovedUrls.From(before).Prefixes);
+
+        // The other languages have the removed one in their language menu.
+        new CachePurgeOnPublishHandler(_dispatcher)
+            .Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
+        Assert.Equal(1, _gradualPurge.Status.TotalSteps);
+    }
+
+    [Fact]
+    public async Task Moving_a_page_purges_its_old_addresses_at_once_and_then_the_whole_site()
+    {
+        var before = new ContentMovingNotification(
+            new MoveEventInfo<IContent>(_page, _page.Path, ListId, null), new EventMessages());
+        _before.Handle(before);
+        _site.Remove("nb", "nn");
+
+        new CachePurgeOnMoveHandler(_dispatcher, _sharedBlocks).Handle(
+            new ContentMovedNotification(new MoveEventInfo<IContent>(_page, _page.Path, ListId, null), new EventMessages())
+            {
+                State = before.State,
+            });
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+        Assert.Equal(
+            ["site.example/a/", "site.example/nn/a-nn/", "site.example/nn/a/", "site.example/en/a/"],
+            await _cloudflare.PurgedPrefixes);
+        Assert.True(_gradualPurge.Status.IsRunning);
+    }
+
+    [Fact]
+    public async Task Renaming_a_page_that_many_pages_show_purges_it_at_once_and_the_others_a_batch_at_a_time()
+    {
+        Content page = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        page.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Below[ParentId] = [page, .. Enumerable.Range(5000, 200).Select(id => Page(id, $"-1,1100,{id}", "nb"))];
+        page.Name = "Renamed";
+        page.ResetDirtyProperties(rememberDirty: true);
+
+        _dispatcher.Dispatch([page], CachePurgeReason.Publish);
+
+        await AssertPurged(["/a/", "/nn/a/", "/en/a/"]);
+        // 200 pages and the help start page, with three addresses each, in batches of 150.
+        Assert.Equal(5, _gradualPurge.Status.TotalSteps);
     }
 
     [Fact]
@@ -210,8 +295,8 @@ public class RemovedPagesPurgeTests
 
         _before.Handle(before);
 
-        Assert.Contains(Site + "/nn/5449/", RemovedUrls.From(before));
-        Assert.DoesNotContain(Site + "/5448/", RemovedUrls.From(before));
+        Assert.Contains(Site + "/nn/5449/", RemovedUrls.From(before).Urls);
+        Assert.DoesNotContain(Site + "/5448/", RemovedUrls.From(before).Urls);
     }
 
     [Fact]
@@ -226,9 +311,9 @@ public class RemovedPagesPurgeTests
             new MoveToRecycleBinEventInfo<IContent>(block, block.Path), new EventMessages());
         _before.Handle(trashing);
 
-        Assert.Empty(RemovedUrls.From(publishing));
-        Assert.Empty(RemovedUrls.From(unpublishing));
-        Assert.Empty(RemovedUrls.From(trashing));
+        Assert.Empty(RemovedUrls.From(publishing).Urls);
+        Assert.Empty(RemovedUrls.From(unpublishing).Urls);
+        Assert.Empty(RemovedUrls.From(trashing).Urls);
     }
 
     [Fact]
@@ -239,7 +324,7 @@ public class RemovedPagesPurgeTests
 
         _before.Handle(before);
 
-        Assert.Empty(RemovedUrls.From(before));
+        Assert.Empty(RemovedUrls.From(before).Urls);
     }
 
     private async Task AssertPurged(string[] paths)

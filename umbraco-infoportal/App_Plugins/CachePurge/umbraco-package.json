@@ -1,0 +1,23 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Altinn.CachePurge",
+  "version": "0.1.0",
+  "extensions": [
+    {
+      "type": "dashboard",
+      "alias": "Altinn.Dashboard.CachePurge",
+      "name": "Cache Purge",
+      "element": "/App_Plugins/CachePurge/dashboard.js",
+      "elementName": "altinn-cache-purge",
+      "weight": 29,
+      "meta": {
+        "label": "Cache Purge",
+        "pathname": "cache-purge"
+      },
+      "conditions": [
+        { "alias": "Umb.Condition.SectionAlias", "match": "Umb.Section.Settings" },
+        { "alias": "Umb.Condition.CurrentUser.IsAdmin" }
+      ]
+    }
+  ]
+}

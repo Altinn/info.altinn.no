@@ -1,6 +1,7 @@
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
+using Infoportal.Cms.CachePurge.Models;
 using Infoportal.Cms.CachePurge.Services;
 
 namespace Infoportal.Cms.CachePurge.NotificationHandlers;
@@ -26,27 +27,27 @@ public class CachePurgeOnUnpublishHandler :
     {
         // Content that is deleted for good, such as with its document type, gets here without an Unpublishing notification.
         // It is gone from the database, so only what Umbraco has in memory is found, and not the pages below.
-        if (!RemovedUrls.From(notification).Any())
+        if (RemovedUrls.From(notification).IsEmpty)
         {
             _removedUrls.Remember(notification, notification.UnpublishedEntities, CachePurgeReason.Unpublish);
         }
 
-        string[] removedUrls = RemovedUrls.From(notification).ToArray();
-        foreach (IContent content in notification.UnpublishedEntities) _pending.Add(content.Id, removedUrls);
+        RemovedAddresses removed = RemovedUrls.From(notification);
+        foreach (IContent content in notification.UnpublishedEntities) _pending.Add(content.Id, removed);
     }
 
     public void Handle(ContentTreeChangeNotification notification)
     {
         List<IContent> unpublished = [];
-        HashSet<string> removedUrls = new(StringComparer.Ordinal);
+        RemovedAddresses removed = new();
         foreach (IContent content in notification.Changes.Select(change => change.Item))
         {
-            if (!_pending.TryTake(content.Id, out string[] urls)) continue;
+            if (!_pending.TryTake(content.Id, out RemovedAddresses? addresses)) continue;
 
             unpublished.Add(content);
-            removedUrls.UnionWith(urls);
+            removed.Add(addresses);
         }
 
-        if (unpublished.Count > 0) _dispatcher.Dispatch(unpublished, CachePurgeReason.Unpublish, removedUrls);
+        if (unpublished.Count > 0) _dispatcher.Dispatch(unpublished, CachePurgeReason.Unpublish, removed);
     }
 }

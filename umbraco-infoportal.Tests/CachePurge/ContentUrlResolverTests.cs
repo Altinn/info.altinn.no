@@ -48,6 +48,18 @@ public class ContentUrlResolverTests
         AssertUrls("", Site, "nb", []);
     }
 
+    [Theory]
+    [InlineData("nb", "/a/ /nn/a/ /en/a/")]
+    [InlineData("nb,nn,en", "/a/ /nn/a-nn/ /en/a-en/ /nn/a/ /en/a/")]
+    [InlineData("en", "/en/a-en/")]
+    public void A_purge_by_prefix_always_covers_the_addresses_that_fall_back_to_bokmal(string published, string expected)
+    {
+        Dictionary<string, string> all = new() { ["nb"] = "/a/", ["nn"] = "/nn/a-nn/", ["en"] = "/en/a-en/" };
+        var urls = published.Split(',').ToDictionary(culture => culture, culture => Site + all[culture]);
+
+        Assert.Equal(expected.Split(' ').Select(path => Site + path), ContentUrlResolver.WithFallbackUrls(urls, Site));
+    }
+
     private static void AssertUrls(string expectedPaths, string siteBaseUrl, string published, Dictionary<string, string> paths)
     {
         var type = new ContentType(new DefaultShortStringHelper(new DefaultShortStringHelperConfig()), -1) { Alias = "articlePage" };

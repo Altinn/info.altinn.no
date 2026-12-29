@@ -32,10 +32,7 @@ public class CloudflareCachePurgeService : ICloudflareCachePurgeService
         string[] urls = ExpandTrailingSlashVariants(absoluteUrls ?? []).ToArray();
         if (urls.Length == 0) return;
 
-        foreach (string[] batch in Chunk(urls, Math.Max(1, opts.MaxUrlsPerRequest)))
-        {
-            await PostPurgeAsync(opts, new { files = batch }, ct);
-        }
+        await PostBatchesAsync(opts, urls, batch => new { files = batch }, ct);
     }
 
     private static IEnumerable<string> ExpandTrailingSlashVariants(IEnumerable<string> urls)
@@ -79,31 +76,38 @@ public class CloudflareCachePurgeService : ICloudflareCachePurgeService
             .ToArray();
         if (items.Length == 0) return;
 
-        foreach (string[] batch in Chunk(items, Math.Max(1, opts.MaxUrlsPerRequest)))
-        {
-            await PostPurgeAsync(opts, new { prefixes = batch }, ct);
-        }
+        await PostBatchesAsync(opts, items, batch => new { prefixes = batch }, ct);
     }
 
-    public Task PurgeEverythingAsync(CancellationToken ct = default)
+    // One batch that fails must not leave the others in the cache.
+    private async Task PostBatchesAsync(
+        CloudflareOptions opts, string[] items, Func<string[], object> toBody, CancellationToken ct)
     {
-        CloudflareOptions opts = _options.CurrentValue;
-        if (!IsConfigured(opts)) return Task.CompletedTask;
+        List<Exception> failures = [];
+        foreach (string[] batch in Chunk(items, Math.Max(1, opts.MaxUrlsPerRequest)))
+        {
+            try
+            {
+                await PostPurgeAsync(opts, toBody(batch), ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                failures.Add(ex);
+            }
+        }
 
-        return PostPurgeAsync(opts, new { purge_everything = true }, ct);
+        if (failures.Count > 0) throw new AggregateException(failures);
     }
 
     private bool IsConfigured(CloudflareOptions opts)
     {
-        bool tokenMissing = string.IsNullOrWhiteSpace(opts.ApiToken);
-        bool zoneMissing = string.IsNullOrWhiteSpace(opts.ZoneId);
-        if (!opts.Enabled || tokenMissing || zoneMissing)
+        if (!opts.IsConfigured)
         {
             _logger.LogDebug(
                 "Cloudflare adapter skipped — Enabled={Enabled}, ApiToken {TokenState}, ZoneId {ZoneState}",
                 opts.Enabled,
-                tokenMissing ? "empty" : "set",
-                zoneMissing ? "empty" : "set");
+                string.IsNullOrWhiteSpace(opts.ApiToken) ? "empty" : "set",
+                string.IsNullOrWhiteSpace(opts.ZoneId) ? "empty" : "set");
             return false;
         }
 

@@ -2,11 +2,12 @@ using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
+using Infoportal.Cms.CachePurge.Models;
 
 namespace Infoportal.Cms.CachePurge.Services;
 
 /// <summary>
-/// The addresses that go away when a page is deleted or unpublished, for the page and those below it, and those of the
+/// The addresses that go away when a page is deleted, unpublished or moved, for the page and those below it, and those of the
 /// pages that list it. They can only be looked up before the change: a deleted page has no parent either. Umbraco hands
 /// the state of the notification before the change to the one after.
 /// </summary>
@@ -37,12 +38,28 @@ public class RemovedUrls
         _logger = logger;
     }
 
-    public static IEnumerable<string> From(IStatefulNotification notification) =>
-        notification.State.TryGetValue(StateKey, out object? urls) && urls is HashSet<string> remembered ? remembered : [];
+    public static RemovedAddresses From(IStatefulNotification notification) =>
+        notification.State.TryGetValue(StateKey, out object? state) && state is RemovedAddresses remembered ? remembered : new();
 
     public void Remember(IStatefulNotification notification, IEnumerable<IContent> contents, CachePurgeReason reason)
     {
-        foreach (IContent content in contents) TryRemember(notification, content, live => live, reason);
+        foreach (IContent content in contents)
+        {
+            TryRemember(notification, content, live => live, (removed, addresses) => Collect(content, removed, reason, addresses));
+        }
+    }
+
+    // The pages that link to a moved page are not looked up, as a move purges the whole site.
+    public void RememberMoved(IStatefulNotification notification, IEnumerable<IContent> contents)
+    {
+        foreach (IContent content in contents)
+        {
+            TryRemember(notification, content, live => live, (cultures, addresses) =>
+            {
+                addresses.Urls.UnionWith(_urlResolver.GetLiveUrls(content));
+                AddSection(content, cultures, addresses);
+            });
+        }
     }
 
     public void RememberUnpublishedCultures(IStatefulNotification notification, IEnumerable<IContent> contents)
@@ -53,7 +70,7 @@ public class RemovedUrls
                 notification,
                 content,
                 live => live.Except(content.PublishedCultures, StringComparer.OrdinalIgnoreCase),
-                CachePurgeReason.Unpublish);
+                (removed, addresses) => Collect(content, removed, CachePurgeReason.Unpublish, addresses));
         }
     }
 
@@ -62,7 +79,7 @@ public class RemovedUrls
         IStatefulNotification notification,
         IContent content,
         Func<IReadOnlyCollection<string>, IEnumerable<string>> removedCultures,
-        CachePurgeReason reason)
+        Action<string[], RemovedAddresses> collect)
     {
         try
         {
@@ -71,12 +88,12 @@ public class RemovedUrls
             string[] removed = removedCultures(_urlResolver.GetLiveCultures(content)).ToArray();
             if (removed.Length == 0) return;
 
-            if (!notification.State.TryGetValue(StateKey, out object? state) || state is not HashSet<string> urls)
+            if (!notification.State.TryGetValue(StateKey, out object? state) || state is not RemovedAddresses addresses)
             {
-                notification.State[StateKey] = urls = new HashSet<string>(StringComparer.Ordinal);
+                notification.State[StateKey] = addresses = new RemovedAddresses();
             }
 
-            Collect(content, removed, reason, urls);
+            collect(removed, addresses);
         }
         catch (Exception ex)
         {
@@ -84,32 +101,50 @@ public class RemovedUrls
         }
     }
 
-    private void Collect(IContent content, string[] removedCultures, CachePurgeReason reason, HashSet<string> urls)
+    // Runs while the editor waits. Looking up every page in the largest section takes up to a minute, so above the
+    // threshold the rest of the section is purged by prefix, and pages elsewhere that list those pages expire.
+    private void Collect(IContent content, string[] removedCultures, CachePurgeReason reason, RemovedAddresses addresses)
     {
         const int PageSize = 200;
-
-        AddAffected(content, reason, urls);
-
-        // Over the threshold the whole site is purged, so there is no need to look up the rest.
         int threshold = _options.CurrentValue.AffectedUrlThreshold;
+
+        AddAffected(content, reason, addresses);
+
         long total = 1;
-        for (long page = 0; page * PageSize < total && urls.Count <= threshold; page++)
+        for (long page = 0; page * PageSize < total; page++)
         {
             IEnumerable<IContent> descendants = _contentService.GetPagedDescendants(content.Id, page, PageSize, out total);
             foreach (IContent descendant in descendants.Where(descendant => LosesAddress(descendant, removedCultures)))
             {
-                AddAffected(descendant, reason, urls);
-                if (urls.Count > threshold) return;
+                if (addresses.Urls.Count + addresses.Listings.Count > threshold)
+                {
+                    AddWholeSection(content, removedCultures, addresses);
+                    return;
+                }
+
+                AddAffected(descendant, reason, addresses);
             }
         }
     }
 
+    private void AddWholeSection(IContent content, string[] removedCultures, RemovedAddresses addresses)
+    {
+        AddSection(content, removedCultures, addresses);
+        bool staysInOtherLanguages =
+            _urlResolver.GetLiveCultures(content).Except(removedCultures, StringComparer.OrdinalIgnoreCase).Any();
+        if (staysInOtherLanguages) addresses.SectionsWithLinks.Add(content.Key);
+    }
+
+    private void AddSection(IContent content, string[] cultures, RemovedAddresses addresses) =>
+        addresses.Prefixes.UnionWith(_urlResolver.GetSectionUrls(content, cultures).Select(FullPurgePlanner.ToPrefix));
+
     // All the addresses of the page, as its language menu links to the one that goes away, and those of the pages that
     // list it.
-    private void AddAffected(IContent content, CachePurgeReason reason, HashSet<string> urls)
+    private void AddAffected(IContent content, CachePurgeReason reason, RemovedAddresses addresses)
     {
-        urls.UnionWith(_urlResolver.GetLiveUrls(content));
-        urls.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
+        addresses.Urls.UnionWith(_urlResolver.GetLiveUrls(content));
+        addresses.Listings.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
+        addresses.Listings.ExceptWith(addresses.Urls);
     }
 
     // Below an invariant page, which has no culture to remove, every address goes away.
