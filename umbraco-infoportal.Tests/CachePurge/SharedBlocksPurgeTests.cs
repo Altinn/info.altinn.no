@@ -13,7 +13,7 @@ using Umbraco.Cms.Core.Notifications;
 namespace Infoportal.Cms.Tests.CachePurge;
 
 /// <summary>
-/// Changes a block, which has no URL and no rule here, so any change that isn't skipped purges everything.
+/// Changes a block, which has no URL and no rule here, so any of these changes that isn't skipped purges everything.
 /// </summary>
 public class SharedBlocksPurgeTests
 {
@@ -44,7 +44,6 @@ public class SharedBlocksPurgeTests
 
     [Theory]
     [InlineData(CachePurgeReason.Publish)]
-    [InlineData(CachePurgeReason.Unpublish)]
     [InlineData(CachePurgeReason.Sort)]
     public async Task Changing_a_shared_block_purges_nothing(CachePurgeReason reason)
     {
@@ -52,18 +51,6 @@ public class SharedBlocksPurgeTests
         await AssertPurgesNothing();
 
         _dispatcher.Dispatch([Block(InSharedBlocks), Block(Elsewhere)], reason);
-        await AssertPurgesEverything();
-    }
-
-    [Fact]
-    public async Task Deleting_a_shared_block_purges_nothing()
-    {
-        var handler = new CachePurgeOnTrashHandler(_dispatcher, _sharedBlocks);
-
-        handler.Handle(Trashed(InSharedBlocks));
-        await AssertPurgesNothing();
-
-        handler.Handle(Trashed(Elsewhere));
         await AssertPurgesEverything();
     }
 
@@ -87,9 +74,6 @@ public class SharedBlocksPurgeTests
 
     private static Content Block(string path) => SharedBlocksTests.CreateContent("contentBlock", path);
 
-    private static ContentMovedToRecycleBinNotification Trashed(string from) =>
-        new(new MoveToRecycleBinEventInfo<IContent>(Block(InRecycleBin), from), new EventMessages());
-
     private static ContentMovedNotification Moved(string from, string to) =>
         new(new MoveEventInfo<IContent>(Block(to), from, (Guid?)null), new EventMessages());
 
@@ -101,21 +85,4 @@ public class SharedBlocksPurgeTests
     }
 
     private Task AssertPurgesEverything() => _cloudflare.PurgedEverything.WaitAsync(TimeSpan.FromSeconds(10));
-
-    private sealed class FakeCloudflare : ICloudflareCachePurgeService
-    {
-        private readonly TaskCompletionSource _purgedEverything = new();
-
-        public Task PurgedEverything => _purgedEverything.Task;
-
-        public Task PurgeUrlsAsync(IEnumerable<string> absoluteUrls, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task PurgePrefixesAsync(IEnumerable<string> prefixes, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task PurgeEverythingAsync(CancellationToken ct = default)
-        {
-            _purgedEverything.TrySetResult();
-            return Task.CompletedTask;
-        }
-    }
 }

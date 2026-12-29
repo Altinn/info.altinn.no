@@ -63,10 +63,20 @@ public class ContentUrlResolver
     public IEnumerable<string> GetUrlsForAllCultures(IContent content)
     {
         // Invariant content has no PublishedCultures — single null-culture pass.
-        IEnumerable<string> cultures = content.PublishedCultures.Any()
-            ? content.PublishedCultures
-            : [string.Empty];
+        return GetUrls(content, content.PublishedCultures.Any() ? content.PublishedCultures : [string.Empty]);
+    }
 
+    // The addresses the content has until a change under way takes effect, which content itself may no longer reflect.
+    public IEnumerable<string> GetLiveUrls(IContent content) => GetUrls(content, GetLiveCultures(content));
+
+    public virtual IReadOnlyCollection<string> GetLiveCultures(IContent content)
+    {
+        using var ctx = _umbracoContextFactory.EnsureUmbracoContext();
+        return ctx.UmbracoContext.Content?.GetById(content.Id)?.Cultures.Keys.ToArray() ?? [];
+    }
+
+    private IEnumerable<string> GetUrls(IContent content, IEnumerable<string> cultures)
+    {
         Dictionary<string, string> urls = new(StringComparer.OrdinalIgnoreCase);
         foreach (string culture in cultures)
         {

@@ -25,7 +25,7 @@ public class ContentTypeRule
     // Enumerate the whole subtree under the nearest ancestor of this alias (inclusive of self).
     public string IncludeAncestorSubtree { get; init; } = "";
 
-    // Dirty properties that trigger IncludeAncestorSubtree (empty = always).
+    // Dirty properties that trigger IncludeAncestorSubtree (empty = always). Removing the page always does.
     public string[] IncludeAncestorSubtreeOnDirtyProperties { get; init; } = [];
 
     // Purge the nearest ancestor of this alias (the listing page) — unlike IncludeTreeParent
@@ -243,7 +243,9 @@ public class AffectedUrlResolver
 
         bool ruleApplied = ApplyRules(content, urls, reason);
 
-        if (urls.Count == 0 && !ruleApplied)
+        // Removed content has no URL any more. What RemovedUrls did not find is left to expire.
+        bool isRemoval = reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
+        if (urls.Count == 0 && !ruleApplied && !isRemoval)
         {
             LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);
@@ -364,7 +366,8 @@ public class AffectedUrlResolver
 
         if (!string.IsNullOrEmpty(rule.IncludeAncestorSubtree))
         {
-            bool subtreeTriggered = rule.IncludeAncestorSubtreeOnDirtyProperties.Length == 0;
+            bool subtreeTriggered = rule.IncludeAncestorSubtreeOnDirtyProperties.Length == 0
+                || reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
             if (!subtreeTriggered)
             {
                 foreach (string alias in rule.IncludeAncestorSubtreeOnDirtyProperties)
@@ -373,7 +376,8 @@ public class AffectedUrlResolver
                 }
             }
 
-            if (subtreeTriggered)
+            // Content in the recycle bin has no such ancestor any more. RemovedUrls looks it up before the move.
+            if (subtreeTriggered && !content.Trashed)
             {
                 IContent? ancestor = FindAncestorOfType(content, rule.IncludeAncestorSubtree);
                 if (ancestor is null)

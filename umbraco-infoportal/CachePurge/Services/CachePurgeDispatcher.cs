@@ -42,9 +42,10 @@ public class CachePurgeDispatcher
         _logger = logger;
     }
 
-    public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason)
+    /// <param name="removedUrls">Addresses that the change took away, which can't be looked up afterwards.</param>
+    public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason, IEnumerable<string>? removedUrls = null)
     {
-        HashSet<string> urls = new(StringComparer.Ordinal);
+        HashSet<string> urls = new(removedUrls ?? [], StringComparer.Ordinal);
         bool forcePurgeEverything = false;
         bool anyIndexable = false;
         List<int> contentIds = [];
