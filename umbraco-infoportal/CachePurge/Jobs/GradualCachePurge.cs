@@ -47,7 +47,7 @@ public class GradualCachePurge : BackgroundService
         {
             int start = _status.IsRunning ? _position % steps.Count : 0;
             _pending.Clear();
-            _status = NewRun(reason);
+            _status = NewRun(reason, isWholeSite: true);
             _position = start;
             AddSteps([.. steps.Skip(start), .. steps.Take(start)]);
         }
@@ -65,7 +65,7 @@ public class GradualCachePurge : BackgroundService
 
             if (!_status.IsRunning)
             {
-                _status = NewRun(reason);
+                _status = NewRun(reason, isWholeSite: false);
                 _position = 0;
             }
             AddSteps(steps);
@@ -142,14 +142,18 @@ public class GradualCachePurge : BackgroundService
         }
     }
 
-    private GradualCachePurgeStatus NewRun(string reason)
+    private GradualCachePurgeStatus NewRun(string reason, bool isWholeSite)
     {
         _run++;
         // A run that replaces another still waits out the interval after that run's last step.
         DateTimeOffset? nextStepAt = _status.IsRunning ? _status.NextStepAt : null;
         return GradualCachePurgeStatus.Idle with
         {
-            IsRunning = true, Reason = reason, StartedAt = _time.GetUtcNow(), NextStepAt = nextStepAt,
+            IsRunning = true,
+            IsWholeSite = isWholeSite,
+            Reason = reason,
+            StartedAt = _time.GetUtcNow(),
+            NextStepAt = nextStepAt,
         };
     }
 

@@ -62,7 +62,7 @@ class AltinnCachePurgeElement extends UmbElementMixin(LitElement) {
   }
 
   async #onStartClick() {
-    if (!confirm("This purges every page of this environment from the Cloudflare cache, one section at a time. Continue?")) {
+    if (!confirm("This purges every page of this environment from the Cloudflare cache, one section at a time, and replaces a purge that is running. Continue?")) {
       return;
     }
     this._starting = true;
@@ -104,8 +104,8 @@ class AltinnCachePurgeElement extends UmbElementMixin(LitElement) {
         ${s ? this.#renderStatus(s, done) : html`<p><em>Loading status…</em></p>`}
         ${running ? html`<uui-loader-bar .progress=${percent}></uui-loader-bar>` : ""}
 
-        <uui-button look="primary" ?disabled=${running || this._starting} @click=${this.#onStartClick}>
-          ${running ? "Purge running…" : "Purge the whole site"}
+        <uui-button look="primary" ?disabled=${this._starting} @click=${this.#onStartClick}>
+          Purge the whole site
         </uui-button>
       </uui-box>
     `;
@@ -117,6 +117,7 @@ class AltinnCachePurgeElement extends UmbElementMixin(LitElement) {
     return html`
       <dl class="status">
         <dt>Status</dt><dd>${s.isRunning ? "Running" : "Finished"}</dd>
+        <dt>Covers</dt><dd>${s.isWholeSite ? "The whole site" : "Only pages affected by a change"}</dd>
         <dt>Reason</dt><dd>${s.reason}</dd>
         <dt>Steps</dt><dd>${done} of ${s.totalSteps}${s.failedSteps ? ` (${s.failedSteps} failed)` : ""}</dd>
         <dt>Started</dt><dd>${formatTime(s.startedAt)}</dd>

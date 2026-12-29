@@ -14,6 +14,9 @@ public class CloudflareOptions
     // Per-env public site URLs, looked up by EnvironmentResolver's parsed env name.
     public Dictionary<string, string> SiteBaseUrls { get; set; } = new();
 
+    public bool IsConfigured =>
+        Enabled && !string.IsNullOrWhiteSpace(ApiToken) && !string.IsNullOrWhiteSpace(ZoneId);
+
     public int MaxUrlsPerRequest { get; set; } = 30;
     public int TimeoutSeconds { get; set; } = 5;
 

@@ -2,6 +2,7 @@ namespace Infoportal.Cms.CachePurge.Models;
 
 public record GradualCachePurgeStatus(
     bool IsRunning,
+    bool IsWholeSite,
     string Reason,
     int TotalSteps,
     int CompletedSteps,
@@ -10,5 +11,5 @@ public record GradualCachePurgeStatus(
     DateTimeOffset? NextStepAt,
     DateTimeOffset? FinishedAt)
 {
-    public static readonly GradualCachePurgeStatus Idle = new(false, "", 0, 0, 0, null, null, null);
+    public static readonly GradualCachePurgeStatus Idle = new(false, false, "", 0, 0, 0, null, null, null);
 }

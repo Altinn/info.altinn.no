@@ -3,6 +3,7 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Core.Web;
+using Infoportal.Cms.AlphabeticalSorting.Services;
 using Infoportal.Cms.CachePurge.Models;
 using Infoportal.Cms.EditorGuides;
 
@@ -139,9 +140,11 @@ public class FullPurgePlanner
         return new PurgeStep(prefixes, urls);
     }
 
-    // Unpublished pages, and so the pages below them, are left out: they are not on the site.
+    // Unpublished pages, and so the pages below them, are left out: they are not on the site. Shared blocks have
+    // addresses in Umbraco, but the site shows nothing there.
     private IReadOnlyList<SiteNode> ReadSiteNodes(IPublishedContentCache cache, string siteBaseUrl, IEnumerable<Guid> keys) =>
         keys
+            .Where(key => key != SortingRules.SharedBlocksKey)
             .Select(key => cache.GetById(key))
             .OfType<IPublishedContent>()
             .Where(content => !EditorGuideContentTypes.Contains(content.ContentType.Alias))

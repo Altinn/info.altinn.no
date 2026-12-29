@@ -71,6 +71,7 @@ public sealed class GradualCachePurgeTests : IAsyncDisposable
 
         _purge.Enqueue([Step("c")], "Publish");
         await AdvanceUntil(() => !_purge.Status.IsRunning);
+        Assert.True(_purge.Status.IsWholeSite);
 
         Assert.Equal(["a", "b", "c"], _cloudflare.Purges.Select(p => p.Prefix));
         Assert.Equal(3, _purge.Status.TotalSteps);
@@ -86,6 +87,16 @@ public sealed class GradualCachePurgeTests : IAsyncDisposable
         await AdvanceUntil(() => !_purge.Status.IsRunning);
 
         Assert.Equal(["a", "b", "a"], _cloudflare.Purges.Select(p => p.Prefix));
+    }
+
+    [Fact]
+    public void Only_a_full_purge_is_reported_as_covering_the_whole_site()
+    {
+        _purge.Enqueue([Step("a"), Step("b")], "Publish");
+        Assert.False(_purge.Status.IsWholeSite);
+
+        _purge.StartFullPurge([Step("c"), Step("d")], "Backoffice");
+        Assert.True(_purge.Status.IsWholeSite);
     }
 
     [Fact]

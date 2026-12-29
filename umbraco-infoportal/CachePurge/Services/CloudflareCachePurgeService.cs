@@ -101,15 +101,13 @@ public class CloudflareCachePurgeService : ICloudflareCachePurgeService
 
     private bool IsConfigured(CloudflareOptions opts)
     {
-        bool tokenMissing = string.IsNullOrWhiteSpace(opts.ApiToken);
-        bool zoneMissing = string.IsNullOrWhiteSpace(opts.ZoneId);
-        if (!opts.Enabled || tokenMissing || zoneMissing)
+        if (!opts.IsConfigured)
         {
             _logger.LogDebug(
                 "Cloudflare adapter skipped — Enabled={Enabled}, ApiToken {TokenState}, ZoneId {ZoneState}",
                 opts.Enabled,
-                tokenMissing ? "empty" : "set",
-                zoneMissing ? "empty" : "set");
+                string.IsNullOrWhiteSpace(opts.ApiToken) ? "empty" : "set",
+                string.IsNullOrWhiteSpace(opts.ZoneId) ? "empty" : "set");
             return false;
         }
 
