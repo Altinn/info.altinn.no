@@ -1,11 +1,10 @@
-using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
 namespace Infoportal.Cms.CachePurge.Services;
 
-// ForcePurgeEverything → call PurgeEverythingAsync, ignoring Urls.
+// ForcePurgeEverything → purge the whole site gradually, ignoring Urls.
 public record AffectedUrlSet(IReadOnlyCollection<string> Urls, bool ForcePurgeEverything);
 
 public class ContentTypeRule
@@ -25,7 +24,7 @@ public class ContentTypeRule
     // Enumerate the whole subtree under the nearest ancestor of this alias (inclusive of self).
     public string IncludeAncestorSubtree { get; init; } = "";
 
-    // Dirty properties that trigger IncludeAncestorSubtree (empty = always).
+    // Dirty properties that trigger IncludeAncestorSubtree (empty = always). Removing the page always does.
     public string[] IncludeAncestorSubtreeOnDirtyProperties { get; init; } = [];
 
     // Purge the nearest ancestor of this alias (the listing page) — unlike IncludeTreeParent
@@ -38,28 +37,20 @@ public class AffectedUrlResolver
     private static readonly string[] SubsidyOverviewUrls =
         ["/starte-og-drive/stotteordninger/", "/nn/starte-og-drive/stotteordningar/", "/en/start-and-run-business/support-schemes/"];
 
+    // Astro routes that render the contact forms, with the support address each one sends to.
+    public static readonly string[] ContactFormUrls =
+    [
+        "/hjelp/skriv-til-oss/altinn/", "/hjelp/skriv-til-oss/bedrift/",
+        "/nn/hjelp/skriv-til-oss/altinn/", "/nn/hjelp/skriv-til-oss/bedrift/",
+        "/en/help/write-to-us/altinn/", "/en/help/write-to-us/business/",
+    ];
+
+    // Blocks have no rules on purpose: editors publish the pages that use a shared block when they change it.
+    //
     // CrossPagePurgeOnDirtyProperties lists the properties OTHER pages render about this type
     // (see astro-infoportal transformers). OrdinalIgnoreCase matches RuleMapAliasValidator.
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Header/footer/banner properties render on every page → whole-site purge.
-        ["startPage"] = new ContentTypeRule
-        {
-            ForcePurgeEverythingOnDirtyProperties = [
-                "banner",
-                "helpPage",
-                "schemaReference",
-                "startAndRunCompany",
-                "aboutNewAltinnReference",
-                "address1",
-                "address2",
-                "aboutAltinnReference",
-                "operationalMessagesReference",
-                "privacyReference",
-                "accessibilityLocation",
-            ],
-        },
-
         // Drilldown pickers drive the sidebar on every help page → enumerate the help subtree.
         ["helpStartPage"] = new ContentTypeRule
         {
@@ -203,6 +194,13 @@ public class AffectedUrlResolver
             CrossPagePurgeOnDirtyProperties = ["Name", "mainIntro", "lastChanged"],
         },
 
+        // The contact form pages carry the support address of the contactFormBlock nodes that the contactFormPage
+        // picks in formTypeArea. Like other blocks, a changed contactFormBlock purges nothing until the page is published.
+        ["contactFormPage"] = new ContentTypeRule
+        {
+            StaticUrls = ContactFormUrls,
+        },
+
         // No gate — nearly every property feeds the archive + home renders.
         ["operationalMessageArticlePage"] = new ContentTypeRule
         {
@@ -214,22 +212,21 @@ public class AffectedUrlResolver
     private readonly ContentUrlResolver _urlResolver;
     private readonly IContentService _contentService;
     private readonly IContentChangeTracker _changeTracker;
-    private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly ILogger<AffectedUrlResolver> _logger;
 
     public AffectedUrlResolver(
         ContentUrlResolver urlResolver,
         IContentService contentService,
         IContentChangeTracker changeTracker,
-        IOptionsMonitor<CloudflareOptions> options,
         ILogger<AffectedUrlResolver> logger)
     {
         _urlResolver = urlResolver;
         _contentService = contentService;
         _changeTracker = changeTracker;
-        _options = options;
         _logger = logger;
     }
+
+    public IEnumerable<string> GetOwnUrls(IContent content) => _urlResolver.GetUrlsForAllCultures(content);
 
     public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason)
     {
@@ -250,7 +247,7 @@ public class AffectedUrlResolver
                 if (IsDirtyAlias(content, dirtyAlias))
                 {
                     _logger.LogInformation(
-                        "Global property '{Alias}' dirty on content {ContentId} ({ContentType}) — escalating to purge_everything",
+                        "Global property '{Alias}' dirty on content {ContentId} ({ContentType}) — escalating to a whole-site purge",
                         dirtyAlias, content.Id, content.ContentType.Alias);
                     return new AffectedUrlSet(urls, ForcePurgeEverything: true);
                 }
@@ -259,16 +256,31 @@ public class AffectedUrlResolver
 
         bool ruleApplied = ApplyRules(content, urls, reason);
 
-        if (urls.Count == 0 && !ruleApplied)
+        // Removed content has no URL any more. What RemovedUrls did not find is left to expire.
+        bool isRemoval = reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
+        if (urls.Count == 0 && !ruleApplied && !isRemoval)
         {
-            _logger.LogInformation(
-                "No URL or rule for content {ContentId} ({Alias}) — handler will call purge_everything",
-                content.Id, content.ContentType.Alias);
+            LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);
         }
 
-        bool exceedsThreshold = urls.Count > _options.CurrentValue.AffectedUrlThreshold;
-        return new AffectedUrlSet(urls, ForcePurgeEverything: exceedsThreshold);
+        return new AffectedUrlSet(urls, ForcePurgeEverything: false);
+    }
+
+    // Without a site address, as in local development, no content has a URL, so all content without a rule ends up here.
+    private void LogFallback(IContent content)
+    {
+        if (string.IsNullOrWhiteSpace(_urlResolver.GetSiteBaseUrl()))
+        {
+            _logger.LogInformation(
+                "No site address is configured for this environment, so content {ContentId} ({Alias}) has no URL and nothing is purged. This does not show what an environment with a site address purges",
+                content.Id, content.ContentType.Alias);
+            return;
+        }
+
+        _logger.LogInformation(
+            "No URL or rule for content {ContentId} ({Alias}) — handler will purge the whole site",
+            content.Id, content.ContentType.Alias);
     }
 
     // Returns true if a rule matched (regardless of whether it added URLs).
@@ -366,7 +378,8 @@ public class AffectedUrlResolver
 
         if (!string.IsNullOrEmpty(rule.IncludeAncestorSubtree))
         {
-            bool subtreeTriggered = rule.IncludeAncestorSubtreeOnDirtyProperties.Length == 0;
+            bool subtreeTriggered = rule.IncludeAncestorSubtreeOnDirtyProperties.Length == 0
+                || reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
             if (!subtreeTriggered)
             {
                 foreach (string alias in rule.IncludeAncestorSubtreeOnDirtyProperties)
@@ -375,7 +388,8 @@ public class AffectedUrlResolver
                 }
             }
 
-            if (subtreeTriggered)
+            // Content in the recycle bin has no such ancestor any more. RemovedUrls looks it up before the move.
+            if (subtreeTriggered && !content.Trashed)
             {
                 IContent? ancestor = FindAncestorOfType(content, rule.IncludeAncestorSubtree);
                 if (ancestor is null)

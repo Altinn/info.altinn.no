@@ -77,7 +77,19 @@ describe("cms-infoportal worker", () => {
 		expect(response.headers.get("Location")).toBe("/umbraco/login");
 	});
 
-	it.each(["/umbraco/delivery/api/v2/content", "/Umbraco/Delivery/API/v2/content"])(
+	it.each([
+		"/umbraco/delivery/api/v2/content",
+		"/Umbraco/Delivery/API/v2/content",
+		"/umbraco/delivery/api",
+		"/umbraco/delivery/%61pi/v2/content",
+		"/%75mbraco/delivery/api/v2/content",
+		"/%55MBRACO%2Fdelivery%2Fapi/v2/content",
+		"//umbraco/delivery/api/v2/content",
+		"/umbraco//delivery/api/v2/content",
+		"/umbraco/./delivery/api/v2/content",
+		"/umbraco/x/%2e%2e/delivery/api/v2/content",
+		"/umbraco/media/%2E%2E/delivery/api/v2/content",
+	])(
 		"blocks the Delivery API (%s) without calling origin",
 		async (path) => {
 			const fetchMock = mockOrigin();
@@ -88,6 +100,34 @@ describe("cms-infoportal worker", () => {
 			expect(fetchMock).not.toHaveBeenCalled();
 		},
 	);
+
+	it.each([
+		"/umbraco/delivery",
+		"/umbraco/delivery/apis",
+		"/umbraco/management/api/v1/delivery/api",
+		"/umbraco/%E2%82%AC/x",
+		"/umbraco/%zz/x",
+	])("proxies %s, which is not the Delivery API", async (path) => {
+		const fetchMock = mockOrigin();
+
+		const response = await callWorker(`https://cms.altinn.no${path}`);
+
+		expect(response.status).toBe(200);
+		expect(proxiedRequest(fetchMock).url).toBe(`https://origin.example${path}`);
+	});
+
+	it("does not forward the Delivery API's Api-Key and Preview headers", async () => {
+		const fetchMock = mockOrigin();
+
+		await callWorker("https://cms.altinn.no/umbraco/section", {
+			headers: { "Api-Key": "key", Preview: "true", Accept: "application/json" },
+		});
+
+		const headers = proxiedRequest(fetchMock).headers;
+		expect(headers.has("Api-Key")).toBe(false);
+		expect(headers.has("Preview")).toBe(false);
+		expect(headers.get("Accept")).toBe("application/json");
+	});
 
 	it("forwards only Umbraco and ASP.NET cookies", async () => {
 		const fetchMock = mockOrigin();

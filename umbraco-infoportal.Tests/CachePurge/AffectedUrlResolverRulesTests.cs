@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Infoportal.Cms.CachePurge.Services;
 
@@ -70,6 +71,34 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
     }
 
+    [Fact]
+    public void Publishing_the_contact_form_page_purges_the_contact_form_pages()
+    {
+        ContentTypeRule rule = AffectedUrlResolver.Rules["contactFormPage"];
+
+        Assert.Equal(AffectedUrlResolver.ContactFormUrls, rule.StaticUrls);
+        Assert.Empty(rule.CrossPagePurgeOnDirtyProperties);
+    }
+
+    [Fact]
+    public void The_contact_form_urls_are_the_paths_Astro_serves_the_contact_pages_on()
+    {
+        Assert.Equal(
+            AstroContactPagePaths().Order(StringComparer.Ordinal),
+            AffectedUrlResolver.ContactFormUrls.Order(StringComparer.Ordinal));
+    }
+
+    // Editors publish the pages that use a shared block when they change it. The README says more, under "Shared blocks
+    // and the cache".
+    [Fact]
+    public void Blocks_have_no_rules()
+    {
+        string[] blocks = ContentTypes.Value.Where(type => type.Value.Folder == "Blokktyper").Select(type => type.Key).ToArray();
+
+        Assert.Contains("urlBlock", blocks);
+        Assert.Empty(blocks.Where(AffectedUrlResolver.Rules.ContainsKey));
+    }
+
     private static HashSet<string> PropertiesOf(string alias)
     {
         HashSet<string> properties = new(StringComparer.Ordinal);
@@ -103,25 +132,38 @@ public class AffectedUrlResolverRulesTests
             string alias = (string)root.Attribute("Alias")!;
             string[] compositions = root.Descendants("Composition").Select(c => c.Value).ToArray();
             string[] properties = root.Descendants("GenericProperty").Select(p => (string)p.Element("Alias")!).ToArray();
-            types[alias] = new ContentTypeDefinition(compositions, properties);
+            string folder = (string?)root.Element("Info")?.Element("Folder") ?? "";
+            types[alias] = new ContentTypeDefinition(compositions, properties, folder);
         }
 
         return types;
     }
 
-    private static string ContentTypesDirectory()
+    private static string ContentTypesDirectory() =>
+        FindAbove(Path.Combine("umbraco-infoportal", "uSync", "v18", "ContentTypes"));
+
+    // The string values of contactPagePaths in astro-infoportal/src/Constants/contactPages.ts.
+    private static string[] AstroContactPagePaths()
+    {
+        string source = File.ReadAllText(FindAbove(Path.Combine("astro-infoportal", "src", "Constants", "contactPages.ts")));
+        int start = source.IndexOf("contactPagePaths", StringComparison.Ordinal);
+        string declaration = source[start..source.IndexOf("};", start, StringComparison.Ordinal)];
+        return Regex.Matches(declaration, @":\s*""(/[^""]*)""").Select(match => match.Groups[1].Value).ToArray();
+    }
+
+    private static string FindAbove(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            string path = Path.Combine(directory.FullName, "umbraco-infoportal", "uSync", "v18", "ContentTypes");
-            if (Directory.Exists(path))
+            string path = Path.Combine(directory.FullName, relativePath);
+            if (Path.Exists(path))
             {
                 return path;
             }
         }
 
-        throw new DirectoryNotFoundException("umbraco-infoportal/uSync/v18/ContentTypes not found above " + AppContext.BaseDirectory);
+        throw new FileNotFoundException(relativePath + " not found above " + AppContext.BaseDirectory);
     }
 
-    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties);
+    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties, string Folder);
 }

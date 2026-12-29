@@ -30,7 +30,9 @@ export class RelevantSchemasBlockTransformer implements IJSONTransformer {
       relevantSchemasHeader: p.relevantSchemasHeader ?? undefined,
       schemas,
       showAllSchemasText: p.showAllSchemasText ?? undefined,
-      schemaOverviewPageUrl: p.schemaOverviewPageUrl ?? "/skjemaoversikt/",
+      // No locale reaches block transformers, so a bokmål default would send nn and en readers to the wrong page.
+      // Without a URL the block leaves the link out.
+      schemaOverviewPageUrl: p.schemaOverviewPageUrl ?? undefined,
     };
   }
 }
