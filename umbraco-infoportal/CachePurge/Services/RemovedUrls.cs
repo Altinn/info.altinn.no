@@ -13,7 +13,6 @@ namespace Infoportal.Cms.CachePurge.Services;
 public class RemovedUrls
 {
     private const string StateKey = "Infoportal.CachePurge.RemovedUrls";
-    private const string BokmalCulture = "nb";
 
     private readonly ContentUrlResolver _urlResolver;
     private readonly AffectedUrlResolver _affectedUrlResolver;
@@ -43,19 +42,18 @@ public class RemovedUrls
 
     public void Remember(IStatefulNotification notification, IEnumerable<IContent> contents, CachePurgeReason reason)
     {
-        foreach (IContent content in contents)
-        {
-            TryRemember(notification, content, live => live, () => _affectedUrlResolver.Resolve(content, reason).Urls);
-        }
+        foreach (IContent content in contents) TryRemember(notification, content, live => live, reason);
     }
 
     public void RememberUnpublishedCultures(IStatefulNotification notification, IEnumerable<IContent> contents)
     {
-        foreach (IContent content in contents)
+        foreach (IContent content in contents.Where(content => content.ContentType.VariesByCulture()))
         {
-            if (!content.ContentType.VariesByCulture()) continue;
-
-            TryRemember(notification, content, live => live.Except(content.PublishedCultures, StringComparer.OrdinalIgnoreCase), () => []);
+            TryRemember(
+                notification,
+                content,
+                live => live.Except(content.PublishedCultures, StringComparer.OrdinalIgnoreCase),
+                CachePurgeReason.Unpublish);
         }
     }
 
@@ -64,7 +62,7 @@ public class RemovedUrls
         IStatefulNotification notification,
         IContent content,
         Func<IReadOnlyCollection<string>, IEnumerable<string>> removedCultures,
-        Func<IEnumerable<string>> listingUrls)
+        CachePurgeReason reason)
     {
         try
         {
@@ -78,8 +76,7 @@ public class RemovedUrls
                 notification.State[StateKey] = urls = new HashSet<string>(StringComparer.Ordinal);
             }
 
-            urls.UnionWith(listingUrls());
-            Collect(content, removed, urls);
+            Collect(content, removed, reason, urls);
         }
         catch (Exception ex)
         {
@@ -87,27 +84,36 @@ public class RemovedUrls
         }
     }
 
-    private void Collect(IContent content, string[] removedCultures, HashSet<string> urls)
+    private void Collect(IContent content, string[] removedCultures, CachePurgeReason reason, HashSet<string> urls)
     {
         const int PageSize = 200;
 
-        urls.UnionWith(UrlsIn(content, removedCultures));
+        AddAffected(content, reason, urls);
 
         // Over the threshold the whole site is purged, so there is no need to look up the rest.
         int threshold = _options.CurrentValue.AffectedUrlThreshold;
         long total = 1;
         for (long page = 0; page * PageSize < total && urls.Count <= threshold; page++)
         {
-            foreach (IContent descendant in _contentService.GetPagedDescendants(content.Id, page, PageSize, out total))
+            IEnumerable<IContent> descendants = _contentService.GetPagedDescendants(content.Id, page, PageSize, out total);
+            foreach (IContent descendant in descendants.Where(descendant => LosesAddress(descendant, removedCultures)))
             {
-                urls.UnionWith(UrlsIn(descendant, removedCultures));
+                AddAffected(descendant, reason, urls);
+                if (urls.Count > threshold) return;
             }
         }
     }
 
-    // Without bokmål, or an invariant page above, a page has no address in any language that falls back to bokmål either.
-    private IEnumerable<string> UrlsIn(IContent content, string[] removedCultures) =>
-        removedCultures.Any(culture => culture.Length == 0 || culture.Equals(BokmalCulture, StringComparison.OrdinalIgnoreCase))
-            ? _urlResolver.GetLiveUrls(content)
-            : removedCultures.Select(culture => _urlResolver.GetContentUrl(content, culture)).OfType<string>();
+    // All the addresses of the page, as its language menu links to the one that goes away, and those of the pages that
+    // list it.
+    private void AddAffected(IContent content, CachePurgeReason reason, HashSet<string> urls)
+    {
+        urls.UnionWith(_urlResolver.GetLiveUrls(content));
+        urls.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
+    }
+
+    // Below an invariant page, which has no culture to remove, every address goes away.
+    private bool LosesAddress(IContent descendant, string[] removedCultures) =>
+        removedCultures.Contains(string.Empty)
+        || removedCultures.Any(culture => !string.IsNullOrEmpty(_urlResolver.GetContentUrl(descendant, culture)));
 }

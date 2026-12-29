@@ -16,13 +16,20 @@ using Umbraco.Cms.Core.Strings;
 namespace Infoportal.Cms.Tests.CachePurge;
 
 /// <summary>
-/// The page /a/, which is listed on /, and the page /a/b/ below it. As in Umbraco, they have no addresses once the change
-/// is made.
+/// The page /a/, which / lists, and the page /a/b/ below it, which /list/ lists. As in Umbraco, the two pages have no
+/// addresses once the change is made.
 /// </summary>
 public class RemovedPagesPurgeTests
 {
     private const string Site = "https://site.example";
     private const int ParentId = 1100;
+    private const int ListId = 1200;
+
+    private static readonly string[] AllAffected =
+    [
+        "/a/", "/nn/a-nn/", "/en/a/", "/", "/nn/", "/en/",
+        "/a/b/", "/nn/a-nn/b-nn/", "/en/a/b/", "/list/", "/nn/list/", "/en/list/",
+    ];
 
     private readonly FakeCloudflare _cloudflare = new();
     private readonly LiveSite _site;
@@ -45,7 +52,11 @@ public class RemovedPagesPurgeTests
         _site = new LiveSite(options, environment);
         IContentService contentService = DispatchProxy.Create<IContentService, Tree>();
         ((Tree)(object)contentService).Parent = Page(ParentId, "-1,1100", "nb", "nn", "en");
-        ((Tree)(object)contentService).PageBelow = Page(2, "-1,1100,1,2", "nb", "nn");
+        ((Tree)(object)contentService).List = Page(ListId, "-1,1200", "nb", "nn", "en");
+        Content pageBelow = Page(2, "-1,1100,1,2", "nb", "nn");
+        // A parent is the simplest way to be listed.
+        pageBelow.ParentId = ListId;
+        ((Tree)(object)contentService).PageBelow = pageBelow;
         _page.ParentId = ParentId;
         var resolver = new AffectedUrlResolver(
             _site, contentService, new ContentChangeTracker(), options, NullLogger<AffectedUrlResolver>.Instance);
@@ -68,7 +79,7 @@ public class RemovedPagesPurgeTests
         new CachePurgeOnTrashHandler(_dispatcher, _sharedBlocks)
             .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
 
-        await AssertPurged("/a/", "/nn/a-nn/", "/en/a/", "/a/b/", "/nn/a-nn/b-nn/", "/en/a/b/", "/", "/nn/", "/en/");
+        await AssertPurged(AllAffected);
     }
 
     [Fact]
@@ -83,11 +94,11 @@ public class RemovedPagesPurgeTests
         new CachePurgeOnUnpublishHandler(_dispatcher)
             .Handle(new ContentUnpublishedNotification(_page, new EventMessages()) { State = before.State });
 
-        await AssertPurged("/a/", "/nn/a-nn/", "/en/a/", "/a/b/", "/nn/a-nn/b-nn/", "/en/a/b/", "/", "/nn/", "/en/");
+        await AssertPurged(AllAffected);
     }
 
     [Fact]
-    public async Task Unpublishing_a_language_purges_the_addresses_in_that_language()
+    public async Task Unpublishing_a_language_purges_the_pages_that_had_it_and_the_pages_that_list_them()
     {
         _page.PublishCultureInfos = Cultures("nb");
         var before = new ContentPublishingNotification(_page, new EventMessages());
@@ -97,7 +108,18 @@ public class RemovedPagesPurgeTests
         new CachePurgeOnPublishHandler(_dispatcher)
             .Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
 
-        await AssertPurged("/nn/a-nn/", "/nn/a-nn/b-nn/", "/a/", "/nn/a/", "/en/a/");
+        await AssertPurged([.. AllAffected, "/nn/a/"]);
+    }
+
+    [Fact]
+    public void Unpublishing_a_language_leaves_the_pages_below_that_do_not_have_it()
+    {
+        _site.PageBelowLacksNynorsk = true;
+        _page.PublishCultureInfos = Cultures("nb");
+        var before = new ContentPublishingNotification(_page, new EventMessages());
+        _before.Handle(before);
+
+        Assert.DoesNotContain(RemovedUrls.From(before), url => url.EndsWith("/b/") || url.EndsWith("/list/"));
     }
 
     [Fact]
@@ -123,7 +145,7 @@ public class RemovedPagesPurgeTests
         Assert.Empty(RemovedUrls.From(before));
     }
 
-    private async Task AssertPurged(params string[] paths)
+    private async Task AssertPurged(string[] paths)
     {
         string[] purged = await _cloudflare.PurgedUrls.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(paths.Select(path => Site + path).Order(), purged.Order());
@@ -153,6 +175,8 @@ public class RemovedPagesPurgeTests
 
         public bool Fails { get; set; }
 
+        public bool PageBelowLacksNynorsk { get; set; }
+
         public void Remove(params string[] cultures) => _live.ExceptWith(cultures);
 
         public override IReadOnlyCollection<string> GetLiveCultures(IContent content) =>
@@ -162,24 +186,29 @@ public class RemovedPagesPurgeTests
         {
             (ParentId, _, "nb") => Site + "/",
             (ParentId, _, _) => $"{Site}/{culture}/",
+            (ListId, _, "nb") => Site + "/list/",
+            (ListId, _, _) => $"{Site}/{culture}/list/",
             (1, true, "nb") => Site + "/a/",
             (1, true, "nn") => Site + "/nn/a-nn/",
             (2, true, "nb") => Site + "/a/b/",
-            (2, true, "nn") => Site + "/nn/a-nn/b-nn/",
+            (2, true, "nn") when !PageBelowLacksNynorsk => Site + "/nn/a-nn/b-nn/",
             _ => null,
         };
     }
 
-    // Answers only the lookups of the parent and the pages below.
+    // Answers only the lookups of the pages that list others and of the pages below.
     public class Tree : DispatchProxy
     {
         public IContent? Parent { get; set; }
+
+        public IContent? List { get; set; }
 
         public IContent? PageBelow { get; set; }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name == "GetById" && args is [ParentId]) return Parent;
+            if (targetMethod?.Name == "GetById" && args is [ListId]) return List;
             if (targetMethod?.Name != "GetPagedDescendants") throw new NotSupportedException(targetMethod?.Name);
 
             args![3] = 1L;
