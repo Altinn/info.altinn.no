@@ -138,8 +138,7 @@ const transformPage = (pageContent: any, pageContentLocale: Locale) =>
 
 let pageData = await transformPage(umbracoPageData, contentLocale);
 
-// A page whose component has been removed would otherwise be sent as an empty 200, because React fails after the
-// status has gone out.
+// A page whose component has been removed would otherwise be a 200 with the layout and no content.
 if (!isError && !hasPageComponent(pageData)) {
   console.error(`No component ${pageData.child.componentName} for ${umbracoPageData?.contentType} at ${path}`);
   umbracoPageData = await fetchUmbracoErrorPage(locale).catch(() => null);
