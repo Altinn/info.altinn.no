@@ -101,21 +101,4 @@ public class SharedBlocksPurgeTests
     }
 
     private Task AssertPurgesEverything() => _cloudflare.PurgedEverything.WaitAsync(TimeSpan.FromSeconds(10));
-
-    private sealed class FakeCloudflare : ICloudflareCachePurgeService
-    {
-        private readonly TaskCompletionSource _purgedEverything = new();
-
-        public Task PurgedEverything => _purgedEverything.Task;
-
-        public Task PurgeUrlsAsync(IEnumerable<string> absoluteUrls, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task PurgePrefixesAsync(IEnumerable<string> prefixes, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task PurgeEverythingAsync(CancellationToken ct = default)
-        {
-            _purgedEverything.TrySetResult();
-            return Task.CompletedTask;
-        }
-    }
 }

@@ -15,6 +15,6 @@ public class CachePurgeOnUnpublishHandler : INotificationHandler<ContentUnpublis
 
     public void Handle(ContentUnpublishedNotification notification)
     {
-        _dispatcher.Dispatch(notification.UnpublishedEntities, CachePurgeReason.Unpublish);
+        _dispatcher.Dispatch(notification.UnpublishedEntities, CachePurgeReason.Unpublish, RemovedUrls.From(notification));
     }
 }

@@ -20,6 +20,7 @@ public class CachePurgeOnTrashHandler : INotificationHandler<ContentMovedToRecyc
         // The content is in the recycle bin by now, so only its original path tells where it was.
         _dispatcher.Dispatch(
             notification.MoveInfoCollection.Where(m => !_sharedBlocks.Contains(m.OriginalPath)).Select(m => m.Entity),
-            CachePurgeReason.Trash);
+            CachePurgeReason.Trash,
+            RemovedUrls.From(notification));
     }
 }
