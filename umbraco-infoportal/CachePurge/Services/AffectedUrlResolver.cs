@@ -243,7 +243,7 @@ public class AffectedUrlResolver
 
         bool ruleApplied = ApplyRules(content, urls, reason);
 
-        // Removed content has no URL any more. What RemovedUrls did not find is left to expire, rather than purging everything.
+        // Removed content has no URL any more. What RemovedUrls did not find is left to expire.
         bool isRemoval = reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
         if (urls.Count == 0 && !ruleApplied && !isRemoval)
         {
@@ -376,7 +376,7 @@ public class AffectedUrlResolver
                 }
             }
 
-            // Content in the recycle bin has no such ancestor any more. RemovedUrls looks the subtree up before the move.
+            // Content in the recycle bin has no such ancestor any more. RemovedUrls looks it up before the move.
             if (subtreeTriggered && !content.Trashed)
             {
                 IContent? ancestor = FindAncestorOfType(content, rule.IncludeAncestorSubtree);

@@ -81,7 +81,7 @@ public class RemovedPagesPurgeTests
         _site.Remove("nb", "nn");
         _page.ParentId = -20;
 
-        new CachePurgeOnTrashHandler(_dispatcher, _sharedBlocks)
+        new CachePurgeOnTrashHandler(_dispatcher)
             .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
 
         await AssertPurged(AllAffected);
@@ -192,7 +192,7 @@ public class RemovedPagesPurgeTests
         var before = new ContentMovingToRecycleBinNotification(target, new EventMessages());
 
         _before.Handle(before);
-        new CachePurgeOnTrashHandler(_dispatcher, _sharedBlocks)
+        new CachePurgeOnTrashHandler(_dispatcher)
             .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
 
         await _cloudflare.PurgedEverything.WaitAsync(TimeSpan.FromSeconds(10));
@@ -219,11 +219,16 @@ public class RemovedPagesPurgeTests
     {
         var publishing = new ContentPublishingNotification(_page, new EventMessages());
         _before.Handle(publishing);
-        var unpublishing = new ContentUnpublishingNotification(Page(1, "-1,1158,1", "nb"), new EventMessages());
+        Content block = Page(1, "-1,1158,1", "nb");
+        var unpublishing = new ContentUnpublishingNotification(block, new EventMessages());
         _before.Handle(unpublishing);
+        var trashing = new ContentMovingToRecycleBinNotification(
+            new MoveToRecycleBinEventInfo<IContent>(block, block.Path), new EventMessages());
+        _before.Handle(trashing);
 
         Assert.Empty(RemovedUrls.From(publishing));
         Assert.Empty(RemovedUrls.From(unpublishing));
+        Assert.Empty(RemovedUrls.From(trashing));
     }
 
     [Fact]

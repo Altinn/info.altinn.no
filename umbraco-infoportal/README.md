@@ -142,6 +142,17 @@ guide's H2 and H3 headings, with each H3 under the H2 before it, and gives the h
 guide is in a shadow root and Umbraco's router handles every link click that reaches the window, the reader follows
 the table of contents' links itself.
 
+## Removed pages and the cache
+
+When a page is deleted or unpublished, `CachePurge/` purges its addresses, those of the pages below it, and the pages
+that the rules in `AffectedUrlResolver` say list them. The addresses are looked up before the change (`RemovedUrls`),
+since a removed page has none.
+
+What can't be looked up is left to expire within 24 hours, and never purges the whole site. This is a deliberate choice.
+It applies to pages that link to a page of a type without a rule, to the pages below one that is deleted for good
+without the recycle bin, such as with its document type, and to a lookup that fails, which is logged. Removing more
+pages than `Cloudflare:AffectedUrlThreshold` allows for still purges the whole site.
+
 ## Shared blocks and the cache
 
 Pages show the content of the blocks under "Delte blokker" that are picked on them. When editors change such a block,
