@@ -129,7 +129,7 @@ public class GradualCachePurge : BackgroundService
                 number, total, step.Prefixes.Count, step.Urls.Count);
             return true;
         }
-        // A timeout is an OperationCanceledException too. Let through, it would stop Umbraco.
+        // A cancelled request, such as from an HttpClient timeout, is a failed step too. Let through, it would stop Umbraco.
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // SECURITY: no URLs in the log, as for the other purges.
