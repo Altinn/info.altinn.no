@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.Models;
 using Infoportal.Cms.EditorGuides;
 using Infoportal.Cms.Hosting.Services;
@@ -82,6 +83,7 @@ public class CachePurgeDispatcher
 
         // Never queued: a purge of the whole site replaces the queue, and does not know pages that are gone.
         removed ??= new RemovedAddresses();
+        urls.UnionWith(removed.Listings);
         urls.ExceptWith(removed.Urls);
 
         if (forcePurgeEverything) DispatchPurgeEverything(reason);

@@ -1,5 +1,6 @@
 using System.Reflection;
 using Infoportal.Cms.CachePurge;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.NotificationHandlers;
 using Infoportal.Cms.CachePurge.Services;
 using Infoportal.Cms.Hosting.Services;
@@ -130,7 +131,8 @@ public class RemovedPagesPurgeTests
         var before = new ContentPublishingNotification(_page, new EventMessages());
         _before.Handle(before);
 
-        Assert.DoesNotContain(RemovedUrls.From(before).Urls, url => url.EndsWith("/b/") || url.EndsWith("/list/"));
+        Assert.DoesNotContain(RemovedUrls.From(before).Urls, url => url.EndsWith("/b/"));
+        Assert.DoesNotContain(RemovedUrls.From(before).Listings, url => url.EndsWith("/list/"));
     }
 
     [Fact]
@@ -144,7 +146,28 @@ public class RemovedPagesPurgeTests
 
         _before.Handle(before);
 
-        Assert.Contains(Site + "/5000/", RemovedUrls.From(before).Urls);
+        Assert.Contains(Site + "/5000/", RemovedUrls.From(before).Listings);
+    }
+
+    [Fact]
+    public async Task Deleting_a_help_page_purges_it_at_once_and_the_many_other_help_pages_a_batch_at_a_time()
+    {
+        Content page = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        page.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Below.Clear();
+        _tree.Below[ParentId] = [page, .. Enumerable.Range(5000, 200).Select(id => Page(id, $"-1,1100,{id}", "nb"))];
+        var target = new MoveToRecycleBinEventInfo<IContent>(page, page.Path);
+        var before = new ContentMovingToRecycleBinNotification(target, new EventMessages());
+
+        _before.Handle(before);
+        _site.Remove("nb", "nn");
+        page.ParentId = -20;
+        new CachePurgeOnTrashHandler(_dispatcher)
+            .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+        Assert.Equal(5, _gradualPurge.Status.TotalSteps);
     }
 
     [Fact]

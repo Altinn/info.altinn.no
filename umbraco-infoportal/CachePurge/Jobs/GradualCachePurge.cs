@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Options;
 using Infoportal.Cms.CachePurge.Models;
+using Infoportal.Cms.CachePurge.Services;
 
-namespace Infoportal.Cms.CachePurge.Services;
+namespace Infoportal.Cms.CachePurge.Jobs;
 
 // Purges one step at a time, FullPurgeStepIntervalSeconds apart, so the pages are not all rebuilt against Umbraco at
 // once. The queue is kept in memory: after a restart, what was left expires from the cache on its own (s-maxage).
@@ -53,12 +54,15 @@ public class GradualCachePurge : BackgroundService
         _signal.Release();
     }
 
-    // Adds the steps to the run in progress, or starts a run.
+    // Adds the steps to the run in progress, or starts a run. Leaves out what already waits, as an editor who renames
+    // several help pages purges mostly the same addresses each time.
     public void Enqueue(IReadOnlyList<PurgeStep> steps, string reason)
     {
-        if (steps.Count == 0) return;
         lock (_lock)
         {
+            steps = WithoutPending(steps);
+            if (steps.Count == 0) return;
+
             if (!_status.IsRunning)
             {
                 _status = NewRun(reason);
@@ -147,6 +151,18 @@ public class GradualCachePurge : BackgroundService
         {
             IsRunning = true, Reason = reason, StartedAt = _time.GetUtcNow(), NextStepAt = nextStepAt,
         };
+    }
+
+    private IReadOnlyList<PurgeStep> WithoutPending(IReadOnlyList<PurgeStep> steps)
+    {
+        HashSet<string> prefixes = _pending.SelectMany(step => step.Prefixes).ToHashSet(StringComparer.Ordinal);
+        HashSet<string> urls = _pending.SelectMany(step => step.Urls).ToHashSet(StringComparer.Ordinal);
+        return steps
+            .Select(step => new PurgeStep(
+                step.Prefixes.Where(prefix => !prefixes.Contains(prefix)).ToArray(),
+                step.Urls.Where(url => !urls.Contains(url)).ToArray()))
+            .Where(step => step.Prefixes.Count + step.Urls.Count > 0)
+            .ToList();
     }
 
     private void AddSteps(IReadOnlyList<PurgeStep> steps)

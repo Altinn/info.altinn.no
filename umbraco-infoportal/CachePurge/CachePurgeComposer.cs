@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.Notifications;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.NotificationHandlers;
 using Infoportal.Cms.CachePurge.Services;
 

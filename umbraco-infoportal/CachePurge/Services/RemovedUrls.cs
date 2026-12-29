@@ -108,7 +108,7 @@ public class RemovedUrls
         const int PageSize = 200;
         int threshold = _options.CurrentValue.AffectedUrlThreshold;
 
-        AddAffected(content, reason, addresses.Urls);
+        AddAffected(content, reason, addresses);
 
         long total = 1;
         for (long page = 0; page * PageSize < total; page++)
@@ -116,20 +116,23 @@ public class RemovedUrls
             IEnumerable<IContent> descendants = _contentService.GetPagedDescendants(content.Id, page, PageSize, out total);
             foreach (IContent descendant in descendants.Where(descendant => LosesAddress(descendant, removedCultures)))
             {
-                if (addresses.Urls.Count > threshold)
+                if (addresses.Urls.Count + addresses.Listings.Count > threshold)
                 {
-                    AddSection(content, removedCultures, addresses);
-                    if (_urlResolver.GetLiveCultures(content).Except(removedCultures, StringComparer.OrdinalIgnoreCase).Any())
-                    {
-                        addresses.SectionsWithLinks.Add(content.Key);
-                    }
-
+                    AddWholeSection(content, removedCultures, addresses);
                     return;
                 }
 
-                AddAffected(descendant, reason, addresses.Urls);
+                AddAffected(descendant, reason, addresses);
             }
         }
+    }
+
+    private void AddWholeSection(IContent content, string[] removedCultures, RemovedAddresses addresses)
+    {
+        AddSection(content, removedCultures, addresses);
+        bool staysInOtherLanguages =
+            _urlResolver.GetLiveCultures(content).Except(removedCultures, StringComparer.OrdinalIgnoreCase).Any();
+        if (staysInOtherLanguages) addresses.SectionsWithLinks.Add(content.Key);
     }
 
     private void AddSection(IContent content, string[] cultures, RemovedAddresses addresses) =>
@@ -137,10 +140,11 @@ public class RemovedUrls
 
     // All the addresses of the page, as its language menu links to the one that goes away, and those of the pages that
     // list it.
-    private void AddAffected(IContent content, CachePurgeReason reason, HashSet<string> urls)
+    private void AddAffected(IContent content, CachePurgeReason reason, RemovedAddresses addresses)
     {
-        urls.UnionWith(_urlResolver.GetLiveUrls(content));
-        urls.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
+        addresses.Urls.UnionWith(_urlResolver.GetLiveUrls(content));
+        addresses.Listings.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
+        addresses.Listings.ExceptWith(addresses.Urls);
     }
 
     // Below an invariant page, which has no culture to remove, every address goes away.

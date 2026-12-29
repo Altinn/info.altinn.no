@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Infoportal.Cms.CachePurge;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.Models;
 using Infoportal.Cms.CachePurge.Services;
 
@@ -73,6 +74,18 @@ public sealed class GradualCachePurgeTests : IAsyncDisposable
 
         Assert.Equal(["a", "b", "c"], _cloudflare.Purges.Select(p => p.Prefix));
         Assert.Equal(3, _purge.Status.TotalSteps);
+    }
+
+    [Fact]
+    public async Task Enqueued_addresses_that_already_wait_are_not_added_again()
+    {
+        _purge.Enqueue([Step("a"), Step("b")], "Publish");
+        await WaitUntil(() => _cloudflare.Purges.Count == 1);
+
+        _purge.Enqueue([Step("a"), Step("b")], "Publish");
+        await AdvanceUntil(() => !_purge.Status.IsRunning);
+
+        Assert.Equal(["a", "b", "a"], _cloudflare.Purges.Select(p => p.Prefix));
     }
 
     [Fact]

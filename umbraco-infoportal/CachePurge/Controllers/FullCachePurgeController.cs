@@ -6,6 +6,7 @@ using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Authorization;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.Models;
 using Infoportal.Cms.CachePurge.Services;
 

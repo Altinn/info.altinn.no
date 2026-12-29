@@ -1,4 +1,5 @@
 using Infoportal.Cms.CachePurge;
+using Infoportal.Cms.CachePurge.Jobs;
 using Infoportal.Cms.CachePurge.NotificationHandlers;
 using Infoportal.Cms.CachePurge.Services;
 using Infoportal.Cms.Hosting.Services;
