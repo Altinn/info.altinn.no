@@ -7,7 +7,7 @@ using Infoportal.Cms.CachePurge.Models;
 namespace Infoportal.Cms.CachePurge.Services;
 
 /// <summary>
-/// The addresses that go away when a page is deleted or unpublished, for the page and those below it, and those of the
+/// The addresses that go away when a page is deleted, unpublished or moved, for the page and those below it, and those of the
 /// pages that list it. They can only be looked up before the change: a deleted page has no parent either. Umbraco hands
 /// the state of the notification before the change to the one after.
 /// </summary>
@@ -43,7 +43,23 @@ public class RemovedUrls
 
     public void Remember(IStatefulNotification notification, IEnumerable<IContent> contents, CachePurgeReason reason)
     {
-        foreach (IContent content in contents) TryRemember(notification, content, live => live, reason);
+        foreach (IContent content in contents)
+        {
+            TryRemember(notification, content, live => live, (removed, addresses) => Collect(content, removed, reason, addresses));
+        }
+    }
+
+    // The pages that link to a moved page are not looked up, as a move purges the whole site.
+    public void RememberMoved(IStatefulNotification notification, IEnumerable<IContent> contents)
+    {
+        foreach (IContent content in contents)
+        {
+            TryRemember(notification, content, live => live, (cultures, addresses) =>
+            {
+                addresses.Urls.UnionWith(_urlResolver.GetLiveUrls(content));
+                AddSection(content, cultures, addresses);
+            });
+        }
     }
 
     public void RememberUnpublishedCultures(IStatefulNotification notification, IEnumerable<IContent> contents)
@@ -54,7 +70,7 @@ public class RemovedUrls
                 notification,
                 content,
                 live => live.Except(content.PublishedCultures, StringComparer.OrdinalIgnoreCase),
-                CachePurgeReason.Unpublish);
+                (removed, addresses) => Collect(content, removed, CachePurgeReason.Unpublish, addresses));
         }
     }
 
@@ -63,7 +79,7 @@ public class RemovedUrls
         IStatefulNotification notification,
         IContent content,
         Func<IReadOnlyCollection<string>, IEnumerable<string>> removedCultures,
-        CachePurgeReason reason)
+        Action<string[], RemovedAddresses> collect)
     {
         try
         {
@@ -77,7 +93,7 @@ public class RemovedUrls
                 notification.State[StateKey] = addresses = new RemovedAddresses();
             }
 
-            Collect(content, removed, reason, addresses);
+            collect(removed, addresses);
         }
         catch (Exception ex)
         {
@@ -102,8 +118,12 @@ public class RemovedUrls
             {
                 if (addresses.Urls.Count > threshold)
                 {
-                    addresses.Prefixes.UnionWith(
-                        _urlResolver.GetSectionUrls(content, removedCultures).Select(FullPurgePlanner.ToPrefix));
+                    AddSection(content, removedCultures, addresses);
+                    if (_urlResolver.GetLiveCultures(content).Except(removedCultures, StringComparer.OrdinalIgnoreCase).Any())
+                    {
+                        addresses.SectionsWithLinks.Add(content.Key);
+                    }
+
                     return;
                 }
 
@@ -111,6 +131,9 @@ public class RemovedUrls
             }
         }
     }
+
+    private void AddSection(IContent content, string[] cultures, RemovedAddresses addresses) =>
+        addresses.Prefixes.UnionWith(_urlResolver.GetSectionUrls(content, cultures).Select(FullPurgePlanner.ToPrefix));
 
     // All the addresses of the page, as its language menu links to the one that goes away, and those of the pages that
     // list it.

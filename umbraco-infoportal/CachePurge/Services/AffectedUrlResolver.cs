@@ -211,6 +211,8 @@ public class AffectedUrlResolver
         _logger = logger;
     }
 
+    public IEnumerable<string> GetOwnUrls(IContent content) => _urlResolver.GetUrlsForAllCultures(content);
+
     public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);

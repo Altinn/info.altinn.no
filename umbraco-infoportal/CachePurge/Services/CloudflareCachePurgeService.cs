@@ -32,10 +32,7 @@ public class CloudflareCachePurgeService : ICloudflareCachePurgeService
         string[] urls = ExpandTrailingSlashVariants(absoluteUrls ?? []).ToArray();
         if (urls.Length == 0) return;
 
-        foreach (string[] batch in Chunk(urls, Math.Max(1, opts.MaxUrlsPerRequest)))
-        {
-            await PostPurgeAsync(opts, new { files = batch }, ct);
-        }
+        await PostBatchesAsync(opts, urls, batch => new { files = batch }, ct);
     }
 
     private static IEnumerable<string> ExpandTrailingSlashVariants(IEnumerable<string> urls)
@@ -79,10 +76,27 @@ public class CloudflareCachePurgeService : ICloudflareCachePurgeService
             .ToArray();
         if (items.Length == 0) return;
 
+        await PostBatchesAsync(opts, items, batch => new { prefixes = batch }, ct);
+    }
+
+    // One batch that fails must not leave the others in the cache.
+    private async Task PostBatchesAsync(
+        CloudflareOptions opts, string[] items, Func<string[], object> toBody, CancellationToken ct)
+    {
+        List<Exception> failures = [];
         foreach (string[] batch in Chunk(items, Math.Max(1, opts.MaxUrlsPerRequest)))
         {
-            await PostPurgeAsync(opts, new { prefixes = batch }, ct);
+            try
+            {
+                await PostPurgeAsync(opts, toBody(batch), ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                failures.Add(ex);
+            }
         }
+
+        if (failures.Count > 0) throw new AggregateException(failures);
     }
 
     private bool IsConfigured(CloudflareOptions opts)

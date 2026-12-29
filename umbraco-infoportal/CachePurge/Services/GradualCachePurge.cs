@@ -12,6 +12,7 @@ public class GradualCachePurge : BackgroundService
     private readonly Queue<PurgeStep> _pending = new();
     private DateTimeOffset? _lastStepAt;
     private int _run;
+    private int _position;
     private GradualCachePurgeStatus _status = GradualCachePurgeStatus.Idle;
 
     private readonly IServiceScopeFactory _scopeFactory;
@@ -36,15 +37,18 @@ public class GradualCachePurge : BackgroundService
         get { lock (_lock) return _status; }
     }
 
-    // Drops what is left of a run in progress, as the new plan purges every page again.
+    // Drops what is left of a run in progress, as the new plan purges every page again. It goes on from where that run
+    // was, so that the last sections get their turn when, for instance, an editor moves one page after another.
     public void StartFullPurge(IReadOnlyList<PurgeStep> steps, string reason)
     {
         if (steps.Count == 0) return;
         lock (_lock)
         {
+            int start = _status.IsRunning ? _position % steps.Count : 0;
             _pending.Clear();
             _status = NewRun(reason);
-            AddSteps(steps);
+            _position = start;
+            AddSteps([.. steps.Skip(start), .. steps.Take(start)]);
         }
         _signal.Release();
     }
@@ -55,7 +59,11 @@ public class GradualCachePurge : BackgroundService
         if (steps.Count == 0) return;
         lock (_lock)
         {
-            if (!_status.IsRunning) _status = NewRun(reason);
+            if (!_status.IsRunning)
+            {
+                _status = NewRun(reason);
+                _position = 0;
+            }
             AddSteps(steps);
         }
         _signal.Release();
@@ -115,14 +123,14 @@ public class GradualCachePurge : BackgroundService
         {
             using IServiceScope scope = _scopeFactory.CreateScope();
             ICloudflareCachePurgeService purge = scope.ServiceProvider.GetRequiredService<ICloudflareCachePurgeService>();
-            await purge.PurgePrefixesAsync(step.Prefixes, ct);
-            await purge.PurgeUrlsAsync(step.Urls, ct);
+            await Task.WhenAll(purge.PurgePrefixesAsync(step.Prefixes, ct), purge.PurgeUrlsAsync(step.Urls, ct));
             _logger.LogInformation(
                 "Gradual cache purge: step {Step} of {Total} done ({Prefixes} prefixes, {Urls} URLs)",
                 number, total, step.Prefixes.Count, step.Urls.Count);
             return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // A timeout is an OperationCanceledException too. Let through, it would stop Umbraco.
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // SECURITY: no URLs in the log, as for the other purges.
             _logger.LogError(ex, "Gradual cache purge: step {Step} of {Total} failed", number, total);
@@ -159,6 +167,7 @@ public class GradualCachePurge : BackgroundService
             run = _run;
             number = _status.CompletedSteps + _status.FailedSteps + 1;
             total = _status.TotalSteps;
+            _position++;
             return _pending.TryDequeue(out step!);
         }
     }

@@ -13,7 +13,8 @@ public sealed class FakeCloudflare : ICloudflareCachePurgeService
 
     public Task PurgeUrlsAsync(IEnumerable<string> absoluteUrls, CancellationToken ct = default)
     {
-        _purgedUrls.TrySetResult(absoluteUrls.ToArray());
+        string[] urls = absoluteUrls.ToArray();
+        if (urls.Length > 0) _purgedUrls.TrySetResult(urls);
         return Task.CompletedTask;
     }
 

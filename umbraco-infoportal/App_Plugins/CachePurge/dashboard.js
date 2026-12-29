@@ -97,7 +97,7 @@ class AltinnCachePurgeElement extends UmbElementMixin(LitElement) {
         <p>
           Purges every page of this environment from the Cloudflare cache, one section at a time with a pause between
           them, so Umbraco does not have to rebuild all pages at once. Use it after a deploy that changes every page.
-          Changes to the start page's banner start the same purge by themselves.
+          The banner and the header and footer links are part of the frontend, so they need it too.
         </p>
 
         ${this._error ? html`<uui-toast-notification color="danger">${this._error}</uui-toast-notification>` : ""}

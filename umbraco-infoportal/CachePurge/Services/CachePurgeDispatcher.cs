@@ -18,7 +18,7 @@ public enum CachePurgeReason
 
 public class CachePurgeDispatcher
 {
-    private static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
+    public static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
 
     private readonly AffectedUrlResolver _resolver;
     private readonly FullPurgePlanner _planner;
@@ -53,6 +53,7 @@ public class CachePurgeDispatcher
     public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason, RemovedAddresses? removed = null)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);
+        HashSet<string> ownUrls = new(StringComparer.Ordinal);
         bool forcePurgeEverything = false;
         bool anyIndexable = false;
         List<int> contentIds = [];
@@ -64,7 +65,8 @@ public class CachePurgeDispatcher
             try
             {
                 AffectedUrlSet result = _resolver.Resolve(content, reason);
-                foreach (string url in result.Urls) urls.Add(url);
+                urls.UnionWith(result.Urls);
+                ownUrls.UnionWith(_resolver.GetOwnUrls(content));
                 if (result.ForcePurgeEverything) forcePurgeEverything = true;
             }
             catch (Exception ex)
@@ -78,18 +80,25 @@ public class CachePurgeDispatcher
                 ? BuildSearchPrefixes()
                 : [];
 
-        // The changed pages are still purged right away below, so editors see their change before the rest of the site.
+        // Never queued: a purge of the whole site replaces the queue, and does not know pages that are gone.
+        removed ??= new RemovedAddresses();
+        urls.ExceptWith(removed.Urls);
+
         if (forcePurgeEverything) DispatchPurgeEverything(reason);
 
-        if (urls.Count > _options.CurrentValue.AffectedUrlThreshold)
+        int threshold = _options.CurrentValue.AffectedUrlThreshold;
+        if (urls.Count > threshold)
         {
-            if (!forcePurgeEverything) EnqueueInBatches(urls, reason);
-            urls.Clear();
+            // The changed pages do not wait in the queue, so editors see their change, unless they are many themselves.
+            if (ownUrls.Count > threshold) ownUrls.Clear();
+            if (!forcePurgeEverything) EnqueueInBatches(urls.Except(ownUrls).ToArray(), reason);
+            urls = ownUrls;
         }
 
-        // Never queued: a purge of the whole site replaces the queue, and does not know pages that are gone.
-        urls.UnionWith(removed?.Urls ?? []);
-        string[] prefixes = [.. removed?.Prefixes ?? [], .. searchPrefixes];
+        if (!forcePurgeEverything) EnqueueSections(removed.SectionsWithLinks, reason);
+
+        urls.UnionWith(removed.Urls);
+        string[] prefixes = [.. removed.Prefixes, .. searchPrefixes];
         if (urls.Count == 0 && prefixes.Length == 0) return;
 
         SchedulePurge(urls.ToArray(), prefixes, contentIds.ToArray(), reason);
@@ -99,7 +108,19 @@ public class CachePurgeDispatcher
     // a purge of the whole site.
     public static bool IsOnSite(IContent content) => !EditorGuideContentTypes.Contains(content.ContentType.Alias);
 
-    public void DispatchPurgeEverything(CachePurgeReason reason)
+    public void DispatchMove(IEnumerable<IContent> moved, RemovedAddresses oldAddresses)
+    {
+        DispatchPurgeEverything(CachePurgeReason.Move);
+        if (oldAddresses.IsEmpty) return;
+
+        SchedulePurge(
+            oldAddresses.Urls.ToArray(),
+            oldAddresses.Prefixes.ToArray(),
+            moved.Select(content => content.Id).ToArray(),
+            CachePurgeReason.Move);
+    }
+
+    private void DispatchPurgeEverything(CachePurgeReason reason)
     {
         try
         {
@@ -120,12 +141,24 @@ public class CachePurgeDispatcher
     }
 
     // More URLs than the threshold are purged a batch at a time, like the steps of a purge of the whole site.
-    private void EnqueueInBatches(HashSet<string> urls, CachePurgeReason reason)
+    private void EnqueueInBatches(string[] urls, CachePurgeReason reason)
     {
         int batchSize = Math.Max(1, _options.CurrentValue.AffectedUrlThreshold);
         PurgeStep[] steps = urls.Chunk(batchSize).Select(batch => new PurgeStep([], batch)).ToArray();
-        _logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs in {Steps} steps", reason, urls.Count, steps.Length);
+        _logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs in {Steps} steps", reason, urls.Length, steps.Length);
         _gradualPurge.Enqueue(steps, reason.ToString());
+    }
+
+    private void EnqueueSections(IEnumerable<Guid> sections, CachePurgeReason reason)
+    {
+        try
+        {
+            foreach (Guid section in sections) _gradualPurge.Enqueue(_planner.PlanSection(section), reason.ToString());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Cache purge ({Reason}): failed to plan a purge of a section", reason);
+        }
     }
 
     private string[] BuildSearchPrefixes()
@@ -150,16 +183,9 @@ public class CachePurgeDispatcher
 
             try
             {
-                if (urls.Length > 0)
-                {
-                    logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs", reason, urls.Length);
-                    await purge.PurgeUrlsAsync(urls);
-                }
-                if (prefixes.Length > 0)
-                {
-                    logger.LogInformation("Cache purge ({Reason}): purging {Count} prefixes", reason, prefixes.Length);
-                    await purge.PurgePrefixesAsync(prefixes);
-                }
+                logger.LogInformation(
+                    "Cache purge ({Reason}): purging {Urls} URLs and {Prefixes} prefixes", reason, urls.Length, prefixes.Length);
+                await Task.WhenAll(purge.PurgeUrlsAsync(urls), purge.PurgePrefixesAsync(prefixes));
             }
             catch (Exception ex)
             {

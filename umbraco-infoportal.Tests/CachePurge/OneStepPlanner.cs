@@ -9,4 +9,6 @@ namespace Infoportal.Cms.Tests.CachePurge;
 public sealed class OneStepPlanner() : FullPurgePlanner(null!, null!, null!, null!)
 {
     public override IReadOnlyList<PurgeStep> PlanFullPurge() => [new PurgeStep([], ["https://site.example/"])];
+
+    public override IReadOnlyList<PurgeStep> PlanSection(Guid key) => PlanFullPurge();
 }

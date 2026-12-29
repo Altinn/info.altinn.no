@@ -45,23 +45,44 @@ public class FullPurgePlanner
         IEnumerable<string> extraUrls = opts.FullPurgeExtraPaths
             .Select(path => ContentUrlResolver.CombineUrl(siteBaseUrl, path));
 
-        return BuildSteps(ReadSiteNodes(cache, siteBaseUrl, rootKeys), opts.FullPurgeMaxPagesPerStep, extraUrls);
+        // By prefix, as the results are cached per search.
+        IEnumerable<string> searchPrefixes = CachePurgeDispatcher.SearchPaths
+            .Select(path => ToPrefix(ContentUrlResolver.CombineUrl(siteBaseUrl, path)));
+
+        return BuildSteps(
+            ReadSiteNodes(cache, siteBaseUrl, rootKeys), opts.FullPurgeMaxPagesPerStep, extraUrls, searchPrefixes);
     }
 
-    // The URLs of pages split into smaller sections, and extraUrls, go in a last step of their own.
+    // The page and those below it, as they are published now.
+    public virtual IReadOnlyList<PurgeStep> PlanSection(Guid key)
+    {
+        string siteBaseUrl = _urlResolver.GetSiteBaseUrl();
+        if (string.IsNullOrWhiteSpace(siteBaseUrl)) return [];
+
+        using var context = _umbracoContextFactory.EnsureUmbracoContext();
+        return context.UmbracoContext.Content is { } cache
+            ? BuildSteps(ReadSiteNodes(cache, siteBaseUrl, [key]), _options.CurrentValue.FullPurgeMaxPagesPerStep, [])
+            : [];
+    }
+
+    // The URLs of pages split into smaller sections, and the extra ones, go in a last step of their own.
     public static IReadOnlyList<PurgeStep> BuildSteps(
-        IEnumerable<SiteNode> roots, int maxPagesPerStep, IEnumerable<string> extraUrls)
+        IEnumerable<SiteNode> roots,
+        int maxPagesPerStep,
+        IEnumerable<string> extraUrls,
+        IEnumerable<string>? extraPrefixes = null)
     {
         int maxPages = Math.Max(1, maxPagesPerStep);
         List<SiteNode> sections = [];
         List<string> remainingUrls = [.. extraUrls];
+        string[] remainingPrefixes = [.. extraPrefixes ?? []];
 
         foreach (SiteNode root in roots)
             CollectSections(root, maxPages, sections, remainingUrls);
 
         List<PurgeStep> steps = PackSections(sections, maxPages);
-        if (remainingUrls.Count > 0)
-            steps.Add(new PurgeStep([], remainingUrls.Distinct(StringComparer.Ordinal).ToArray()));
+        if (remainingUrls.Count > 0 || remainingPrefixes.Length > 0)
+            steps.Add(new PurgeStep(remainingPrefixes, remainingUrls.Distinct(StringComparer.Ordinal).ToArray()));
         return steps;
     }
 

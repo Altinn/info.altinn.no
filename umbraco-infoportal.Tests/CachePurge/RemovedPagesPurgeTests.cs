@@ -216,6 +216,49 @@ public class RemovedPagesPurgeTests
         _before.Handle(before);
 
         Assert.Equal(["site.example/nn/a-nn/"], RemovedUrls.From(before).Prefixes);
+
+        // The other languages have the removed one in their language menu.
+        new CachePurgeOnPublishHandler(_dispatcher)
+            .Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
+        Assert.Equal(1, _gradualPurge.Status.TotalSteps);
+    }
+
+    [Fact]
+    public async Task Moving_a_page_purges_its_old_addresses_at_once_and_then_the_whole_site()
+    {
+        var before = new ContentMovingNotification(
+            new MoveEventInfo<IContent>(_page, _page.Path, ListId, null), new EventMessages());
+        _before.Handle(before);
+        _site.Remove("nb", "nn");
+
+        new CachePurgeOnMoveHandler(_dispatcher, _sharedBlocks).Handle(
+            new ContentMovedNotification(new MoveEventInfo<IContent>(_page, _page.Path, ListId, null), new EventMessages())
+            {
+                State = before.State,
+            });
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+        Assert.Equal(
+            ["site.example/a/", "site.example/nn/a-nn/", "site.example/nn/a/", "site.example/en/a/"],
+            await _cloudflare.PurgedPrefixes);
+        Assert.True(_gradualPurge.Status.IsRunning);
+    }
+
+    [Fact]
+    public async Task Renaming_a_page_that_many_pages_show_purges_it_at_once_and_the_others_a_batch_at_a_time()
+    {
+        Content page = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        page.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Below[ParentId] = [page, .. Enumerable.Range(5000, 200).Select(id => Page(id, $"-1,1100,{id}", "nb"))];
+        page.Name = "Renamed";
+        page.ResetDirtyProperties(rememberDirty: true);
+
+        _dispatcher.Dispatch([page], CachePurgeReason.Publish);
+
+        await AssertPurged(["/a/", "/nn/a/", "/en/a/"]);
+        // 200 pages and the help start page, with three addresses each, in batches of 150.
+        Assert.Equal(5, _gradualPurge.Status.TotalSteps);
     }
 
     [Fact]

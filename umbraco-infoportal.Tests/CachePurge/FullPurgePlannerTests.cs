@@ -37,6 +37,15 @@ public class FullPurgePlannerTests
     }
 
     [Fact]
+    public void The_search_pages_are_purged_by_prefix_in_the_last_step()
+    {
+        IReadOnlyList<PurgeStep> steps = FullPurgePlanner.BuildSteps(
+            [Page(["/a/"], pageCount: 1)], maxPagesPerStep: 100, extraUrls: [], extraPrefixes: ["info.example.test/sok/"]);
+
+        Assert.Equal(["info.example.test/sok/"], steps[^1].Prefixes);
+    }
+
+    [Fact]
     public void A_section_is_also_purged_by_its_own_url_which_its_prefix_does_not_match()
     {
         SiteNode root = Page(["/"], pageCount: 3, Page(["/hjelp"], pageCount: 2));

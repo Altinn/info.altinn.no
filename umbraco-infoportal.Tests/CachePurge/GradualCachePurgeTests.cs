@@ -88,6 +88,33 @@ public sealed class GradualCachePurgeTests : IAsyncDisposable
         Assert.Equal(1, _purge.Status.CompletedSteps);
     }
 
+    [Fact]
+    public async Task A_step_that_times_out_does_not_stop_the_purge()
+    {
+        _cloudflare.FailOn = "a";
+        _cloudflare.Failure = new TaskCanceledException("HttpClient.Timeout");
+        _purge.StartFullPurge([Step("a"), Step("b")], "Backoffice");
+
+        await AdvanceUntil(() => !_purge.Status.IsRunning);
+
+        Assert.Equal(1, _purge.Status.FailedSteps);
+        Assert.Equal(1, _purge.Status.CompletedSteps);
+        Assert.False(_purge.ExecuteTask!.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_new_full_purge_goes_on_from_where_the_one_running_was()
+    {
+        PurgeStep[] plan = [Step("a"), Step("b"), Step("c")];
+        _purge.StartFullPurge(plan, "Move");
+        await WaitUntil(() => _cloudflare.Purges.Count == 1);
+
+        _purge.StartFullPurge(plan, "Move");
+        await AdvanceUntil(() => !_purge.Status.IsRunning);
+
+        Assert.Equal(["a", "b", "c", "a"], _cloudflare.Purges.Select(p => p.Prefix));
+    }
+
     public async ValueTask DisposeAsync() => await _purge.StopAsync(CancellationToken.None);
 
     private static PurgeStep Step(string prefix) => new([prefix], []);
@@ -116,6 +143,8 @@ public sealed class GradualCachePurgeTests : IAsyncDisposable
 
         public string? FailOn { get; set; }
 
+        public Exception Failure { get; set; } = new HttpRequestException("Cloudflare is down");
+
         public IReadOnlyList<(string Prefix, DateTimeOffset At)> Purges
         {
             get { lock (_purges) return _purges.ToArray(); }
@@ -125,7 +154,7 @@ public sealed class GradualCachePurgeTests : IAsyncDisposable
         {
             string[] items = prefixes.ToArray();
             lock (_purges) _purges.AddRange(items.Select(prefix => (prefix, time.GetUtcNow())));
-            return items.Contains(FailOn) ? throw new HttpRequestException("Cloudflare is down") : Task.CompletedTask;
+            return items.Contains(FailOn) ? Task.FromException(Failure) : Task.CompletedTask;
         }
 
         public Task PurgeUrlsAsync(IEnumerable<string> absoluteUrls, CancellationToken ct = default) => Task.CompletedTask;

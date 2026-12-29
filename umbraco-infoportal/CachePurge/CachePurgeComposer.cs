@@ -37,6 +37,7 @@ public class CachePurgeComposer : IComposer
         builder.AddNotificationHandler<ContentPublishingNotification, CachePurgeBeforeRemovalHandler>();
         builder.AddNotificationHandler<ContentUnpublishingNotification, CachePurgeBeforeRemovalHandler>();
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, CachePurgeBeforeRemovalHandler>();
+        builder.AddNotificationHandler<ContentMovingNotification, CachePurgeBeforeRemovalHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, CachePurgeOnPublishHandler>();
         builder.AddNotificationHandler<ContentUnpublishedNotification, CachePurgeOnUnpublishHandler>();
         builder.AddNotificationHandler<ContentTreeChangeNotification, CachePurgeOnUnpublishHandler>();
