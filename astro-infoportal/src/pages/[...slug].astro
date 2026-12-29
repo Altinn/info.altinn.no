@@ -101,7 +101,9 @@ if (pageResult.status === 'rejected') {
 
 const retiredPagePath = isError ? null : retiredPageRedirectPath(umbracoPageData?.contentType, locale);
 if (retiredPagePath) {
-  return Astro.redirect(new URL(retiredPagePath, Astro.url.origin).href, 301);
+  const retiredPageUrl = new URL(retiredPagePath, Astro.url.origin);
+  retiredPageUrl.search = search;
+  return Astro.redirect(retiredPageUrl.href, 301);
 }
 
 // When the request URL doesn't match the page's canonical path for the requested
