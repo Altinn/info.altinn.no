@@ -20,6 +20,7 @@ public class CachePurgeDispatcher
     private static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
 
     private readonly AffectedUrlResolver _resolver;
+    private readonly SharedBlocks _sharedBlocks;
     private readonly EnvironmentResolver _envResolver;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -27,12 +28,14 @@ public class CachePurgeDispatcher
 
     public CachePurgeDispatcher(
         AffectedUrlResolver resolver,
+        SharedBlocks sharedBlocks,
         EnvironmentResolver envResolver,
         IOptionsMonitor<CloudflareOptions> options,
         IServiceScopeFactory scopeFactory,
         ILogger<CachePurgeDispatcher> logger)
     {
         _resolver = resolver;
+        _sharedBlocks = sharedBlocks;
         _envResolver = envResolver;
         _options = options;
         _scopeFactory = scopeFactory;
@@ -46,7 +49,7 @@ public class CachePurgeDispatcher
         bool anyIndexable = false;
         List<int> contentIds = [];
 
-        foreach (IContent content in entities.Where(IsOnSite))
+        foreach (IContent content in entities.Where(IsOnSite).Where(content => !_sharedBlocks.Contains(content.Path)))
         {
             contentIds.Add(content.Id);
             if (ContentTextExtractor.IsIndexable(content.ContentType.Alias)) anyIndexable = true;

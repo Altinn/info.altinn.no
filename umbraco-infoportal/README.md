@@ -151,19 +151,12 @@ for the pages that use it. Pages that are not published can show the old block u
 24 hours. So can the `/nn/` and `/en/` addresses of a page that is not published in those languages: the site shows the
 bokmål version there, but publishing the page purges only the addresses of the languages it is published in.
 
-What publishing, unpublishing or deleting a shared block purges depends on whether the block has an address of its own,
-such as `/eksterne-linker/...`. Only a block published in bokmål has one, since "Delte blokker" is outside the start
-page, which has the addresses for the other languages:
+A change to a shared block therefore purges nothing, whether the block is published, unpublished, sorted, deleted, or
+moved within "Delte blokker". The site shows no page at a block's own address, so nothing goes stale there. Editors who
+unpublish or delete a block also publish the pages that used it, which can otherwise show it for up to 24 hours. Moving
+a block out of "Delte blokker", or into it from elsewhere, still purges the whole site.
 
-| Change                                                              | Purges                  |
-|---------------------------------------------------------------------|-------------------------|
-| Publish a block that is published in bokmål                         | The block's own address |
-| Unpublish another language of a block that is published in bokmål   | The block's own address |
-| Publish a block that is not published in bokmål                     | The whole site          |
-| Unpublish the bokmål version, or all of the block, or delete it     | The whole site          |
-| Move a block, or restore it from the recycle bin                    | The whole site          |
-
-Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing any
+Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing most
 content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice
 at `http://cms.local.altinn.localhost:43450/umbraco`. Nothing is sent to Cloudflare without `ZoneId` and `ApiToken`:
 
