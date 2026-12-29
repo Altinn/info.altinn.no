@@ -46,12 +46,11 @@ public class FullPurgePlanner
         IEnumerable<string> extraUrls = opts.FullPurgeExtraPaths
             .Select(path => ContentUrlResolver.CombineUrl(siteBaseUrl, path));
 
-        // By prefix, as the results are cached per search.
-        IEnumerable<string> searchPrefixes = CachePurgeDispatcher.SearchPaths
-            .Select(path => ToPrefix(ContentUrlResolver.CombineUrl(siteBaseUrl, path)));
-
         return BuildSteps(
-            ReadSiteNodes(cache, siteBaseUrl, rootKeys), opts.FullPurgeMaxPagesPerStep, extraUrls, searchPrefixes);
+            ReadSiteNodes(cache, siteBaseUrl, rootKeys),
+            opts.FullPurgeMaxPagesPerStep,
+            extraUrls,
+            CachePurgeDispatcher.SearchPrefixes(siteBaseUrl));
     }
 
     // The page and those below it, as they are published now.

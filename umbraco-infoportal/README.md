@@ -126,7 +126,7 @@ A page whose section is split over several steps, such as the start page, is pur
 a query string, such as `/?utm_source=x`, expire within 24 hours.
 
 To see the purge requests locally without Cloudflare, run `tools/MockCloudflare` and set `Cloudflare:ApiHost` to
-`localhost:5099`, with any `ZoneId` and `ApiToken`.
+`localhost:5099`, with any `ZoneId` and `ApiToken`, and the site address that "Shared blocks and the cache" describes.
 
 ## Editor guides
 

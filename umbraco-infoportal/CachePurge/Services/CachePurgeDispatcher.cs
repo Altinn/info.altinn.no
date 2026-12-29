@@ -19,7 +19,7 @@ public enum CachePurgeReason
 
 public class CachePurgeDispatcher
 {
-    public static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
+    private static readonly string[] SearchPaths = ["/sok/", "/nn/sok/", "/en/search/"];
 
     private readonly AffectedUrlResolver _resolver;
     private readonly FullPurgePlanner _planner;
@@ -166,13 +166,12 @@ public class CachePurgeDispatcher
     private string[] BuildSearchPrefixes()
     {
         string siteBaseUrl = _envResolver.ResolveForCurrentEnvironment(_options.CurrentValue.SiteBaseUrls);
-        if (string.IsNullOrWhiteSpace(siteBaseUrl) || !Uri.TryCreate(siteBaseUrl, UriKind.Absolute, out Uri? uri))
-            return [];
-
-        // Host + path, no scheme — Cloudflare prefix format. Matches the per-env host the
-        // URL purge already targets, so only the configured env host is purged.
-        return SearchPaths.Select(p => $"{uri.Authority}{p}").ToArray();
+        return Uri.TryCreate(siteBaseUrl, UriKind.Absolute, out _) ? SearchPrefixes(siteBaseUrl) : [];
     }
+
+    // By prefix, as the results are cached per search.
+    public static string[] SearchPrefixes(string siteBaseUrl) =>
+        SearchPaths.Select(path => FullPurgePlanner.ToPrefix(ContentUrlResolver.CombineUrl(siteBaseUrl, path))).ToArray();
 
     private void SchedulePurge(string[] urls, string[] prefixes, int[] contentIds, CachePurgeReason reason)
     {
