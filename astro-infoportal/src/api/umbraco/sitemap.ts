@@ -50,7 +50,6 @@ const SITEMAP_CONTENT_TYPES = [
   "helpStartPage",
   "helpLandingPage",
   "helpDrilldownPage",
-  "contactFormPage",
 ] as const;
 
 const SITEMAP_LOCALES: SitemapLocale[] = ["nb", "nn", "en"];

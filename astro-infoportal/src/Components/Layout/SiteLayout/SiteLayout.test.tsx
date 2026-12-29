@@ -95,3 +95,12 @@ describe("SiteLayout language tagging", () => {
     expect(root.querySelectorAll("[lang]")).toHaveLength(0);
   });
 });
+
+describe("SiteLayout with a page component that does not exist", () => {
+  it("renders the layout without the page instead of failing", () => {
+    const root = renderLayout({ child: { componentName: "RemovedPage" } });
+
+    expect(root.querySelector("a")).not.toBeNull();
+    expect(root.textContent).not.toContain(CONTENT);
+  });
+});
