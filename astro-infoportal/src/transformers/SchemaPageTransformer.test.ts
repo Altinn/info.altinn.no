@@ -49,13 +49,13 @@ const stubFetch = () =>
     return json({ items: [], total: 0 });
   });
 
-const transform = (path: string) =>
+const transform = (path: string, properties = {}) =>
   new SchemaPageTransformer().Transform(
     {
       id: "schema-1",
       name: "Serveringsbevilling",
       route: { path },
-      properties: {},
+      properties,
     },
     { locale: "nb", contentLocale: "nb" },
   );
@@ -83,5 +83,39 @@ describe("SchemaPageTransformer municipality search", () => {
 
     expect(result.municipalityItems).toBeUndefined();
     expect(result.areThereMunicipalities).toBe(false);
+  });
+});
+
+describe("SchemaPageTransformer deadline, processing time and fee", () => {
+  beforeEach(() => vi.stubGlobal("fetch", stubFetch()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const richText = (html: string) => ({
+    items: [{ componentName: "RichText", html }],
+  });
+
+  it("leaves out the ones without visible content", async () => {
+    const result = await transform(PLAIN_SCHEMA_PATH, {
+      deadlineRichText: richText("<p></p>"),
+      processTimeRichText: { items: [] },
+      feeRichText: null,
+    });
+
+    expect(result.deadline).toBeUndefined();
+    expect(result.processTime).toBeUndefined();
+    expect(result.fee).toBeUndefined();
+  });
+
+  it("keeps the ones with content", async () => {
+    const properties = {
+      deadlineRichText: richText("<p>31. mai</p>"),
+      processTimeRichText: richText("<p>4 uker</p>"),
+      feeRichText: richText("<p>Gratis</p>"),
+    };
+    const result = await transform(PLAIN_SCHEMA_PATH, properties);
+
+    expect(result.deadline).toEqual(properties.deadlineRichText);
+    expect(result.processTime).toEqual(properties.processTimeRichText);
+    expect(result.fee).toEqual(properties.feeRichText);
   });
 });

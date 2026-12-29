@@ -22,8 +22,11 @@ public class CachePurgeComposer : IComposer
             .AddStandardResilienceHandler();
 
         builder.Services.AddSingleton<IContentChangeTracker, ContentChangeTracker>();
+        builder.Services.AddSingleton<PendingUnpublishes>();
         builder.Services.AddScoped<ContentUrlResolver>();
+        builder.Services.AddScoped<SharedBlocks>();
         builder.Services.AddScoped<AffectedUrlResolver>();
+        builder.Services.AddScoped<RemovedUrls>();
         builder.Services.AddScoped<CachePurgeDispatcher>();
         builder.Services.AddScoped<FullPurgePlanner>();
         builder.Services.TryAddSingleton(TimeProvider.System);
@@ -31,8 +34,12 @@ public class CachePurgeComposer : IComposer
         builder.Services.AddHostedService(sp => sp.GetRequiredService<GradualCachePurge>());
 
         builder.AddNotificationHandler<ContentSavedNotification, CachePurgeOnSavedHandler>();
+        builder.AddNotificationHandler<ContentPublishingNotification, CachePurgeBeforeRemovalHandler>();
+        builder.AddNotificationHandler<ContentUnpublishingNotification, CachePurgeBeforeRemovalHandler>();
+        builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, CachePurgeBeforeRemovalHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, CachePurgeOnPublishHandler>();
         builder.AddNotificationHandler<ContentUnpublishedNotification, CachePurgeOnUnpublishHandler>();
+        builder.AddNotificationHandler<ContentTreeChangeNotification, CachePurgeOnUnpublishHandler>();
         builder.AddNotificationHandler<ContentMovedToRecycleBinNotification, CachePurgeOnTrashHandler>();
         builder.AddNotificationHandler<ContentMovedNotification, CachePurgeOnMoveHandler>();
         builder.AddNotificationHandler<ContentSortedNotification, CachePurgeOnSortHandler>();

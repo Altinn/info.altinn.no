@@ -16,7 +16,9 @@ public class CloudflareOptions
 
     public int MaxUrlsPerRequest { get; set; } = 30;
     public int TimeoutSeconds { get; set; } = 5;
-    public int AffectedUrlThreshold { get; set; } = 50;
+
+    // A page has up to three addresses, one per language, so this is about 50 pages.
+    public int AffectedUrlThreshold { get; set; } = 150;
 
     // A purge of the whole site goes section by section, so the pages are not all rebuilt against Umbraco at once.
     public int FullPurgeStepIntervalSeconds { get; set; } = 30;

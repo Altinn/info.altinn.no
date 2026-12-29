@@ -49,13 +49,6 @@ public class AffectedUrlResolverRulesTests
         }
     }
 
-    // The banner renders on every page, and nothing else purges those pages when it changes.
-    [Fact]
-    public void A_banner_change_on_the_start_page_purges_the_whole_site()
-    {
-        Assert.Contains("banner", AffectedUrlResolver.Rules["startPage"].ForcePurgeEverythingOnDirtyProperties);
-    }
-
     [Theory]
     [InlineData("subsidyPage", "purposes")]
     [InlineData("subsidyPage", "industries")]
@@ -75,6 +68,17 @@ public class AffectedUrlResolverRulesTests
     public void Counties_and_municipalities_purge_the_schema_page_with_the_search(string alias)
     {
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
+    }
+
+    // Editors publish the pages that use a shared block when they change it. The README says more, under "Shared blocks
+    // and the cache".
+    [Fact]
+    public void Blocks_have_no_rules()
+    {
+        string[] blocks = ContentTypes.Value.Where(type => type.Value.Folder == "Blokktyper").Select(type => type.Key).ToArray();
+
+        Assert.Contains("urlBlock", blocks);
+        Assert.Empty(blocks.Where(AffectedUrlResolver.Rules.ContainsKey));
     }
 
     private static HashSet<string> PropertiesOf(string alias)
@@ -110,7 +114,8 @@ public class AffectedUrlResolverRulesTests
             string alias = (string)root.Attribute("Alias")!;
             string[] compositions = root.Descendants("Composition").Select(c => c.Value).ToArray();
             string[] properties = root.Descendants("GenericProperty").Select(p => (string)p.Element("Alias")!).ToArray();
-            types[alias] = new ContentTypeDefinition(compositions, properties);
+            string folder = (string?)root.Element("Info")?.Element("Folder") ?? "";
+            types[alias] = new ContentTypeDefinition(compositions, properties, folder);
         }
 
         return types;
@@ -130,5 +135,5 @@ public class AffectedUrlResolverRulesTests
         throw new DirectoryNotFoundException("umbraco-infoportal/uSync/v18/ContentTypes not found above " + AppContext.BaseDirectory);
     }
 
-    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties);
+    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties, string Folder);
 }

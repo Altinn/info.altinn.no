@@ -1,0 +1,129 @@
+using Microsoft.Extensions.Options;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Services;
+using Infoportal.Cms.CachePurge.Models;
+
+namespace Infoportal.Cms.CachePurge.Services;
+
+/// <summary>
+/// The addresses that go away when a page is deleted or unpublished, for the page and those below it, and those of the
+/// pages that list it. They can only be looked up before the change: a deleted page has no parent either. Umbraco hands
+/// the state of the notification before the change to the one after.
+/// </summary>
+public class RemovedUrls
+{
+    private const string StateKey = "Infoportal.CachePurge.RemovedUrls";
+
+    private readonly ContentUrlResolver _urlResolver;
+    private readonly AffectedUrlResolver _affectedUrlResolver;
+    private readonly IContentService _contentService;
+    private readonly SharedBlocks _sharedBlocks;
+    private readonly IOptionsMonitor<CloudflareOptions> _options;
+    private readonly ILogger<RemovedUrls> _logger;
+
+    public RemovedUrls(
+        ContentUrlResolver urlResolver,
+        AffectedUrlResolver affectedUrlResolver,
+        IContentService contentService,
+        SharedBlocks sharedBlocks,
+        IOptionsMonitor<CloudflareOptions> options,
+        ILogger<RemovedUrls> logger)
+    {
+        _urlResolver = urlResolver;
+        _affectedUrlResolver = affectedUrlResolver;
+        _contentService = contentService;
+        _sharedBlocks = sharedBlocks;
+        _options = options;
+        _logger = logger;
+    }
+
+    public static RemovedAddresses From(IStatefulNotification notification) =>
+        notification.State.TryGetValue(StateKey, out object? state) && state is RemovedAddresses remembered ? remembered : new();
+
+    public void Remember(IStatefulNotification notification, IEnumerable<IContent> contents, CachePurgeReason reason)
+    {
+        foreach (IContent content in contents) TryRemember(notification, content, live => live, reason);
+    }
+
+    public void RememberUnpublishedCultures(IStatefulNotification notification, IEnumerable<IContent> contents)
+    {
+        foreach (IContent content in contents.Where(content => content.ContentType.VariesByCulture()))
+        {
+            TryRemember(
+                notification,
+                content,
+                live => live.Except(content.PublishedCultures, StringComparer.OrdinalIgnoreCase),
+                CachePurgeReason.Unpublish);
+        }
+    }
+
+    // A failure here must not stop the editor's change.
+    private void TryRemember(
+        IStatefulNotification notification,
+        IContent content,
+        Func<IReadOnlyCollection<string>, IEnumerable<string>> removedCultures,
+        CachePurgeReason reason)
+    {
+        try
+        {
+            if (!CachePurgeDispatcher.IsOnSite(content) || _sharedBlocks.Contains(content.Path)) return;
+
+            string[] removed = removedCultures(_urlResolver.GetLiveCultures(content)).ToArray();
+            if (removed.Length == 0) return;
+
+            if (!notification.State.TryGetValue(StateKey, out object? state) || state is not RemovedAddresses addresses)
+            {
+                notification.State[StateKey] = addresses = new RemovedAddresses();
+            }
+
+            Collect(content, removed, reason, addresses);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to look up the addresses that go away with content {ContentId}", content.Id);
+        }
+    }
+
+    // Runs while the editor waits. Looking up every page in the largest section takes up to a minute, so above the
+    // threshold the rest of the section is purged by prefix, and pages elsewhere that list those pages expire.
+    private void Collect(IContent content, string[] removedCultures, CachePurgeReason reason, RemovedAddresses addresses)
+    {
+        const int PageSize = 200;
+        int threshold = _options.CurrentValue.AffectedUrlThreshold;
+
+        AddAffected(content, reason, addresses.Urls);
+
+        long total = 1;
+        for (long page = 0; page * PageSize < total; page++)
+        {
+            IEnumerable<IContent> descendants = _contentService.GetPagedDescendants(content.Id, page, PageSize, out total);
+            foreach (IContent descendant in descendants.Where(descendant => LosesAddress(descendant, removedCultures)))
+            {
+                if (addresses.Urls.Count > threshold)
+                {
+                    addresses.Prefixes.UnionWith(
+                        _urlResolver.GetSectionUrls(content, removedCultures).Select(FullPurgePlanner.ToPrefix));
+                    return;
+                }
+
+                AddAffected(descendant, reason, addresses.Urls);
+            }
+        }
+    }
+
+    // All the addresses of the page, as its language menu links to the one that goes away, and those of the pages that
+    // list it.
+    private void AddAffected(IContent content, CachePurgeReason reason, HashSet<string> urls)
+    {
+        urls.UnionWith(_urlResolver.GetLiveUrls(content));
+        urls.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
+    }
+
+    // Below an invariant page, which has no culture to remove, every address goes away.
+    private bool LosesAddress(IContent descendant, string[] removedCultures) =>
+        removedCultures.Contains(string.Empty)
+        || descendant.PublishedCultures
+            .Intersect(removedCultures, StringComparer.OrdinalIgnoreCase)
+            .Any(culture => !string.IsNullOrEmpty(_urlResolver.GetContentUrl(descendant, culture)));
+}

@@ -76,6 +76,23 @@ export function walkAndTransformRichText(
   }
 }
 
+/**
+ * Whether a rich text value shows anything on the page. An editor that has been
+ * emptied still saves markup such as `<p></p>`. Parses HTML, so server-side only.
+ */
+export function hasVisibleRichText(richText: unknown): boolean {
+  if (typeof richText !== "object" || richText === null) return false;
+  if (!("items" in richText) || !Array.isArray(richText.items)) return false;
+  return richText.items.some(isVisibleItem);
+}
+
+function isVisibleItem(item: any): boolean {
+  // A block whose content is gone arrives without a component name.
+  if (!item?.componentName) return false;
+  if (item.componentName !== "RichText") return true;
+  return !elementIsEmpty(parse(item.html ?? ""));
+}
+
 function isRichTextItem(
   value: unknown,
 ): value is { componentName: string; html: string } {
@@ -165,16 +182,16 @@ function rewriteTables(root: HTMLElement, tableLabel?: string): void {
   }
 }
 
-// A <th> with no text/media is an empty table header (WCAG violation, issue
-// #530). It's not a real header, so downgrade it to a <td>.
-function cellIsEmpty(cell: HTMLElement): boolean {
-  if (cell.querySelector("img, svg, picture, video, iframe")) return false;
-  return !(cell.textContent ?? "").trim();
+function elementIsEmpty(element: HTMLElement): boolean {
+  if (element.querySelector("img, svg, picture, video, iframe")) return false;
+  return !(element.textContent ?? "").trim();
 }
 
+// A <th> with no text/media is an empty table header (WCAG violation, issue
+// #530). It's not a real header, so downgrade it to a <td>.
 function downgradeEmptyHeaders(table: HTMLElement): void {
   for (const th of table.querySelectorAll("th")) {
-    if (!cellIsEmpty(th)) continue;
+    if (!elementIsEmpty(th)) continue;
     const attrString = Object.entries(th.attributes)
       .filter(([k]) => k.toLowerCase() !== "scope")
       .map(([k, v]) => `${k}="${escapeAttr(v)}"`)
@@ -205,7 +222,7 @@ function promoteFirstRowToHeader(table: HTMLElement): void {
   for (const td of cells) {
     // Leave blank corner/spacer cells as <td>; an empty <th> is a WCAG
     // violation (issue #530) and a blank cell isn't a real column header.
-    if (cellIsEmpty(td)) continue;
+    if (elementIsEmpty(td)) continue;
     const attrs = td.attributes;
     const inner = td.innerHTML;
     const hasScope = Object.keys(attrs).some(

@@ -23,6 +23,7 @@ public class CachePurgeDispatcher
     private readonly AffectedUrlResolver _resolver;
     private readonly FullPurgePlanner _planner;
     private readonly GradualCachePurge _gradualPurge;
+    private readonly SharedBlocks _sharedBlocks;
     private readonly EnvironmentResolver _envResolver;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -32,6 +33,7 @@ public class CachePurgeDispatcher
         AffectedUrlResolver resolver,
         FullPurgePlanner planner,
         GradualCachePurge gradualPurge,
+        SharedBlocks sharedBlocks,
         EnvironmentResolver envResolver,
         IOptionsMonitor<CloudflareOptions> options,
         IServiceScopeFactory scopeFactory,
@@ -40,20 +42,22 @@ public class CachePurgeDispatcher
         _resolver = resolver;
         _planner = planner;
         _gradualPurge = gradualPurge;
+        _sharedBlocks = sharedBlocks;
         _envResolver = envResolver;
         _options = options;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
-    public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason)
+    /// <param name="removed">Addresses that the change took away, which can't be looked up afterwards.</param>
+    public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason, RemovedAddresses? removed = null)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);
         bool forcePurgeEverything = false;
         bool anyIndexable = false;
         List<int> contentIds = [];
 
-        foreach (IContent content in entities.Where(IsOnSite))
+        foreach (IContent content in entities.Where(IsOnSite).Where(content => !_sharedBlocks.Contains(content.Path)))
         {
             contentIds.Add(content.Id);
             if (ContentTextExtractor.IsIndexable(content.ContentType.Alias)) anyIndexable = true;
@@ -83,9 +87,12 @@ public class CachePurgeDispatcher
             urls.Clear();
         }
 
-        if (urls.Count == 0 && searchPrefixes.Length == 0) return;
+        // Never queued: a purge of the whole site replaces the queue, and does not know pages that are gone.
+        urls.UnionWith(removed?.Urls ?? []);
+        string[] prefixes = [.. removed?.Prefixes ?? [], .. searchPrefixes];
+        if (urls.Count == 0 && prefixes.Length == 0) return;
 
-        SchedulePurge(urls.ToArray(), searchPrefixes, contentIds.ToArray(), reason);
+        SchedulePurge(urls.ToArray(), prefixes, contentIds.ToArray(), reason);
     }
 
     // Editor guides are read in the backoffice only. Without this they have no URL and no rule, which escalates to
@@ -132,7 +139,7 @@ public class CachePurgeDispatcher
         return SearchPaths.Select(p => $"{uri.Authority}{p}").ToArray();
     }
 
-    private void SchedulePurge(string[] urls, string[] searchPrefixes, int[] contentIds, CachePurgeReason reason)
+    private void SchedulePurge(string[] urls, string[] prefixes, int[] contentIds, CachePurgeReason reason)
     {
         _ = Task.Run(async () =>
         {
@@ -148,10 +155,10 @@ public class CachePurgeDispatcher
                     logger.LogInformation("Cache purge ({Reason}): purging {Count} URLs", reason, urls.Length);
                     await purge.PurgeUrlsAsync(urls);
                 }
-                if (searchPrefixes.Length > 0)
+                if (prefixes.Length > 0)
                 {
-                    logger.LogInformation("Cache purge ({Reason}): purging {Count} search prefixes", reason, searchPrefixes.Length);
-                    await purge.PurgePrefixesAsync(searchPrefixes);
+                    logger.LogInformation("Cache purge ({Reason}): purging {Count} prefixes", reason, prefixes.Length);
+                    await purge.PurgePrefixesAsync(prefixes);
                 }
             }
             catch (Exception ex)

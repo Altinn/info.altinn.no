@@ -7,7 +7,6 @@ import { contactPagePaths } from "@constants/contactPages";
 import { getSiteLinks } from "@constants/siteLinks";
 import { t, type Locale } from "@i18n/index";
 import { resolveEnvironment } from "@api/altinn/environments";
-import { fetchUmbracoStartPage } from "@api/umbraco/client";
 import type { ContactPageVariant } from "./ContactPage.types";
 
 interface Props {
@@ -17,7 +16,6 @@ interface Props {
 
 const { language: locale, variant } = Astro.props;
 
-const startPageData = await fetchUmbracoStartPage(locale);
 const isBusiness = variant === "business";
 const contactFormBlock = (await getContactFormBlocks(locale)).find(
   (block) => block.startCompanyFormat === isBusiness,
@@ -101,7 +99,6 @@ const globalData = getGlobalData(
   t("search.pageUrl", locale),
   altinnEndpoints,
   cultures,
-  startPageData,
   "helpStartPage",
   currentPath,
 );

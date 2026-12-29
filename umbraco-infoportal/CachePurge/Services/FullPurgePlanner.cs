@@ -32,7 +32,7 @@ public class FullPurgePlanner
 
     // Reads the tree from the navigation structure and the published cache, which are in memory, as it runs in a
     // publish. Runs where ContentUrlResolver can, in a request or a notification handler, not on a background thread.
-    public IReadOnlyList<PurgeStep> PlanFullPurge()
+    public virtual IReadOnlyList<PurgeStep> PlanFullPurge()
     {
         string siteBaseUrl = _urlResolver.GetSiteBaseUrl();
         if (string.IsNullOrWhiteSpace(siteBaseUrl)) return [];

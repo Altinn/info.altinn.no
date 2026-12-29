@@ -2,6 +2,7 @@ import { type Locale, t } from "@i18n/index";
 import en from "@i18n/locales/en.json";
 import nn from "@i18n/locales/nn.json";
 import { describe, expect, it } from "vitest";
+import { buildBanner } from "./banner";
 import { buildMissingTranslationText, getGlobalData } from "./globalData";
 import { getSiteLinks } from "./siteLinks";
 
@@ -17,18 +18,6 @@ describe("consent footer link", () => {
       text: t("footer.cookieConsent", locale),
       url: "#informasjonskapsler",
     });
-  });
-
-  it("ignores editor-supplied text from Umbraco", () => {
-    const startPage = {
-      properties: {
-        consentBanner: [{ properties: { footerLinkText: "Redaktørtekst" } }],
-      },
-    };
-    const vm = getGlobalData("nb", "/sok/", undefined, {}, startPage);
-    expect(vm.footerViewModel.cookieConsent.text).toBe(
-      t("footer.cookieConsent", "nb"),
-    );
   });
 });
 
@@ -93,33 +82,22 @@ describe("header and footer links", () => {
     },
   );
 
-  it("ignores the links and address on the Umbraco start page", () => {
-    const startPage = {
-      properties: {
-        helpPage: [{ route: { path: "/redaktor-hjelp/" } }],
-        address1: "Redaktøradresse",
-      },
-    };
-    const { headerViewModel, footerViewModel } = getGlobalData(
-      "nb",
-      "/sok/",
-      undefined,
-      {},
-      startPage,
-    );
-    expect(headerViewModel.helpPage.url).toBe("/hjelp/");
-    expect(footerViewModel.address1).toBe(t("footer.address1", "nb"));
-  });
-
   it("points the footer search on help pages at the help page of the locale", () => {
     const vm = getGlobalData(
       "en",
       "/en/search/",
       undefined,
       {},
-      undefined,
       "helpQuestionPage",
     );
     expect(vm.footerViewModel.searchUrlBody).toBe("/en/help/");
+  });
+});
+
+describe("banner", () => {
+  it.each(LOCALES)("comes from the code in %s", (locale) => {
+    expect(getGlobalData(locale).headerViewModel.banner).toEqual(
+      buildBanner(locale),
+    );
   });
 });
