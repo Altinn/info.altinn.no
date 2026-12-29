@@ -30,7 +30,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `Hosting/`             | Key Vault, Kestrel, reverse proxy headers and BackOfficeHost override         |
 | `Telemetry/`           | OpenTelemetry tracing                                                        |
 | `MediaStorage/`        | Media files and image cache in Azure Blob Storage                            |
-| `Authentication/`      | Microsoft Entra ID login to the backoffice                                   |
+| `Authentication/`      | Microsoft Entra ID login to the backoffice, service owner user groups, alert on new administrators |
 | `Search/`              | Elasticsearch indexing on publish, full reindex, search queries              |
 | `CachePurge/`          | Purges Cloudflare cache for affected URLs when content changes               |
 | `PropertyConversions/` | Turns stored property values (rich text, block lists) into the JSON Astro gets |
@@ -45,7 +45,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `MetaImport/`          | Import of form metadata                                                      |
 | `OperationalMessages/` | Backoffice dashboard "Ny driftsmelding": creates, publishes and puts a driftsmelding on the start page |
 | `EditorGuides/`        | Guides for editors, written in Umbraco and read on the dashboard "Veiledninger" and from the help menu (?) |
-| `AlphabeticalSorting/` | Nightly job that keeps the children of the nodes `SortingRules` matches, such as the folders of "Delte blokker" and the form catalogue, in alphabetical order |
+| `AlphabeticalSorting/` | Nightly job that keeps the children of the nodes `SortingRules` matches, such as the folders of "Delte blokker" and the form catalogue, in alphabetical order. Administrators can also run it from the dashboard "Alphabetical Sorting" under Settings, even when `AlphabeticalSorting:Enabled` turns the nightly run off |
 
 Inside an area, classes are sorted by **what kind of class** they are:
 
@@ -109,6 +109,25 @@ The reindex builds new versioned indices (`infoportal-<guid>-nb` etc.) while sea
 
 Visible under the "Search" group in `/umbraco/swagger`. To call from Postman, copy the `Authorization: Bearer ...` header from a logged-in backoffice session (DevTools → Network → any management API request).
 
+## Cache purge
+
+On publish, unpublish, move, sort and trash, `CachePurge/` purges the pages the change affects from the Cloudflare
+cache, under this environment's host only, as the zone is shared between the environments. When a change affects more
+than `Cloudflare:AffectedUrlThreshold` addresses, it purges them a batch at a time.
+
+A move, which can break links on any page, and a published page without an address or a rule purge the whole site section
+by section: a step of at most `Cloudflare:FullPurgeMaxPagesPerStep` pages every `Cloudflare:FullPurgeStepIntervalSeconds`
+seconds, so Umbraco does not have to rebuild every page at once. The pages that changed are purged right away. Admins
+start the same purge from **Settings → Cache Purge** in the backoffice, for instance after a deploy that changes every
+page, such as a new banner. The steps are kept in memory, so a restart drops what is left, and those pages expire from
+the cache within 24 hours instead.
+
+A page whose section is split over several steps, such as the start page, is purged by its exact address. Its copies with
+a query string, such as `/?utm_source=x`, expire within 24 hours.
+
+To see the purge requests locally without Cloudflare, run `tools/MockCloudflare` and set `Cloudflare:ApiHost` to
+`localhost:5099`, with any `ZoneId` and `ApiToken`, and the site address that "Shared blocks and the cache" describes.
+
 ## Editor guides
 
 Guides and routine descriptions for editors are content in Umbraco, under a root node of the document type
@@ -141,3 +160,41 @@ A guide can show a table of contents, with the toggle "Vis innholdsfortegnelse".
 guide's H2 and H3 headings, with each H3 under the H2 before it, and gives the headings ids from their text. As the
 guide is in a shadow root and Umbraco's router handles every link click that reaches the window, the reader follows
 the table of contents' links itself.
+
+## Removed pages and the cache
+
+When a page is deleted or unpublished, `CachePurge/` purges its addresses, those of the pages below it, and the pages
+that the rules in `AffectedUrlResolver` say list them. The addresses are looked up before the change (`RemovedUrls`),
+since a removed page has none.
+
+What can't be looked up is left to expire within 24 hours, and never purges the whole site. This is a deliberate choice.
+It applies to pages that link to a page of a type without a rule, to the pages below one that is deleted for good
+without the recycle bin, such as with its document type, and to a lookup that fails, which is logged.
+
+A section with more than `Cloudflare:AffectedUrlThreshold` addresses is purged by the prefixes of its addresses, as
+looking up every page would keep the editor waiting. Pages elsewhere that list a page in it may then expire instead.
+
+## Shared blocks and the cache
+
+Pages show the content of the blocks under "Delte blokker" that are picked on them. When editors change such a block,
+they also publish the pages that use it, which purges those pages from the Cloudflare cache, also when the page itself
+has no changes. This is a deliberate choice, so `CachePurge/` has no rules for blocks, and a change to one does not look
+for the pages that use it. Pages that are not published can show the old block until they expire from the cache, within
+24 hours. Publishing a page also purges its `/nn/` and `/en/` addresses when it has no version of its own there,
+since the site shows the bokmål version at them.
+
+A change to a shared block therefore purges nothing, whether the block is published, unpublished, sorted, deleted, or
+moved within "Delte blokker". The site shows no page at a block's own address, so nothing goes stale there. Editors who
+unpublish or delete a block also publish the pages that used it, which can otherwise show it for up to 24 hours. Moving
+a block out of "Delte blokker", or into it from elsewhere, still purges the whole site.
+
+Don't judge what a change purges from a local run without a site address. No content has a URL then, so nothing is
+purged, where an environment with a site address purges the page or the whole site. Set these to give local content
+URLs, and open the backoffice at `http://cms.local.altinn.localhost:43450/umbraco`. Nothing is sent to Cloudflare
+without `ZoneId` and `ApiToken`:
+
+```
+Umbraco__CMS__Global__UseHttps=false
+Umbraco__CMS__Security__BackOfficeHost=http://cms.local.altinn.localhost:43450
+Cloudflare__SiteBaseUrls__local=https://local.example
+```

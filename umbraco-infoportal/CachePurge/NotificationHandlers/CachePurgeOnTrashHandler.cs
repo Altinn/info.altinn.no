@@ -15,6 +15,9 @@ public class CachePurgeOnTrashHandler : INotificationHandler<ContentMovedToRecyc
 
     public void Handle(ContentMovedToRecycleBinNotification notification)
     {
-        _dispatcher.Dispatch(notification.MoveInfoCollection.Select(m => m.Entity), CachePurgeReason.Trash);
+        _dispatcher.Dispatch(
+            notification.MoveInfoCollection.Select(m => m.Entity),
+            CachePurgeReason.Trash,
+            RemovedUrls.From(notification));
     }
 }

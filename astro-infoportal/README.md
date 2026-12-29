@@ -93,7 +93,9 @@ If you are not logged in to Cloudflare, Wrangler asks you to log in (`pnpm wrang
 
 ### Cache after a deploy
 
-The deploy does not purge any cache. `cache-infoportal` keeps pages in Cloudflare's edge cache for up to 24 hours (`s-maxage`), so pages that are already cached keep showing the previous version until they expire or Umbraco purges them on publish. Pages that are not cached show the new version right away. Do not use purge everything: every page would then be rebuilt against Umbraco at the same time.
+The deploy does not purge any cache. `cache-infoportal` keeps pages in Cloudflare's edge cache for up to 24 hours (`s-maxage`), so pages that are already cached keep showing the previous version until they expire or Umbraco purges them on publish. Pages that are not cached show the new version right away.
+
+When a deploy changes every page, purge the site from **Settings → Cache Purge** in the Umbraco backoffice of that environment. It purges one section at a time, so Umbraco does not have to rebuild every page at once. Do not use purge everything in Cloudflare: every page would then be rebuilt against Umbraco at the same time, in every environment, as they share the zone.
 
 To check that the new version is running, request a page with a cache buster and look for something you know is new:
 
@@ -111,10 +113,11 @@ also from the snapshot in fallback mode. Otherwise Astro passes the post on to U
 The support address comes from the `supportEmail` of the `contactFormBlock` in Umbraco. When Astro renders the page, it
 encrypts the address into a token in the page (`src/Services/ContactForm/recipientToken.ts`), and the endpoint sends
 only to the address in a valid token. So no one can use the endpoint to send to an address of their own, and the address
-is not shown in the page. Umbraco purges the contact pages when a `contactFormPage` or `contactFormBlock` is published,
-so a changed address reaches the page. While Umbraco can't be reached, a render uses the contact forms the isolate last
-read, so the page still shows the form. With the flag on, a page that gets no contact form from Umbraco fails rather
-than be cached with a form that can't send.
+is not shown in the page. Umbraco purges the contact pages when the `contactFormPage` is published. As with other shared
+blocks, editors who change a `contactFormBlock` also publish that page, so the changed address reaches the contact
+pages; otherwise it does within the 24 hours a page can stay in the edge cache. While Umbraco can't be reached, a render
+uses the contact forms the isolate last read, so the page still shows the form. With the flag on, a page that gets no
+contact form from Umbraco fails rather than be cached with a form that can't send.
 
 A token also carries when it was made, and the endpoint sends only within a week of that (`TOKEN_MAX_AGE_MS` in
 `src/pages/api/contactform/send.ts`). So after an editor changes a support address, a page saved or cached with the old

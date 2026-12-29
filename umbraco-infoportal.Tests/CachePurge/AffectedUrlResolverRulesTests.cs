@@ -71,12 +71,10 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal("schemaPage", AffectedUrlResolver.Rules[alias].IncludeNearestAncestorOfType);
     }
 
-    [Theory]
-    [InlineData("contactFormPage")]
-    [InlineData("contactFormBlock")]
-    public void Changes_to_a_support_address_purge_the_contact_form_pages(string alias)
+    [Fact]
+    public void Publishing_the_contact_form_page_purges_the_contact_form_pages()
     {
-        ContentTypeRule rule = AffectedUrlResolver.Rules[alias];
+        ContentTypeRule rule = AffectedUrlResolver.Rules["contactFormPage"];
 
         Assert.Equal(AffectedUrlResolver.ContactFormUrls, rule.StaticUrls);
         Assert.Empty(rule.CrossPagePurgeOnDirtyProperties);
@@ -88,6 +86,17 @@ public class AffectedUrlResolverRulesTests
         Assert.Equal(
             AstroContactPagePaths().Order(StringComparer.Ordinal),
             AffectedUrlResolver.ContactFormUrls.Order(StringComparer.Ordinal));
+    }
+
+    // Editors publish the pages that use a shared block when they change it. The README says more, under "Shared blocks
+    // and the cache".
+    [Fact]
+    public void Blocks_have_no_rules()
+    {
+        string[] blocks = ContentTypes.Value.Where(type => type.Value.Folder == "Blokktyper").Select(type => type.Key).ToArray();
+
+        Assert.Contains("urlBlock", blocks);
+        Assert.Empty(blocks.Where(AffectedUrlResolver.Rules.ContainsKey));
     }
 
     private static HashSet<string> PropertiesOf(string alias)
@@ -123,7 +132,8 @@ public class AffectedUrlResolverRulesTests
             string alias = (string)root.Attribute("Alias")!;
             string[] compositions = root.Descendants("Composition").Select(c => c.Value).ToArray();
             string[] properties = root.Descendants("GenericProperty").Select(p => (string)p.Element("Alias")!).ToArray();
-            types[alias] = new ContentTypeDefinition(compositions, properties);
+            string folder = (string?)root.Element("Info")?.Element("Folder") ?? "";
+            types[alias] = new ContentTypeDefinition(compositions, properties, folder);
         }
 
         return types;
@@ -155,5 +165,5 @@ public class AffectedUrlResolverRulesTests
         throw new FileNotFoundException(relativePath + " not found above " + AppContext.BaseDirectory);
     }
 
-    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties);
+    private sealed record ContentTypeDefinition(string[] Compositions, string[] Properties, string Folder);
 }
