@@ -11,6 +11,7 @@ using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Services.Changes;
 using Umbraco.Cms.Core.Strings;
 
 namespace Infoportal.Cms.Tests.CachePurge;
@@ -33,6 +34,7 @@ public class RemovedPagesPurgeTests
 
     private readonly FakeCloudflare _cloudflare = new();
     private readonly LiveSite _site;
+    private readonly Tree _tree;
     private readonly CachePurgeDispatcher _dispatcher;
     private readonly SharedBlocks _sharedBlocks = SharedBlocksTests.Create("-1,1158");
     private readonly CachePurgeBeforeRemovalHandler _before;
@@ -51,12 +53,13 @@ public class RemovedPagesPurgeTests
             .Build());
         _site = new LiveSite(options, environment);
         IContentService contentService = DispatchProxy.Create<IContentService, Tree>();
-        ((Tree)(object)contentService).Parent = Page(ParentId, "-1,1100", "nb", "nn", "en");
-        ((Tree)(object)contentService).List = Page(ListId, "-1,1200", "nb", "nn", "en");
+        _tree = (Tree)(object)contentService;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "nb", "nn", "en");
+        _tree.Pages[ListId] = Page(ListId, "-1,1200", "nb", "nn", "en");
         Content pageBelow = Page(2, "-1,1100,1,2", "nb", "nn");
         // A parent is the simplest way to be listed.
         pageBelow.ParentId = ListId;
-        ((Tree)(object)contentService).PageBelow = pageBelow;
+        _tree.Below[_page.Id] = [pageBelow];
         _page.ParentId = ParentId;
         var resolver = new AffectedUrlResolver(
             _site, contentService, new ContentChangeTracker(), options, NullLogger<AffectedUrlResolver>.Instance);
@@ -89,10 +92,13 @@ public class RemovedPagesPurgeTests
         _page.PublishCultureInfos = new ContentCultureInfosCollection();
         var before = new ContentUnpublishingNotification(_page, new EventMessages());
         _before.Handle(before);
-        _site.Remove("nb", "nn");
+        var handler = new CachePurgeOnUnpublishHandler(_dispatcher, new PendingUnpublishes());
+        handler.Handle(new ContentUnpublishedNotification(_page, new EventMessages()) { State = before.State });
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        Assert.False(_cloudflare.PurgedUrls.IsCompleted, "Umbraco still serves the page");
 
-        new CachePurgeOnUnpublishHandler(_dispatcher)
-            .Handle(new ContentUnpublishedNotification(_page, new EventMessages()) { State = before.State });
+        _site.Remove("nb", "nn");
+        handler.Handle(new ContentTreeChangeNotification(_page, TreeChangeTypes.RefreshBranch, new EventMessages()));
 
         await AssertPurged(AllAffected);
     }
@@ -120,6 +126,50 @@ public class RemovedPagesPurgeTests
         _before.Handle(before);
 
         Assert.DoesNotContain(RemovedUrls.From(before), url => url.EndsWith("/b/") || url.EndsWith("/list/"));
+    }
+
+    [Fact]
+    public void Removing_a_help_page_purges_the_help_pages_that_have_it_in_their_menu()
+    {
+        Content page = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        page.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Below[ParentId] = [page, Page(5000, "-1,1100,5000", "nb")];
+        var before = new ContentUnpublishingNotification(page, new EventMessages());
+
+        _before.Handle(before);
+
+        Assert.Contains(Site + "/5000/", RemovedUrls.From(before));
+    }
+
+    [Fact]
+    public async Task Deleting_a_large_section_purges_everything()
+    {
+        _tree.Below[_page.Id] = Enumerable.Range(5000, 500).Select(id => Page(id, $"-1,1100,1,{id}", "nb")).ToArray();
+        var target = new MoveToRecycleBinEventInfo<IContent>(_page, _page.Path);
+        var before = new ContentMovingToRecycleBinNotification(target, new EventMessages());
+
+        _before.Handle(before);
+        new CachePurgeOnTrashHandler(_dispatcher, _sharedBlocks)
+            .Handle(new ContentMovedToRecycleBinNotification(target, new EventMessages()) { State = before.State });
+
+        await _cloudflare.PurgedEverything.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.InRange(RemovedUrls.From(before).Count(), 151, 160);
+    }
+
+    [Fact]
+    public void Unpublishing_a_language_finds_the_only_page_that_had_it_among_many()
+    {
+        _tree.Below[_page.Id] = Enumerable.Range(5000, 450)
+            .Select(id => Page(id, $"-1,1100,1,{id}", id == 5449 ? ["nb", "nn"] : ["nb"]))
+            .ToArray();
+        _page.PublishCultureInfos = Cultures("nb");
+        var before = new ContentPublishingNotification(_page, new EventMessages());
+
+        _before.Handle(before);
+
+        Assert.Contains(Site + "/nn/5449/", RemovedUrls.From(before));
+        Assert.DoesNotContain(Site + "/5448/", RemovedUrls.From(before));
     }
 
     [Fact]
@@ -151,11 +201,13 @@ public class RemovedPagesPurgeTests
         Assert.Equal(paths.Select(path => Site + path).Order(), purged.Order());
     }
 
-    private static Content Page(int id, string path, params string[] cultures)
+    private static Content Page(int id, string path, params string[] cultures) => Page(id, path, "articlePage", cultures);
+
+    private static Content Page(int id, string path, string alias, string[] cultures)
     {
         var type = new ContentType(new DefaultShortStringHelper(new DefaultShortStringHelperConfig()), -1)
         {
-            Alias = "articlePage",
+            Alias = alias,
             Variations = ContentVariation.Culture,
         };
         return new Content("Test", -1, type) { Id = id, Path = path, PublishCultureInfos = Cultures(cultures) };
@@ -192,27 +244,32 @@ public class RemovedPagesPurgeTests
             (1, true, "nn") => Site + "/nn/a-nn/",
             (2, true, "nb") => Site + "/a/b/",
             (2, true, "nn") when !PageBelowLacksNynorsk => Site + "/nn/a-nn/b-nn/",
+            ( >= 5000, true, "nb") => $"{Site}/{content.Id}/",
+            ( >= 5000, true, _) => $"{Site}/{culture}/{content.Id}/",
             _ => null,
         };
     }
 
-    // Answers only the lookups of the pages that list others and of the pages below.
+    // Answers only the lookups of a page and of the pages below one.
     public class Tree : DispatchProxy
     {
-        public IContent? Parent { get; set; }
+        public Dictionary<int, IContent> Pages { get; } = [];
 
-        public IContent? List { get; set; }
-
-        public IContent? PageBelow { get; set; }
+        public Dictionary<int, IContent[]> Below { get; } = [];
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            if (targetMethod?.Name == "GetById" && args is [ParentId]) return Parent;
-            if (targetMethod?.Name == "GetById" && args is [ListId]) return List;
-            if (targetMethod?.Name != "GetPagedDescendants") throw new NotSupportedException(targetMethod?.Name);
-
-            args![3] = 1L;
-            return new[] { PageBelow! };
+            switch (targetMethod?.Name)
+            {
+                case "GetById" when args is [int id]:
+                    return Pages.GetValueOrDefault(id);
+                case "GetPagedDescendants" when args is [int id, long page, int size, ..]:
+                    IContent[] below = Below.GetValueOrDefault(id, []);
+                    args[3] = (long)below.Length;
+                    return below.Skip((int)page * size).Take(size).ToArray();
+                default:
+                    throw new NotSupportedException(targetMethod?.Name);
+            }
         }
     }
 }

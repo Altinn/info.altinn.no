@@ -115,5 +115,7 @@ public class RemovedUrls
     // Below an invariant page, which has no culture to remove, every address goes away.
     private bool LosesAddress(IContent descendant, string[] removedCultures) =>
         removedCultures.Contains(string.Empty)
-        || removedCultures.Any(culture => !string.IsNullOrEmpty(_urlResolver.GetContentUrl(descendant, culture)));
+        || descendant.PublishedCultures
+            .Intersect(removedCultures, StringComparer.OrdinalIgnoreCase)
+            .Any(culture => !string.IsNullOrEmpty(_urlResolver.GetContentUrl(descendant, culture)));
 }

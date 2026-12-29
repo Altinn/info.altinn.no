@@ -1,20 +1,43 @@
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
 using Infoportal.Cms.CachePurge.Services;
 
 namespace Infoportal.Cms.CachePurge.NotificationHandlers;
 
-public class CachePurgeOnUnpublishHandler : INotificationHandler<ContentUnpublishedNotification>
+// Umbraco says that content is unpublished before it stops serving it. It stops when it handles the tree change that
+// follows, before this handler does. A purge before that would let a visit put the old page back in the cache.
+public class CachePurgeOnUnpublishHandler :
+    INotificationHandler<ContentUnpublishedNotification>,
+    INotificationHandler<ContentTreeChangeNotification>
 {
     private readonly CachePurgeDispatcher _dispatcher;
+    private readonly PendingUnpublishes _pending;
 
-    public CachePurgeOnUnpublishHandler(CachePurgeDispatcher dispatcher)
+    public CachePurgeOnUnpublishHandler(CachePurgeDispatcher dispatcher, PendingUnpublishes pending)
     {
         _dispatcher = dispatcher;
+        _pending = pending;
     }
 
     public void Handle(ContentUnpublishedNotification notification)
     {
-        _dispatcher.Dispatch(notification.UnpublishedEntities, CachePurgeReason.Unpublish, RemovedUrls.From(notification));
+        string[] removedUrls = RemovedUrls.From(notification).ToArray();
+        foreach (IContent content in notification.UnpublishedEntities) _pending.Add(content.Id, removedUrls);
+    }
+
+    public void Handle(ContentTreeChangeNotification notification)
+    {
+        List<IContent> unpublished = [];
+        HashSet<string> removedUrls = new(StringComparer.Ordinal);
+        foreach (IContent content in notification.Changes.Select(change => change.Item))
+        {
+            if (!_pending.TryTake(content.Id, out string[] urls)) continue;
+
+            unpublished.Add(content);
+            removedUrls.UnionWith(urls);
+        }
+
+        if (unpublished.Count > 0) _dispatcher.Dispatch(unpublished, CachePurgeReason.Unpublish, removedUrls);
     }
 }
