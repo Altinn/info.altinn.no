@@ -15,6 +15,9 @@ public enum CachePurgeReason
     Trash,
     Move,
     Sort,
+
+    // The page was not on the site before a publish of it, or of a page above it.
+    Return,
 }
 
 public class CachePurgeDispatcher
@@ -51,7 +54,12 @@ public class CachePurgeDispatcher
     }
 
     /// <param name="removed">Addresses that the change took away, which can't be looked up afterwards.</param>
-    public void Dispatch(IEnumerable<IContent> entities, CachePurgeReason reason, RemovedAddresses? removed = null)
+    /// <param name="returned">Addresses affected by the pages that the change put on the site.</param>
+    public void Dispatch(
+        IEnumerable<IContent> entities,
+        CachePurgeReason reason,
+        RemovedAddresses? removed = null,
+        ReturnedAddresses? returned = null)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);
         HashSet<string> ownUrls = new(StringComparer.Ordinal);
@@ -81,6 +89,9 @@ public class CachePurgeDispatcher
                 ? BuildSearchPrefixes()
                 : [];
 
+        returned ??= new ReturnedAddresses();
+        urls.UnionWith(returned.Urls);
+
         // Never queued: a purge of the whole site replaces the queue, and does not know pages that are gone.
         removed ??= new RemovedAddresses();
         urls.UnionWith(removed.Listings);
@@ -97,7 +108,7 @@ public class CachePurgeDispatcher
             urls = ownUrls;
         }
 
-        if (!forcePurgeEverything) EnqueueSections(removed.SectionsWithLinks, reason);
+        if (!forcePurgeEverything) EnqueueSections(removed.SectionsWithLinks.Union(returned.Sections), reason);
 
         urls.UnionWith(removed.Urls);
         string[] prefixes = [.. removed.Prefixes, .. searchPrefixes];
