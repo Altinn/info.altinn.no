@@ -108,7 +108,7 @@ const SiteLayout = ({
     "ProviderPage",
   ];
   const shouldConstrainWidth =
-    Comp && !exludedPages.includes(child.componentName);
+    Comp && child && !exludedPages.includes(child.componentName);
   const hasSidebar = !!sidebarConfig;
 
   const contentColor: "company" = "company";

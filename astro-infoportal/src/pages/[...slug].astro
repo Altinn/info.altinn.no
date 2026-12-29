@@ -99,7 +99,7 @@ if (pageResult.status === 'rejected') {
   umbracoPageData = pageResult.value;
 }
 
-const retiredPagePath = isError ? null : retiredPageRedirectPath(umbracoPageData?.contentType, locale);
+const retiredPagePath = retiredPageRedirectPath(umbracoPageData?.contentType, locale);
 if (retiredPagePath) {
   const retiredPageUrl = new URL(retiredPagePath, Astro.url.origin);
   retiredPageUrl.search = search;
