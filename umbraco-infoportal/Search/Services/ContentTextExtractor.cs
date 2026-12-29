@@ -266,7 +266,7 @@ public class ContentTextExtractor
         return StripHtml(markup);
     }
 
-    private static string ExtractBlockContentByGuid(JsonElement contentData, Guid blockGuid)
+    private string ExtractBlockContentByGuid(JsonElement contentData, Guid blockGuid)
     {
         if (contentData.ValueKind != JsonValueKind.Array)
             return "";
@@ -284,24 +284,14 @@ public class ContentTextExtractor
         return "";
     }
 
-    private static string ExtractTextFromBlockValues(JsonElement values)
+    private string ExtractTextFromBlockValues(JsonElement values)
     {
-        var segments = new List<string>();
+        if (values.ValueKind != JsonValueKind.Array)
+            return "";
 
-        if (values.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var val in values.EnumerateArray())
-            {
-                if (val.ValueKind == JsonValueKind.Object
-                    && val.TryGetProperty("value", out var valueProp)
-                    && valueProp.ValueKind == JsonValueKind.String)
-                {
-                    var text = StripHtml(valueProp.GetString());
-                    if (!string.IsNullOrWhiteSpace(text))
-                        segments.Add(text);
-                }
-            }
-        }
+        var segments = values.EnumerateArray()
+            .Select(ExtractTextFromBlockValue)
+            .Where(text => !string.IsNullOrWhiteSpace(text));
 
         return string.Join(" ", segments);
     }
@@ -338,6 +328,16 @@ public class ContentTextExtractor
             _logger.LogWarning(ex, "Failed to parse BlockList JSON");
             return "";
         }
+    }
+
+    private string ExtractTextFromBlockValue(JsonElement blockValue)
+    {
+        if (blockValue.ValueKind != JsonValueKind.Object
+            || !blockValue.TryGetProperty("value", out var value)
+            || !blockValue.TryGetProperty("editorAlias", out var editorAlias))
+            return "";
+
+        return ExtractTextFromValue(value, editorAlias.ToString());
     }
 
     private List<SearchDocument> ExtractSectionDocuments(IContent content, string culture, string pageUrl, string? json)
