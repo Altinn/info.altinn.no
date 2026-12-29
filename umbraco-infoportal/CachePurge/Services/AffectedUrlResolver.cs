@@ -38,6 +38,8 @@ public class AffectedUrlResolver
     private static readonly string[] SubsidyOverviewUrls =
         ["/starte-og-drive/stotteordninger/", "/nn/starte-og-drive/stotteordningar/", "/en/start-and-run-business/support-schemes/"];
 
+    // Blocks have no rules on purpose: editors publish the pages that use a shared block when they change it.
+    //
     // CrossPagePurgeOnDirtyProperties lists the properties OTHER pages render about this type
     // (see astro-infoportal transformers). OrdinalIgnoreCase matches RuleMapAliasValidator.
     public static readonly Dictionary<string, ContentTypeRule> Rules = new(StringComparer.OrdinalIgnoreCase)
@@ -243,14 +245,28 @@ public class AffectedUrlResolver
 
         if (urls.Count == 0 && !ruleApplied)
         {
-            _logger.LogInformation(
-                "No URL or rule for content {ContentId} ({Alias}) — handler will call purge_everything",
-                content.Id, content.ContentType.Alias);
+            LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);
         }
 
         bool exceedsThreshold = urls.Count > _options.CurrentValue.AffectedUrlThreshold;
         return new AffectedUrlSet(urls, ForcePurgeEverything: exceedsThreshold);
+    }
+
+    // Without a site address, as in local development, no content has a URL, so all content without a rule ends up here.
+    private void LogFallback(IContent content)
+    {
+        if (string.IsNullOrWhiteSpace(_urlResolver.GetSiteBaseUrl()))
+        {
+            _logger.LogInformation(
+                "No site address is configured for this environment, so content {ContentId} ({Alias}) has no URL and falls back to purge_everything. This does not show what an environment with a site address purges",
+                content.Id, content.ContentType.Alias);
+            return;
+        }
+
+        _logger.LogInformation(
+            "No URL or rule for content {ContentId} ({Alias}) — handler will call purge_everything",
+            content.Id, content.ContentType.Alias);
     }
 
     // Returns true if a rule matched (regardless of whether it added URLs).

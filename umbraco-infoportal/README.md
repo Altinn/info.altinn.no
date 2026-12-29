@@ -141,3 +141,34 @@ A guide can show a table of contents, with the toggle "Vis innholdsfortegnelse".
 guide's H2 and H3 headings, with each H3 under the H2 before it, and gives the headings ids from their text. As the
 guide is in a shadow root and Umbraco's router handles every link click that reaches the window, the reader follows
 the table of contents' links itself.
+
+## Shared blocks and the cache
+
+Pages show the content of the blocks under "Delte blokker" that are picked on them. When editors change such a block,
+they also publish the pages that use it, which purges those pages from the Cloudflare cache, also when the page itself
+has no changes. This is a deliberate choice, so `CachePurge/` has no rules for blocks, and a change to one does not look
+for the pages that use it. Pages that are not published can show the old block until they expire from the cache, within
+24 hours. So can the `/nn/` and `/en/` addresses of a page that is not published in those languages: the site shows the
+bokmål version there, but publishing the page purges only the addresses of the languages it is published in.
+
+What publishing, unpublishing or deleting a shared block purges depends on whether the block has an address of its own,
+such as `/eksterne-linker/...`. Only a block published in bokmål has one, since "Delte blokker" is outside the start
+page, which has the addresses for the other languages:
+
+| Change                                                              | Purges                  |
+|---------------------------------------------------------------------|-------------------------|
+| Publish a block that is published in bokmål                         | The block's own address |
+| Unpublish another language of a block that is published in bokmål   | The block's own address |
+| Publish a block that is not published in bokmål                     | The whole site          |
+| Unpublish the bokmål version, or all of the block, or delete it     | The whole site          |
+| Move a block, or restore it from the recycle bin                    | The whole site          |
+
+Don't judge what a change purges from a local run without a site address. No content has a URL then, so publishing any
+content without a rule falls back to `purge_everything`. Set these to give local content URLs, and open the backoffice
+at `http://cms.local.altinn.localhost:43450/umbraco`. Nothing is sent to Cloudflare without `ZoneId` and `ApiToken`:
+
+```
+Umbraco__CMS__Global__UseHttps=false
+Umbraco__CMS__Security__BackOfficeHost=http://cms.local.altinn.localhost:43450
+Cloudflare__SiteBaseUrls__local=https://local.example
+```

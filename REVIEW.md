@@ -90,6 +90,8 @@ These are the places where a mistake reaches users, and where it is hard to see 
   content after it is turned off.
 - **Cache purge (`umbraco-infoportal/CachePurge`, `AffectedUrlResolver`).** When a page renders data from other
   content, a change to that content must purge the page. A new such dependency in Astro needs a matching rule here.
+  Shared blocks are a deliberate exception: a change to one does not purge the pages that use it, since editors publish
+  those pages themselves. See [Shared blocks and the cache](umbraco-infoportal/README.md#shared-blocks-and-the-cache).
 - **Astro transformers and Umbraco calls.** What the page shows when a call to Umbraco fails. An empty list that
   gets cached is worse than an error, because the error is not cached.
 - **Anything that takes input from the public, such as endpoints, forms and query parameters.** What happens when an
