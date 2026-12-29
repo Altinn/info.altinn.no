@@ -1,3 +1,4 @@
+using Infoportal.Cms.Authentication.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
@@ -59,6 +60,13 @@ public class ConfigureMicrosoftEntraIdAuthenticationOptions : IConfigureNamedOpt
             "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
 
         options.SaveTokens = false;
+
+        // Umbraco leaves out the groups that don't exist when it maps app roles to groups after this, so a new
+        // service owner's group must exist by then.
+        options.Events.OnTokenValidated = context => context.Principal is null
+            ? Task.CompletedTask
+            : context.HttpContext.RequestServices.GetRequiredService<ServiceOwnerUserGroupProvisioner>()
+                .EnsureUserGroupsAsync(context.Principal);
 
         options.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
         options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;

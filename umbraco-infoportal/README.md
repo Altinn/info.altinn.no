@@ -30,7 +30,7 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `Hosting/`             | Key Vault, Kestrel, reverse proxy headers and BackOfficeHost override         |
 | `Telemetry/`           | OpenTelemetry tracing                                                        |
 | `MediaStorage/`        | Media files and image cache in Azure Blob Storage                            |
-| `Authentication/`      | Microsoft Entra ID login to the backoffice                                   |
+| `Authentication/`      | Microsoft Entra ID login to the backoffice, service owner user groups, alert on new administrators |
 | `Search/`              | Elasticsearch indexing on publish, full reindex, search queries              |
 | `CachePurge/`          | Purges Cloudflare cache for affected URLs when content changes               |
 | `PropertyConversions/` | Turns stored property values (rich text, block lists) into the JSON Astro gets |
