@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 export const UMBRACO_API_URL =
   env.UMBRACO_API_URL || "https://infoportal.at22.dis-core.altinn.cloud/";
 
+const CONTENT_ITEM_PATH = "/umbraco/delivery/api/v2/content/item";
+
 const CULTURE_MAP: Record<string, string> = {
   nb: "nb",
   nn: "nn",
@@ -71,6 +73,12 @@ function deliveryUrl(pathname: string, search?: string): string {
   return url.toString();
 }
 
+// Paths can come from the request, and Umbraco has more behind the same origin than the frontend should ask for.
+function isWithin(url: string, prefix: string): boolean {
+  const { pathname } = new URL(url);
+  return pathname.startsWith(prefix) && !/%2f|%5c/i.test(pathname);
+}
+
 export async function fetchUmbracoContent(
   path: string,
   culture?: string,
@@ -78,9 +86,12 @@ export async function fetchUmbracoContent(
   isPreview?: boolean,
 ) {
   const url = deliveryUrl(
-    `/umbraco/delivery/api/v2/content/item${normalizeDeliveryPath(normalizeItemPath(path))}`,
+    `${CONTENT_ITEM_PATH}${normalizeDeliveryPath(normalizeItemPath(path))}`,
     expand ? new URLSearchParams({ expand }).toString() : undefined,
   );
+  if (!isWithin(url, `${CONTENT_ITEM_PATH}/`)) {
+    throw new Error(`Not a content path: ${path}`);
+  }
 
   let response = await fetch(url, { headers: getHeaders(culture, isPreview) });
 
@@ -517,7 +528,10 @@ export async function fetchUmbracoMedia(path: string) {
   if (path.startsWith("/")) {
     path = path.substring(1);
   }
-  const url = `${env.UMBRACO_API_URL}${path}`;
+  const url = `${UMBRACO_API_URL}${path}`;
+  if (!isWithin(url, "/media/")) {
+    return null;
+  }
   const response = await fetch(url);
 
   if (response.status === 404) {
