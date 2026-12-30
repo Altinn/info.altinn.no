@@ -19,6 +19,8 @@ describe("fetchUmbracoContent", () => {
     ["/skjemaoversikt/", `${ITEM}/skjemaoversikt/`],
     ["/hjelp/søk", `${ITEM}/hjelp/s%C3%B8k/`],
     ["/hjelp/a..b/", `${ITEM}/hjelp/a..b/`],
+    ["/skjemaoversikt%2F", `${ITEM}/skjemaoversikt%2F/`],
+    ["/starte-og-drive%2Fstarte/", `${ITEM}/starte-og-drive%2Fstarte/`],
     [
       "f04e3bbc-cf8f-4c18-80a7-34d67785c7b9",
       `${ITEM}/f04e3bbc-cf8f-4c18-80a7-34d67785c7b9/`,
@@ -40,6 +42,8 @@ describe("fetchUmbracoContent", () => {
     "%2e%2e/x",
     "..%2fx",
     "..%5Cx",
+    "a%2f..%2f..%2fx",
+    "%2e%2e%2fx",
   ])("does not ask Umbraco for %s", async (path) => {
     const fetchMock = stubFetch();
 

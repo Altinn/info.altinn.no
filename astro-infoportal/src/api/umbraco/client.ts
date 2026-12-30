@@ -75,8 +75,13 @@ function deliveryUrl(pathname: string, search?: string): string {
 
 // Paths can come from the request, and Umbraco has more behind the same origin than the frontend should ask for.
 function isWithin(url: string, prefix: string): boolean {
-  const { pathname } = new URL(url);
-  return pathname.startsWith(prefix) && !/%2f|%5c/i.test(pathname);
+  const target = new URL(url);
+  if (!target.pathname.startsWith(prefix)) {
+    return false;
+  }
+  // Umbraco may read an encoded slash as a slash, so the path must stay within the prefix then too.
+  target.pathname = target.pathname.replace(/%2f|%5c/gi, "/");
+  return target.pathname.startsWith(prefix);
 }
 
 export async function fetchUmbracoContent(
