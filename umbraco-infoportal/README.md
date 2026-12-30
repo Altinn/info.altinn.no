@@ -42,7 +42,6 @@ The code is organised by **functional area**: one folder per feature, holding ev
 | `MaintenanceBanner/`   | Maintenance message shown in the backoffice header                           |
 | `ArticleExport/`       | Backoffice export of articles to Word                                        |
 | `FormChanges/`         | Backoffice dashboard of changes in the form catalogue                        |
-| `MetaImport/`          | Import of form metadata                                                      |
 | `OperationalMessages/` | Backoffice dashboard "Ny driftsmelding": creates, publishes and puts a driftsmelding on the start page |
 | `EditorGuides/`        | Guides for editors, written in Umbraco and read on the dashboard "Veiledninger" and from the help menu (?) |
 | `AlphabeticalSorting/` | Nightly job that keeps the children of the nodes `SortingRules` matches, such as the folders of "Delte blokker" and the form catalogue, in alphabetical order. Administrators can also run it from the dashboard "Alphabetical Sorting" under Settings, even when `AlphabeticalSorting:Enabled` turns the nightly run off |
