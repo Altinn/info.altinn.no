@@ -79,8 +79,9 @@ function isWithin(url: string, prefix: string): boolean {
   if (!target.pathname.startsWith(prefix)) {
     return false;
   }
-  // Umbraco may read an encoded slash as a slash, so the path must stay within the prefix then too.
-  target.pathname = target.pathname.replace(/%2f|%5c/gi, "/");
+  // Umbraco, or a proxy in front of it, may decode slashes and merge repeated ones. The path must stay within the
+  // prefix then too.
+  target.pathname = target.pathname.replace(/(?:%2f|%5c|\/)+/gi, "/");
   return target.pathname.startsWith(prefix);
 }
 

@@ -43,6 +43,8 @@ describe("fetchUmbracoContent", () => {
     "..%2fx",
     "..%5Cx",
     "a%2f..%2f..%2fx",
+    "a%2f%2f..%2f..%2fx",
+    "a//..%2f..%2fx",
     "%2e%2e%2fx",
   ])("does not ask Umbraco for %s", async (path) => {
     const fetchMock = stubFetch();
