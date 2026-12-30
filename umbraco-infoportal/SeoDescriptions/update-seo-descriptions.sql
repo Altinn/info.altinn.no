@@ -1141,7 +1141,8 @@ BEGIN TRANSACTION;
 UPDATE umbracoLock SET value = -value WHERE id = -333;
 
 -- One row per page, language and version: the draft, and the published version when the language is published. They are
--- always separate versions in Umbraco, also when there are no unpublished changes.
+-- always separate versions in Umbraco, also when there are no unpublished changes. A page that has been unpublished
+-- keeps its last published version, which is left out.
 SELECT a.pageKey, a.lang, n.id AS nodeId, l.id AS languageId, v.id AS versionId, dv.published AS isPublished,
        pt.id AS propertyTypeId, pd.id AS propertyDataId, a.newText,
        CASE
@@ -1155,7 +1156,8 @@ JOIN umbracoNode n ON n.uniqueId = a.pageKey AND n.trashed = 0
 JOIN umbracoContent c ON c.nodeId = n.id
 JOIN umbracoLanguage l ON l.languageISOCode = a.lang
 JOIN umbracoContentVersion v ON v.nodeId = n.id
-JOIN umbracoDocumentVersion dv ON dv.id = v.id AND (v.[current] = 1 OR dv.published = 1)
+JOIN umbracoDocumentCultureVariation dcv ON dcv.nodeId = n.id AND dcv.languageId = l.id
+JOIN umbracoDocumentVersion dv ON dv.id = v.id AND (v.[current] = 1 OR (dv.published = 1 AND dcv.published = 1))
 JOIN umbracoContentVersionCultureVariation cv ON cv.versionId = v.id AND cv.languageId = l.id
 -- The property belongs to the page's own type or to one it inherits from.
 JOIN cmsPropertyType pt ON pt.alias = 'metaDescription' AND (pt.contentTypeId = c.contentTypeId OR EXISTS (
@@ -1177,17 +1179,20 @@ SELECT CASE isPublished WHEN 1 THEN 'Published' ELSE 'Draft' END AS version, res
        COUNT(DISTINCT nodeId) AS pages
 FROM #targets GROUP BY isPublished, result ORDER BY 1, 2;
 
-SELECT CASE
-         WHEN n.id IS NULL OR n.trashed = 1 THEN 'Page not found'
-         WHEN NOT EXISTS (SELECT 1 FROM #targets t WHERE t.pageKey = a.pageKey AND t.lang = a.lang) THEN 'Language not found'
-         WHEN NOT EXISTS (SELECT 1 FROM #targets t WHERE t.pageKey = a.pageKey AND t.lang = a.lang AND t.isPublished = 1)
-           THEN 'Not published, changed in the draft only'
-         ELSE 'Left alone: changed by an editor'
-       END AS toLookAt, a.lang, a.pageKey, n.text AS page
+SELECT 'Left alone: changed by an editor' AS toLookAt, CASE t.isPublished WHEN 1 THEN 'Published' ELSE 'Draft' END AS version,
+       t.lang, t.pageKey, n.text AS page
+FROM #targets t JOIN umbracoNode n ON n.id = t.nodeId
+WHERE t.result LIKE 'Left alone%'
+UNION ALL
+SELECT 'Not published, so only the draft was considered', 'Draft', t.lang, t.pageKey, n.text
+FROM #targets t JOIN umbracoNode n ON n.id = t.nodeId
+WHERE NOT EXISTS (SELECT 1 FROM #targets p WHERE p.nodeId = t.nodeId AND p.lang = t.lang AND p.isPublished = 1)
+UNION ALL
+SELECT CASE WHEN n.id IS NULL OR n.trashed = 1 THEN 'Page not found' ELSE 'Language not found' END, NULL,
+       a.lang, a.pageKey, n.text
 FROM @approved a LEFT JOIN umbracoNode n ON n.uniqueId = a.pageKey
-WHERE NOT EXISTS (SELECT 1 FROM #targets t WHERE t.pageKey = a.pageKey AND t.lang = a.lang AND t.isPublished = 1)
-   OR EXISTS (SELECT 1 FROM #targets t WHERE t.pageKey = a.pageKey AND t.lang = a.lang AND t.result LIKE 'Left alone%')
-ORDER BY 1, 4;
+WHERE NOT EXISTS (SELECT 1 FROM #targets t WHERE t.pageKey = a.pageKey AND t.lang = a.lang)
+ORDER BY 1, 5, 3, 2;
 
 DROP TABLE #targets;
 
