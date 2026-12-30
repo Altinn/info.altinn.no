@@ -10,6 +10,7 @@ export interface SearchResultResponse {
 export interface SearchResultItem {
   type: string;
   title: string;
+  /** HTML shown below the title: the page's metaDescription, or its ingress when it has none. */
   ingress: string;
   url: string;
   contentGuid: string;
