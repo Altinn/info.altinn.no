@@ -75,14 +75,12 @@ function deliveryUrl(pathname: string, search?: string): string {
 
 // Paths can come from the request, and Umbraco has more behind the same origin than the frontend should ask for.
 function isWithin(url: string, prefix: string): boolean {
-  const target = new URL(url);
-  if (!target.pathname.startsWith(prefix)) {
-    return false;
-  }
-  // Umbraco, or a proxy in front of it, may decode slashes and merge repeated ones. The path must stay within the
-  // prefix then too.
-  target.pathname = target.pathname.replace(/(?:%2f|%5c|\/)+/gi, "/");
-  return target.pathname.startsWith(prefix);
+  const { pathname } = new URL(url);
+  // URL resolves a plain "..", but not one next to an encoded slash, which Umbraco or a proxy in front of it may decode.
+  const climbs = pathname
+    .split(/\/|%2f|%5c/i)
+    .some((segment) => segment.replace(/%2e/gi, ".") === "..");
+  return pathname.startsWith(prefix) && !climbs;
 }
 
 export async function fetchUmbracoContent(
@@ -145,8 +143,11 @@ export async function fetchUmbracoContentWithLocaleFallback(
 
 export async function fetchUmbracoContentById(id: string, culture?: string, isPreview?: boolean) {
   const url = deliveryUrl(
-    `/umbraco/delivery/api/v2/content/item/${encodeURIComponent(id)}`,
+    `${CONTENT_ITEM_PATH}/${encodeURIComponent(id)}`,
   );
+  if (!isWithin(url, `${CONTENT_ITEM_PATH}/`)) {
+    return null;
+  }
 
   let response = await fetch(url, { headers: getHeaders(culture, isPreview) });
 

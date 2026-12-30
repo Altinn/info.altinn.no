@@ -59,6 +59,7 @@ describe("fetchUmbracoMedia", () => {
     "/media/abc%2f..%2f..%2fumbraco/x",
     "/media/abc%2f%2f..%2f..%2fumbraco/x",
     "/media/abc%5C/..%2f..%2fumbraco/x",
+    "/media/a%5cb%2f..%2f..%2fumbraco/x",
   ])("does not ask Umbraco for %s", async (path) => {
     const fetchMock = stubFetch(new Response(new Uint8Array([1])));
 
