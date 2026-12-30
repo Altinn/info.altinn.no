@@ -1,5 +1,5 @@
 ﻿/*
-  Set the approved "SEO beskrivelse" on the pages under "Starte og drive bedrift" (#759)
+  Set the approved "SEO beskrivelse" on the pages under "Starte og drive bedrift"
 
   Changes the text in place, in the current draft and in the published version of each page. Umbraco does not save or
   publish anything, so drafts stay drafts, and the history, "last edited by" and dates do not change. Older versions
@@ -14,7 +14,8 @@
     3. Set @Apply = 1 and run again.
     4. Restart Umbraco at once. Until then it can hold old texts in memory, and write them back when a page is saved.
     5. Backoffice, under Settings: Published Status > Rebuild Database Cache.
-    6. When that is done: Search Reindex, and then Cache Purge.
+    6. When that is done, restart Umbraco again, since it can still hold old texts in memory.
+    7. Backoffice, under Settings: Search Reindex, and then Cache Purge.
 */
 
 SET NOCOUNT ON;
@@ -34,8 +35,7 @@ DECLARE @approved TABLE (
   pageKey uniqueidentifier, lang nvarchar(10), oldText nvarchar(max), newText nvarchar(max), PRIMARY KEY (pageKey, lang));
 
 INSERT INTO @approved VALUES
-  ('be8dd36c-d343-4c1b-b617-a97edadff7bd', 'nb', N'Vi har samlet det du trenger å vite for å etablere deg som næringsdrivende og drive næringsvirksomhet i Norge. Starte og drive bedrift inneholder kvalitetssikret regelverksinformasjon på tvers av etatsgrenser, skrevet i klarspråk slik at vanlige mennesker og gründere skal kunne forstå hvilke plikter og rettigheter de har. 
-', N'Alt du trenger å vite for å starte og drive bedrift i Norge: etablering, skatt og avgift, regnskap, ansatte, støtteordninger, eksport og avvikling.'),
+  ('be8dd36c-d343-4c1b-b617-a97edadff7bd', 'nb', N'Vi har samlet det du trenger å vite for å etablere deg som næringsdrivende og drive næringsvirksomhet i Norge. Starte og drive bedrift inneholder kvalitetssikret regelverksinformasjon på tvers av etatsgrenser, skrevet i klarspråk slik at vanlige mennesker og gründere skal kunne forstå hvilke plikter og rettigheter de har. ' + NCHAR(10) + N'', N'Alt du trenger å vite for å starte og drive bedrift i Norge: etablering, skatt og avgift, regnskap, ansatte, støtteordninger, eksport og avvikling.'),
   ('be8dd36c-d343-4c1b-b617-a97edadff7bd', 'nn', NULL, N'Alt du treng å vite for å starte og drive bedrift i Noreg: etablering, skatt og avgift, rekneskap, tilsette, støtteordningar, eksport og avvikling.'),
   ('be8dd36c-d343-4c1b-b617-a97edadff7bd', 'en', NULL, N'Everything you need to start and run a business in Norway: planning, taxes, accounts, employees, support schemes, exports and imports, and closing down.'),
   ('fe6be479-182a-4f01-8512-261d82cde9ca', 'nb', NULL, N'Oversikt over offentlige støtteordninger for næringslivet. Finn tilskudd, lån, garantier og veiledning til å starte, drive og utvikle bedriften din.'),
