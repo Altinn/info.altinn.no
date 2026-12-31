@@ -7,7 +7,6 @@ import {
   useConsent,
 } from "@altinn/altinn-components";
 import { useEffect, useRef, useState } from "react";
-import * as Components from "../../../App.Components";
 import "@altinn/altinn-components/dist/global.css";
 import "@digdir/designsystemet-theme";
 import "@digdir/designsystemet-css";
@@ -18,6 +17,7 @@ import {
   trackFormLinkClicks,
 } from "@utils/consent";
 import { deleteLegacyBannerDismissals } from "@utils/legacyBannerDismissal";
+import { findPageComponent } from "@utils/pageComponent";
 import useSidebarConfig from "../../Shared/PageSidebar/useSidebarConfig";
 import useFooterConfig from "../Footer/useFooterConfig";
 import { useLanguagePreference } from "../Header/hooks/useLanguagePreference";
@@ -40,7 +40,7 @@ const SiteLayout = ({
   locale,
   contentLocale,
 }: SiteLayoutProps) => {
-  const Comp = child ? (Components as any)[child.componentName] : null;
+  const Comp = findPageComponent(child?.componentName);
 
   // Issue #713 (WCAG 3.1.2). A page with no variant in the requested language
   // renders bokmål content, and <html lang> follows that content (issue #555),
@@ -108,7 +108,7 @@ const SiteLayout = ({
     "ProviderPage",
   ];
   const shouldConstrainWidth =
-    child && !exludedPages.includes(child.componentName);
+    Comp && child && !exludedPages.includes(child.componentName);
   const hasSidebar = !!sidebarConfig;
 
   const contentColor: "company" = "company";
@@ -214,7 +214,7 @@ const SiteLayout = ({
                 <Comp {...child} />
               </div>
             ) : (
-              child && (
+              Comp && (
                 <div lang={contentLang}>
                   <Comp {...child} />
                 </div>
