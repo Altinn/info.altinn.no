@@ -16,6 +16,7 @@ overrides:
   svgo: ^4.1.0
   undici: ^8.12.3
   uuid: ^14.0.2
+  ws: ^8.23.4
   zod: ^4.6.7
 
 importers:
@@ -3683,8 +3684,8 @@ packages:
     engines: {node: '>=22.19.0'}
     hasBin: true
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4715,7 +4716,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       vite: 8.4.6(esbuild@0.28.2)(sass@1.109.0)(yaml@2.9.1)
       wrangler: 4.177.0(vitest@5.1.2(vite@8.4.6(esbuild@0.28.2)(sass@1.109.0)(yaml@2.9.1)))
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -6395,7 +6396,7 @@ snapshots:
       sharp: 0.35.6
       undici: 8.14.1
       workerd: 1.20261201.1
-      ws: 8.23.1
+      ws: 8.23.4
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - '@types/node'
@@ -6410,7 +6411,7 @@ snapshots:
       sharp: 0.35.6
       undici: 8.14.1
       workerd: 1.20261217.1
-      ws: 8.23.1
+      ws: 8.23.4
       youch: 4.1.0-beta.10
       zod: 4.6.7
     transitivePeerDependencies:
@@ -7157,7 +7158,7 @@ snapshots:
       - utf-8-validate
       - vitest
 
-  ws@8.23.1: {}
+  ws@8.23.4: {}
 
   xxhash-wasm@1.1.0: {}
 
