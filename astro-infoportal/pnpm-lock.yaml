@@ -23,8 +23,8 @@ importers:
   .:
     dependencies:
       '@altinn/altinn-components':
-        specifier: ^0.82.3
-        version: 0.82.3(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.83.0
+        version: 0.83.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astrojs/cloudflare':
         specifier: ^14.4.10
         version: 14.4.11(astro@7.5.2(esbuild@0.28.2)(sass@1.109.0)(yaml@2.9.1))(esbuild@0.28.2)(sass@1.109.0)(workerd@1.20261216.1)(wrangler@4.176.0(vitest@5.1.2(vite@8.4.5(esbuild@0.28.2)(sass@1.109.0)(yaml@2.9.1))))(yaml@2.9.1)
@@ -122,8 +122,8 @@ importers:
 
 packages:
 
-  '@altinn/altinn-components@0.82.3':
-    resolution: {integrity: sha512-/1D1UgxV0bdY8Xci6HkJbMImPA9X0jZ/XlZ1FJWIoR3oSF944Kf7yGYvSDILHc0XoUhXHw0xCzgxxCT5IzsB1A==}
+  '@altinn/altinn-components@0.83.1':
+    resolution: {integrity: sha512-OuPQgd+qzUCe4pFBQIlXwzZsbHtXHFgxpkdfhARLMCJvu6qgeGw7vxA5FTrn03Bwl5e8iYcADsNUNHEKPOeJvQ==}
     peerDependencies:
       react: '>=18.3.1 || ^19.0.0'
       react-dom: '>=18.3.1 || ^19.0.0'
@@ -3853,7 +3853,7 @@ packages:
 
 snapshots:
 
-  '@altinn/altinn-components@0.82.3(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@altinn/altinn-components@0.83.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@digdir/designsystemet-css': 1.26.0
       '@digdir/designsystemet-react': 1.26.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
