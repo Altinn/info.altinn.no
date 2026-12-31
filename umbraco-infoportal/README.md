@@ -173,6 +173,13 @@ without the recycle bin, such as with its document type, and to a lookup that fa
 A section with more than `Cloudflare:AffectedUrlThreshold` addresses is purged by the prefixes of its addresses, as
 looking up every page would keep the editor waiting. Pages elsewhere that list a page in it may then expire instead.
 
+## Pages that come back and the cache
+
+When a page, or a language of it, is published without having been on the site, `CachePurge/` purges the pages that list
+it, also when nothing on it has changed (`ReturnedUrls`). The pages below it come back with it, so the pages that list
+those are purged too. Below a page restored from the recycle bin, each page only comes back when it is published itself. In a section with more than `Cloudflare:AffectedUrlThreshold` addresses, the rest of the section is
+purged a step at a time instead, and pages elsewhere that list a page in it may expire within 24 hours.
+
 ## Shared blocks and the cache
 
 Pages show the content of the blocks under "Delte blokker" that are picked on them. When editors change such a block,

@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
-using Umbraco.Cms.Core.Services;
 using Infoportal.Cms.CachePurge.Models;
 
 namespace Infoportal.Cms.CachePurge.Services;
@@ -17,7 +16,6 @@ public class RemovedUrls
 
     private readonly ContentUrlResolver _urlResolver;
     private readonly AffectedUrlResolver _affectedUrlResolver;
-    private readonly IContentService _contentService;
     private readonly SharedBlocks _sharedBlocks;
     private readonly IOptionsMonitor<CloudflareOptions> _options;
     private readonly ILogger<RemovedUrls> _logger;
@@ -25,14 +23,12 @@ public class RemovedUrls
     public RemovedUrls(
         ContentUrlResolver urlResolver,
         AffectedUrlResolver affectedUrlResolver,
-        IContentService contentService,
         SharedBlocks sharedBlocks,
         IOptionsMonitor<CloudflareOptions> options,
         ILogger<RemovedUrls> logger)
     {
         _urlResolver = urlResolver;
         _affectedUrlResolver = affectedUrlResolver;
-        _contentService = contentService;
         _sharedBlocks = sharedBlocks;
         _options = options;
         _logger = logger;
@@ -105,25 +101,19 @@ public class RemovedUrls
     // threshold the rest of the section is purged by prefix, and pages elsewhere that list those pages expire.
     private void Collect(IContent content, string[] removedCultures, CachePurgeReason reason, RemovedAddresses addresses)
     {
-        const int PageSize = 200;
         int threshold = _options.CurrentValue.AffectedUrlThreshold;
 
         AddAffected(content, reason, addresses);
 
-        long total = 1;
-        for (long page = 0; page * PageSize < total; page++)
+        foreach (IContent descendant in _affectedUrlResolver.GetPagesBelow(content, removedCultures))
         {
-            IEnumerable<IContent> descendants = _contentService.GetPagedDescendants(content.Id, page, PageSize, out total);
-            foreach (IContent descendant in descendants.Where(descendant => LosesAddress(descendant, removedCultures)))
+            if (addresses.Urls.Count + addresses.Listings.Count > threshold)
             {
-                if (addresses.Urls.Count + addresses.Listings.Count > threshold)
-                {
-                    AddWholeSection(content, removedCultures, addresses);
-                    return;
-                }
-
-                AddAffected(descendant, reason, addresses);
+                AddWholeSection(content, removedCultures, addresses);
+                return;
             }
+
+            AddAffected(descendant, reason, addresses);
         }
     }
 
@@ -146,11 +136,4 @@ public class RemovedUrls
         addresses.Listings.UnionWith(_affectedUrlResolver.Resolve(content, reason).Urls);
         addresses.Listings.ExceptWith(addresses.Urls);
     }
-
-    // Below an invariant page, which has no culture to remove, every address goes away.
-    private bool LosesAddress(IContent descendant, string[] removedCultures) =>
-        removedCultures.Contains(string.Empty)
-        || descendant.PublishedCultures
-            .Intersect(removedCultures, StringComparer.OrdinalIgnoreCase)
-            .Any(culture => !string.IsNullOrEmpty(_urlResolver.GetContentUrl(descendant, culture)));
 }

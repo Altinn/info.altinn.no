@@ -18,13 +18,13 @@ public class ContentTypeRule
     // Dirty properties that escalate to a whole-site purge (globalData header/footer fields).
     public string[] ForcePurgeEverythingOnDirtyProperties { get; init; } = [];
 
-    // Cross-page purges (parent/siblings/pickers/static) fire only when one of these is dirty.
+    // Cross-page purges (parent/siblings/pickers/static) fire only when one of these is dirty, or when the page comes or goes.
     public string[] CrossPagePurgeOnDirtyProperties { get; init; } = [];
 
     // Enumerate the whole subtree under the nearest ancestor of this alias (inclusive of self).
     public string IncludeAncestorSubtree { get; init; } = "";
 
-    // Dirty properties that trigger IncludeAncestorSubtree (empty = always). Removing the page always does.
+    // Dirty properties that trigger IncludeAncestorSubtree (empty = always). A page that comes or goes always does.
     public string[] IncludeAncestorSubtreeOnDirtyProperties { get; init; } = [];
 
     // Purge the nearest ancestor of this alias (the listing page) — unlike IncludeTreeParent
@@ -228,7 +228,28 @@ public class AffectedUrlResolver
 
     public IEnumerable<string> GetOwnUrls(IContent content) => _urlResolver.GetUrlsForAllCultures(content);
 
-    public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason)
+    // The pages below the content that have an address in one of the languages, looked up as they are asked for.
+    public IEnumerable<IContent> GetPagesBelow(IContent content, string[] cultures)
+    {
+        const int PageSize = 200;
+        long total = 1;
+        for (long page = 0; page * PageSize < total; page++)
+        {
+            IEnumerable<IContent> descendants = _contentService.GetPagedDescendants(content.Id, page, PageSize, out total);
+            foreach (IContent descendant in descendants.Where(descendant => HasAddress(descendant, cultures)))
+                yield return descendant;
+        }
+    }
+
+    // Below an invariant page, which has no culture, every page follows it.
+    private bool HasAddress(IContent content, string[] cultures) =>
+        cultures.Contains(string.Empty)
+        || content.PublishedCultures
+            .Intersect(cultures, StringComparer.OrdinalIgnoreCase)
+            .Any(culture => !string.IsNullOrEmpty(_urlResolver.GetContentUrl(content, culture)));
+
+    /// <param name="subtreesRead">Pages whose whole subtree the caller already has the addresses of, which are left out.</param>
+    public AffectedUrlSet Resolve(IContent content, CachePurgeReason reason, HashSet<int>? subtreesRead = null)
     {
         HashSet<string> urls = new(StringComparer.Ordinal);
 
@@ -254,11 +275,12 @@ public class AffectedUrlResolver
             }
         }
 
-        bool ruleApplied = ApplyRules(content, urls, reason);
+        bool ruleApplied = ApplyRules(content, urls, reason, subtreesRead ?? []);
 
-        // Removed content has no URL any more. What RemovedUrls did not find is left to expire.
-        bool isRemoval = reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
-        if (urls.Count == 0 && !ruleApplied && !isRemoval)
+        // Removed content has no URL any more. What RemovedUrls did not find is left to expire. A page that comes back
+        // was not on any page before, so it does not purge the whole site either.
+        bool mayPurgeEverything = reason is not (CachePurgeReason.Unpublish or CachePurgeReason.Trash or CachePurgeReason.Return);
+        if (urls.Count == 0 && !ruleApplied && mayPurgeEverything)
         {
             LogFallback(content);
             return new AffectedUrlSet(urls, ForcePurgeEverything: true);
@@ -284,13 +306,13 @@ public class AffectedUrlResolver
     }
 
     // Returns true if a rule matched (regardless of whether it added URLs).
-    private bool ApplyRules(IContent content, HashSet<string> urls, CachePurgeReason reason)
+    private bool ApplyRules(IContent content, HashSet<string> urls, CachePurgeReason reason, HashSet<int> subtreesRead)
     {
         if (!Rules.TryGetValue(content.ContentType.Alias, out ContentTypeRule? rule))
             return false;
 
         // Skip cross-page actions only on a Publish with nothing listing-relevant dirty (own URLs
-        // already collected). Removal/reorder (Unpublish/Trash/Sort) always change a listing.
+        // already collected). Coming, going and reordering (Return/Unpublish/Trash/Sort) always change a listing.
         if (reason == CachePurgeReason.Publish && rule.CrossPagePurgeOnDirtyProperties.Length > 0)
         {
             bool anyCrossPageDirty = false;
@@ -379,7 +401,7 @@ public class AffectedUrlResolver
         if (!string.IsNullOrEmpty(rule.IncludeAncestorSubtree))
         {
             bool subtreeTriggered = rule.IncludeAncestorSubtreeOnDirtyProperties.Length == 0
-                || reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash;
+                || reason is CachePurgeReason.Unpublish or CachePurgeReason.Trash or CachePurgeReason.Return;
             if (!subtreeTriggered)
             {
                 foreach (string alias in rule.IncludeAncestorSubtreeOnDirtyProperties)
@@ -398,7 +420,7 @@ public class AffectedUrlResolver
                         "IncludeAncestorSubtree configured but no ancestor of type '{Type}' found for content {ContentId} ({Alias})",
                         rule.IncludeAncestorSubtree, content.Id, content.ContentType.Alias);
                 }
-                else
+                else if (!subtreesRead.Contains(ancestor.Id))
                 {
                     foreach (string u in _urlResolver.GetUrlsForAllCultures(ancestor))
                         urls.Add(u);
@@ -415,6 +437,7 @@ public class AffectedUrlResolver
                     _logger.LogInformation(
                         "Subtree enumeration: ancestor {AncestorId} ({AncestorType}) → {Count} descendants",
                         ancestor.Id, ancestor.ContentType.Alias, total);
+                    subtreesRead.Add(ancestor.Id);
                 }
             }
         }

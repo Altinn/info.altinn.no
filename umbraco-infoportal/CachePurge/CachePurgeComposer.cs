@@ -24,10 +24,12 @@ public class CachePurgeComposer : IComposer
 
         builder.Services.AddSingleton<IContentChangeTracker, ContentChangeTracker>();
         builder.Services.AddSingleton<PendingUnpublishes>();
+        builder.Services.AddSingleton<PendingReturns>();
         builder.Services.AddScoped<ContentUrlResolver>();
         builder.Services.AddScoped<SharedBlocks>();
         builder.Services.AddScoped<AffectedUrlResolver>();
         builder.Services.AddScoped<RemovedUrls>();
+        builder.Services.AddScoped<ReturnedUrls>();
         builder.Services.AddScoped<CachePurgeDispatcher>();
         builder.Services.AddScoped<FullPurgePlanner>();
         builder.Services.TryAddSingleton(TimeProvider.System);
@@ -39,6 +41,7 @@ public class CachePurgeComposer : IComposer
         builder.AddNotificationHandler<ContentUnpublishingNotification, CachePurgeBeforeRemovalHandler>();
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, CachePurgeBeforeRemovalHandler>();
         builder.AddNotificationHandler<ContentMovingNotification, CachePurgeBeforeRemovalHandler>();
+        builder.AddNotificationHandler<ContentPublishingNotification, CachePurgeOnPublishHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, CachePurgeOnPublishHandler>();
         builder.AddNotificationHandler<ContentUnpublishedNotification, CachePurgeOnUnpublishHandler>();
         builder.AddNotificationHandler<ContentTreeChangeNotification, CachePurgeOnUnpublishHandler>();

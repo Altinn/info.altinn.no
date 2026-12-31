@@ -19,9 +19,9 @@ namespace Infoportal.Cms.Tests.CachePurge;
 
 /// <summary>
 /// The page /a/, which / lists, and the page /a/b/ below it, which /list/ lists. As in Umbraco, the two pages have no
-/// addresses once the change is made.
+/// addresses while they are off the site.
 /// </summary>
-public class RemovedPagesPurgeTests
+public class RemovedAndReturnedPagesPurgeTests
 {
     private const string Site = "https://site.example";
     private const int ParentId = 1100;
@@ -40,10 +40,11 @@ public class RemovedPagesPurgeTests
     private readonly CachePurgeDispatcher _dispatcher;
     private readonly SharedBlocks _sharedBlocks = SharedBlocksTests.Create("-1,1158");
     private readonly RemovedUrls _removedUrls;
+    private readonly CachePurgeOnPublishHandler _publish;
     private readonly CachePurgeBeforeRemovalHandler _before;
     private readonly Content _page = Page(1, "-1,1100,1", "nb", "nn");
 
-    public RemovedPagesPurgeTests()
+    public RemovedAndReturnedPagesPurgeTests()
     {
         IServiceProvider services = new ServiceCollection()
             .AddLogging()
@@ -72,7 +73,9 @@ public class RemovedPagesPurgeTests
             resolver, new OneStepPlanner(), _gradualPurge, _sharedBlocks, environment, options, scopes,
             NullLogger<CachePurgeDispatcher>.Instance);
         _removedUrls = new RemovedUrls(
-            _site, resolver, contentService, _sharedBlocks, options, NullLogger<RemovedUrls>.Instance);
+            _site, resolver, _sharedBlocks, options, NullLogger<RemovedUrls>.Instance);
+        _publish = new CachePurgeOnPublishHandler(
+            _dispatcher, new ReturnedUrls(_site, resolver, new PendingReturns(), _sharedBlocks, options, NullLogger<ReturnedUrls>.Instance));
         _before = new CachePurgeBeforeRemovalHandler(_removedUrls);
     }
 
@@ -117,8 +120,7 @@ public class RemovedPagesPurgeTests
         _before.Handle(before);
         _site.Remove("nn");
 
-        new CachePurgeOnPublishHandler(_dispatcher)
-            .Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
+        _publish.Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
 
         await AssertPurged([.. AllAffected, "/nn/a/"]);
     }
@@ -241,8 +243,7 @@ public class RemovedPagesPurgeTests
         Assert.Equal(["site.example/nn/a-nn/"], RemovedUrls.From(before).Prefixes);
 
         // The other languages have the removed one in their language menu.
-        new CachePurgeOnPublishHandler(_dispatcher)
-            .Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
+        _publish.Handle(new ContentPublishedNotification(_page, new EventMessages()) { State = before.State });
         Assert.Equal(1, _gradualPurge.Status.TotalSteps);
     }
 
@@ -317,6 +318,152 @@ public class RemovedPagesPurgeTests
     }
 
     [Fact]
+    public async Task Publishing_a_page_again_purges_the_pages_that_list_it_and_the_pages_below_it()
+    {
+        _site.Remove("nb", "nn");
+
+        Publish([_page], "nb", "nn");
+
+        await AssertPurged(AllAffected);
+    }
+
+    [Fact]
+    public async Task Publishing_a_language_again_leaves_the_pages_below_that_do_not_have_it()
+    {
+        _site.PageBelowLacksNynorsk = true;
+        _site.Remove("nn");
+
+        Publish([_page], "nn");
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/", "/", "/nn/", "/en/"]);
+    }
+
+    [Fact]
+    public async Task Publishing_a_page_that_is_on_the_site_purges_only_its_addresses()
+    {
+        Publish([_page]);
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+    }
+
+    [Fact]
+    public async Task Publishing_an_invariant_page_again_purges_the_pages_that_list_it()
+    {
+        Content page = Page(1, "-1,1100,1", "articlePage", [], ContentVariation.Nothing);
+        page.ParentId = ParentId;
+        _tree.Below.Clear();
+        _site.Remove("nb", "nn");
+
+        Publish([page]);
+
+        await AssertPurged(["/", "/nn/", "/en/"]);
+    }
+
+    [Fact]
+    public async Task Publishing_a_help_page_again_purges_the_help_pages_that_have_it_in_their_menu()
+    {
+        Content page = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        page.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Below.Clear();
+        _tree.Below[ParentId] = [page, Page(5000, "-1,1100,5000", "nb")];
+        _site.Remove("nb");
+
+        Publish([page], "nb");
+
+        Assert.Contains(Site + "/5000/", await _cloudflare.PurgedUrls.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task Publishing_a_large_section_again_purges_the_page_at_once_and_the_rest_step_by_step()
+    {
+        _tree.Below[_page.Id] = Enumerable.Range(5000, 500).Select(id => Page(id, $"-1,1100,1,{id}", "nb")).ToArray();
+        _page.ParentId = -1;
+        _site.Remove("nb", "nn");
+
+        Publish([_page], "nb", "nn");
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+        // The page's own addresses count towards the threshold, so one batch, and then the section in one step.
+        Assert.Equal(2, _gradualPurge.Status.TotalSteps);
+    }
+
+    [Fact]
+    public void Publishing_a_page_again_with_the_pages_below_it_looks_below_the_topmost_page_only()
+    {
+        _site.Remove("nb", "nn");
+
+        Publish([_page, _tree.Below[_page.Id][0]], "nb", "nn");
+
+        Assert.Equal([_page.Id], _tree.LookedBelow);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Publishing_help_pages_again_reads_the_help_section_once(bool withPageAbove)
+    {
+        Content section = Page(1, "-1,1100,1", "helpPage", ["nb"]);
+        section.ParentId = ParentId;
+        _tree.Pages[ParentId] = Page(ParentId, "-1,1100", "helpStartPage", ["nb"]);
+        _tree.Pages[section.Id] = section;
+        IContent[] below = Enumerable.Range(5000, 100).Select(id => HelpPageBelow(id, section)).ToArray();
+        _tree.Below[section.Id] = below;
+        _tree.Below[ParentId] = [section, .. below];
+        _site.Remove("nb", "nn");
+
+        Publish(withPageAbove ? [section, .. below] : below, "nb");
+
+        Assert.Single(_tree.LookedBelow, id => id == ParentId);
+    }
+
+    [Fact]
+    public void Publishing_a_page_below_in_another_language_looks_below_it_too()
+    {
+        IContent below = _tree.Below[_page.Id][0];
+        _page.PublishCultureInfos = Cultures("nb");
+        below.PublishCultureInfos = Cultures("nn");
+        _site.Remove("nb", "nn");
+
+        Publish([_page, below], "nb", "nn");
+
+        Assert.Equal([_page.Id, below.Id], _tree.LookedBelow);
+    }
+
+    [Fact]
+    public async Task A_failed_lookup_of_the_pages_below_does_not_stop_the_purge_of_the_published_page()
+    {
+        _tree.FailsBelow = true;
+        _site.Remove("nb", "nn");
+
+        Publish([_page], "nb", "nn");
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/", "/", "/nn/", "/en/"]);
+    }
+
+    [Fact]
+    public async Task A_failed_lookup_of_what_is_on_the_site_does_not_stop_the_publish()
+    {
+        _site.Fails = true;
+
+        Publish([_page]);
+
+        await AssertPurged(["/a/", "/nn/a-nn/", "/en/a/"]);
+    }
+
+    [Fact]
+    public async Task Publishing_a_shared_block_again_purges_nothing()
+    {
+        _site.Remove("nb");
+
+        Publish([Page(1, "-1,1158,1", "nb")], "nb");
+
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        Assert.Empty(_tree.LookedBelow);
+        Assert.False(_gradualPurge.Status.IsRunning || _cloudflare.PurgedUrls.IsCompleted);
+    }
+
+    [Fact]
     public void A_failed_lookup_does_not_stop_the_change()
     {
         _site.Fails = true;
@@ -333,14 +480,32 @@ public class RemovedPagesPurgeTests
         Assert.Equal(paths.Select(path => Site + path).Order(), purged.Order());
     }
 
+    // Publishes pages with no changes of their own. A new page has a new name, which is a change.
+    private void Publish(IContent[] pages, params string[] returning)
+    {
+        foreach (IContent page in pages) page.ResetDirtyProperties(rememberDirty: false);
+
+        // Umbraco sends one notification per page before the publish, and one for all of them after it.
+        foreach (IContent page in pages) _publish.Handle(new ContentPublishingNotification(page, new EventMessages()));
+        _site.Add(returning);
+        _publish.Handle(new ContentPublishedNotification(pages, new EventMessages()));
+    }
+
+    private static IContent HelpPageBelow(int id, IContent parent)
+    {
+        Content page = Page(id, $"{parent.Path},{id}", "helpPage", ["nb"]);
+        page.ParentId = parent.Id;
+        return page;
+    }
+
     private static Content Page(int id, string path, params string[] cultures) => Page(id, path, "articlePage", cultures);
 
-    private static Content Page(int id, string path, string alias, string[] cultures)
+    private static Content Page(int id, string path, string alias, string[] cultures, ContentVariation variations = ContentVariation.Culture)
     {
         var type = new ContentType(new DefaultShortStringHelper(new DefaultShortStringHelperConfig()), -1)
         {
             Alias = alias,
-            Variations = ContentVariation.Culture,
+            Variations = variations,
         };
         return new Content("Test", -1, type) { Id = id, Path = path, PublishCultureInfos = Cultures(cultures) };
     }
@@ -362,6 +527,8 @@ public class RemovedPagesPurgeTests
         public bool PageBelowLacksNynorsk { get; set; }
 
         public void Remove(params string[] cultures) => _live.ExceptWith(cultures);
+
+        public void Add(params string[] cultures) => _live.UnionWith(cultures);
 
         public override IReadOnlyCollection<string> GetLiveCultures(IContent content) =>
             Fails ? throw new InvalidOperationException() : _live.ToArray();
@@ -389,13 +556,20 @@ public class RemovedPagesPurgeTests
 
         public Dictionary<int, IContent[]> Below { get; } = [];
 
+        public List<int> LookedBelow { get; } = [];
+
+        public bool FailsBelow { get; set; }
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             switch (targetMethod?.Name)
             {
                 case "GetById" when args is [int id]:
                     return Pages.GetValueOrDefault(id);
+                case "GetPagedDescendants" when FailsBelow:
+                    throw new TimeoutException();
                 case "GetPagedDescendants" when args is [int id, long page, int size, ..]:
+                    LookedBelow.Add(id);
                     IContent[] below = Below.GetValueOrDefault(id, []);
                     args[3] = (long)below.Length;
                     return below.Skip((int)page * size).Take(size).ToArray();
