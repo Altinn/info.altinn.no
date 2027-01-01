@@ -73,6 +73,12 @@ function stripEmTags(text: string): string {
   return text.replace(/<em>/g, "").replace(/<\/em>/g, "");
 }
 
+// The search page renders the text as HTML, but editors write metaDescription as
+// plain text, so only the <em> tags from the ES highlighter are kept as markup.
+function escapeAllButEmTags(text: string): string {
+  return text.replace(/<(?!\/?em>)/g, "&lt;");
+}
+
 function buildLexicalQuery(query: string): Record<string, unknown> {
   return {
     multi_match: {
@@ -108,6 +114,7 @@ function buildSearchBody(
       fields: {
         title: { number_of_fragments: 0 },
         ingress: { number_of_fragments: 1, fragment_size: 200 },
+        metaDescription: { number_of_fragments: 0 },
       },
     },
     aggs: {
@@ -185,20 +192,25 @@ function buildSuggestBody(query: string): Record<string, unknown> {
   };
 }
 
+// Prefers the text highlighted by ES, which marks the matching words with <em>.
+function getResultText(
+  source: Record<string, unknown>,
+  highlight: Record<string, string[]> | undefined,
+): string {
+  const metaDescription =
+    highlight?.metaDescription?.join(" ") ?? (source.metaDescription as string);
+  if (metaDescription?.trim()) return escapeAllButEmTags(metaDescription);
+
+  return highlight?.ingress?.join(" ") ?? (source.ingress as string) ?? "";
+}
+
 function mapHitToResultItem(hit: Record<string, unknown>): SearchResultItem {
   const source = hit._source as Record<string, unknown>;
   const highlight = hit.highlight as Record<string, string[]> | undefined;
 
   let title = (source.title as string) ?? "";
-  let ingress = (source.ingress as string) ?? "";
-
-  if (highlight) {
-    if (highlight.title) {
-      title = stripEmTags(highlight.title.join(" "));
-    }
-    if (highlight.ingress) {
-      ingress = highlight.ingress.join(" ");
-    }
+  if (highlight?.title) {
+    title = stripEmTags(highlight.title.join(" "));
   }
 
   const contentType = (source.contentType as string) ?? "";
@@ -207,7 +219,7 @@ function mapHitToResultItem(hit: Record<string, unknown>): SearchResultItem {
   return {
     type: contentType,
     title,
-    ingress,
+    ingress: getResultText(source, highlight),
     url: (source.url as string) ?? "",
     contentGuid: (source.contentGuid as string) ?? "",
     score: (hit._score as number) ?? 0,
